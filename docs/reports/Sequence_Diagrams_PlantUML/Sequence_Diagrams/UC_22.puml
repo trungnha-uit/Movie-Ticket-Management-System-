@@ -1,0 +1,41 @@
+@startuml UC_22
+title UC-22 Quản lý suất chiếu
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Admin" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Mở quản lý suất chiếu
+UI -> BE: Lấy phim, cơ sở và phòng hợp lệ
+BE -> DB: Đọc Movie ACTIVE và Hall có layout
+DB --> BE: Dữ liệu
+BE --> UI: Danh sách lựa chọn
+A -> UI: Tạo / sửa / xóa suất
+UI -> BE: Gửi thao tác và dữ liệu
+BE -> BE: Kiểm tra Admin
+critical Kiểm tra lịch cùng Hall và lưu nguyên tử
+ BE -> DB: Khóa phạm vi lịch Hall; đọc suất và ràng buộc
+ DB --> BE: Dữ liệu hiện tại
+ alt Sửa / xóa có Booking CONFIRMED, ghế HELD hoặc Payment PENDING
+  BE --> UI: Từ chối sửa / xóa
+ else Xóa đủ điều kiện
+  BE -> DB: Xóa suất theo quy tắc; giữ dấu vết khóa layout
+  BE --> UI: Đã xóa
+ else Tạo / sửa đủ điều kiện
+  BE -> BE: Kiểm tra Movie ACTIVE, quan hệ, layout\nKhoảng cách >= thời lượng phim + m_movie_gap
+  alt Phim / quan hệ sai hoặc chồng lịch
+   BE --> UI: Từ chối; nêu nguyên nhân
+  else Hợp lệ
+   BE -> DB: Lưu suất và đánh dấu Hall từng có Showtime
+   DB --> BE: Commit
+   BE --> UI: Suất đã lưu
+  end
+ end
+end
+@enduml

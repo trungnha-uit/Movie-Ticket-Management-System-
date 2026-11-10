@@ -1,0 +1,37 @@
+@startuml UC_24
+title UC-24 Nhập dữ liệu chi phí phục vụ báo cáo
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Admin" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Chọn báo cáo, kỳ và cơ sở
+UI -> BE: Lấy dữ liệu chi phí
+BE -> BE: Kiểm tra Admin
+BE -> DB: Đọc chi phí kỳ và cơ sở
+DB --> BE: Dữ liệu hiện tại
+BE --> UI: Chi phí hiện tại
+A -> UI: Bổ sung chi phí dịch vụ và lương
+alt Không xác nhận
+ UI --> A: Giữ dữ liệu đã lưu
+else Xác nhận
+ UI -> BE: Lưu dữ liệu chi phí
+ BE -> BE: Kiểm tra kỳ, cơ sở và dữ liệu theo quy tắc
+ alt Không hợp lệ
+  BE --> UI: Báo lỗi; giữ thông tin cũ
+ else Hợp lệ
+  BE -> DB: Lưu dữ liệu chi phí
+  DB --> BE: Kết quả
+  BE --> UI: Đã lưu
+ end
+end
+opt Chỉ xem báo cáo
+ ref over A, DB: UC-25 Xem và xuất báo cáo
+end
+@enduml

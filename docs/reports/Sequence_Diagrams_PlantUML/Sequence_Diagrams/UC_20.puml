@@ -1,0 +1,32 @@
+@startuml UC_20
+title UC-20 Quản lý địa điểm, rạp và phòng chiếu
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Admin" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Chọn tạo / sửa Location, Cinema hoặc Hall
+UI -> BE: Lấy dữ liệu cơ sở rạp
+BE -> DB: Đọc cây Location-Cinema-Hall và cấu hình
+DB --> BE: Dữ liệu
+BE --> UI: Form hiện tại
+A -> UI: Nhập tên, địa chỉ, quan hệ và độ lệch check-in của Cinema
+UI -> BE: Lưu cấu hình
+BE -> BE: Kiểm tra Admin; trường bắt buộc; độ lệch không âm
+BE -> DB: Kiểm tra quan hệ cha con
+DB --> BE: Kết quả
+alt Thiếu / sai dữ liệu hoặc sai quan hệ
+ BE --> UI: Từ chối lưu
+else Hợp lệ
+ BE -> DB: Lưu dữ liệu đúng Location-Cinema-Hall
+ DB --> BE: Cấu hình đã lưu
+ BE --> UI: Thành công
+end
+note over BE, DB: Check-in từ giờ bắt đầu suất trừ phút mở trước\nđến giờ bắt đầu suất cộng phút đóng sau; gồm hai biên
+@enduml

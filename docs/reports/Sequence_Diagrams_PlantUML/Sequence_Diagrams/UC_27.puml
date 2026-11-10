@@ -1,0 +1,144 @@
+@startuml UC_27
+title UC-27 Bán vé và ghi nhận vào rạp tại quầy
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor "Staff" as A
+boundary "Giao diện tại quầy" as UI
+control "Backend" as BE
+database "CSDL" as DB
+participant "Payment Provider" as EXT
+
+note over A, BE
+Staff đã đăng nhập và có quyền bán vé.
+Toàn bộ nhóm khách mua vé đang có mặt.
+end note
+
+A -> UI: Chọn phim, suất, ghế và nhập thông tin khách
+UI -> BE: Yêu cầu giữ ghế tại quầy(request ID)
+BE -> BE: Kiểm tra quyền và dữ liệu yêu cầu
+
+break Không có quyền hoặc dữ liệu không hợp lệ
+ BE --> UI: Từ chối yêu cầu
+ UI --> A: Hiển thị nguyên nhân
+end
+
+critical Giữ toàn bộ ghế nguyên tử và chống lặp
+ BE -> DB: Kiểm tra request ID và khả dụng toàn bộ ghế
+ DB --> BE: Kết quả kiểm tra
+
+ alt Request đã xử lý với cùng dữ liệu
+  BE -> BE: Sử dụng Booking và kết quả đã lưu
+ else Request ID có dữ liệu khác
+  BE -> BE: Đánh dấu yêu cầu xung đột
+ else Có ghế không khả dụng
+  BE -> DB: Rollback toàn bộ
+  BE -> BE: Đánh dấu giữ ghế thất bại
+ else Toàn bộ ghế khả dụng
+  BE -> DB: Tạo Booking tại quầy; chuyển ghế HELD\nLưu deadline và kết quả theo request ID
+  DB --> BE: Booking đã lưu
+ end
+end
+
+break Giữ ghế thất bại hoặc request xung đột
+ BE --> UI: Từ chối; không giữ một phần ghế
+ UI --> A: Báo lỗi và cho chọn lại
+end
+
+BE --> UI: Booking, suất, ghế, tổng tiền và deadline
+UI --> A: Hiển thị thông tin để xác nhận với khách
+
+break Khách dừng trước thanh toán
+ A -> UI: Dừng mua vé
+ UI -> BE: Hủy giữ chỗ chưa thanh toán
+ BE -> DB: Giải phóng giữ chỗ theo quy tắc
+ BE --> UI: Đã hủy; không phát hành Ticket
+end
+
+A -> UI: Chọn tiền mặt hoặc chuyển khoản
+
+alt Thanh toán tiền mặt
+ A -> UI: Xác nhận đã thu tiền
+ UI -> BE: Ghi nhận thu tiền(Booking, request ID)
+ BE -> BE: Kiểm tra quyền và chống ghi nhận thu trùng
+
+else Thanh toán chuyển khoản
+ UI -> BE: Tạo thanh toán cho Booking tại quầy
+ ref over BE, EXT: UC-14 Khởi tạo hoặc lấy lại Attempt hiện có
+ ref over BE, EXT: UC-15 Kiểm chứng và xử lý kết quả thanh toán
+
+ UI -> BE: Tra cứu kết quả Booking
+ BE -> DB: Lấy trạng thái thanh toán và Booking
+ DB --> BE: Kết quả đã ghi nhận
+end
+
+critical Xác nhận mua và phát hành vé nhất quán
+ BE -> DB: Khóa Booking; kiểm tra thanh toán,\ndeadline, ghế và Ticket hiện có
+ DB --> BE: Trạng thái hiện tại
+
+ alt Booking đã xác nhận và có Ticket
+  BE -> BE: Sử dụng cùng Ticket đã phát hành
+ else Đủ điều kiện xác nhận mua
+  BE -> DB: Ghi khoản thu nếu chưa có; Booking CONFIRMED\nGhế BOOKED; tạo đúng một Ticket/QR\nLưu kênh bán và Staff thực hiện
+  DB --> BE: Commit
+ else Chưa rõ thanh toán, hết hạn hoặc điều kiện ghế sai
+  BE -> DB: Ghi trạng thái và nhu cầu đối soát nếu có tiền đã thu
+  BE -> BE: Đánh dấu chưa thể phát hành vé
+ end
+end
+
+break Chưa thể phát hành vé
+ BE --> UI: Thông báo trạng thái và hướng xử lý
+ UI --> A: Chưa có vé hợp lệ để giao khách
+end
+
+BE --> UI: Ticket/QR đã phát hành
+A -> UI: Mở bản in và in vé giấy
+UI --> A: Bản in Ticket để giao khách
+
+opt In lỗi hoặc cần in lại
+ A -> UI: Mở lại cùng Ticket và in lại
+ UI --> A: Bản in cùng Ticket
+end
+
+note over UI, DB
+Phát hành hoặc in vé chưa cộng lượt vào rạp.
+Không tạo giao dịch mới khi in lại.
+end note
+
+A -> UI: Xác nhận toàn bộ nhóm vào rạp
+UI -> BE: Xác nhận vào rạp(Ticket, request ID)
+BE -> BE: Kiểm tra phiên và quyền Staff
+
+critical Ghi nhận toàn bộ nhóm và chống lặp nguyên tử
+ BE -> DB: Khóa Ticket; kiểm tra request ID và dữ liệu đã xử lý
+ DB --> BE: Kết quả cũ và trạng thái Ticket
+
+ alt Cùng request ID và dữ liệu đã xử lý
+  BE -> BE: Lấy kết quả gốc; không cộng lượt lại
+ else Request ID có dữ liệu khác
+  BE -> BE: Từ chối yêu cầu xung đột
+ else Yêu cầu mới
+  BE -> BE: Kiểm tra lại điều kiện vào rạp
+
+  alt Không đủ điều kiện hoặc Ticket đã sử dụng
+   BE -> BE: Từ chối; giữ nguyên lượt và vé đã phát hành
+  else Đủ điều kiện
+   BE -> DB: Ghi số người vào bằng số ghế đã mua\nChuyển Ticket USED; QR hết lượt\nLưu audit, request ID và kết quả
+   DB --> BE: Commit
+  end
+ end
+end
+
+BE --> UI: Kết quả xác nhận vào rạp
+UI --> A: Hiển thị thành công hoặc nguyên nhân từ chối
+
+note over A, DB
+Khách không bắt buộc có tài khoản Customer.
+Lưu riêng thông tin khách mua và Staff tạo vé.
+Khách đến sau phải mua Booking khác.
+end note
+@enduml

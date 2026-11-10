@@ -1,0 +1,38 @@
+@startuml UC_19
+title UC-19 Quản lý phim
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Admin" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Tạo / sửa phim hoặc archive
+UI -> BE: Gửi thao tác và thông tin Movie
+BE -> BE: Kiểm tra vai trò Admin
+critical Kiểm tra dữ liệu và tác động lịch
+ BE -> DB: Lấy Movie và các suất liên quan
+ DB --> BE: Dữ liệu hiện tại
+ alt Tạo hoặc sửa
+  BE -> BE: Kiểm tra tên, thời lượng dương và các trường\nKiểm tra thay thời lượng có vi phạm lịch không
+  alt Hợp lệ
+   BE -> DB: Lưu Movie
+   DB --> BE: Dữ liệu đã lưu
+   BE --> UI: Thành công
+  else Không hợp lệ
+   BE --> UI: Từ chối; nêu nguyên nhân
+  end
+ else Archive
+  alt Còn suất tương lai
+   BE --> UI: Không cho archive
+  else Không còn suất tương lai
+   BE -> DB: Chuyển ARCHIVED; bảo toàn dữ liệu vé cũ
+   BE --> UI: Đã archive
+  end
+ end
+end
+@enduml

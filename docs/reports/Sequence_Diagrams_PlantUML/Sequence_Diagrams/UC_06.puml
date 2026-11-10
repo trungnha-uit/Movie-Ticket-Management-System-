@@ -1,0 +1,30 @@
+@startuml UC_06
+title UC-06 Đăng xuất
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Người dùng" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Chọn đăng xuất
+UI -> BE: Kết thúc phiên với bảo vệ CSRF
+alt Thiếu bảo vệ bắt buộc
+ BE --> UI: Từ chối
+else Yêu cầu hợp lệ
+ BE -> DB: Vô hiệu phiên hiện tại
+ DB --> BE: Đã kết thúc phiên
+ BE --> UI: Thành công và xóa cookie phiên
+ UI -> UI: Xóa danh tính cục bộ
+ UI --> A: Màn hình công khai
+end
+opt Mất phản hồi
+ UI -> BE: Kiểm tra danh tính hiện tại
+ BE --> UI: Trạng thái xác thực thực tế
+ UI --> A: Hiển thị theo kết quả kiểm tra
+end
+@enduml

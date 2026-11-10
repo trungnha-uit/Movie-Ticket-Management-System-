@@ -1,0 +1,46 @@
+@startuml UC_26
+title UC-26 Xác nhận nhóm vào rạp bằng QR
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Staff" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Chọn suất và quét / nhập QR
+UI -> BE: Tra cứu vé phục vụ check-in
+BE -> DB: Đọc Ticket, Booking và lượt còn lại
+DB --> BE: Dữ liệu vé
+BE --> UI: Thông tin và remaining; quét chưa cộng lượt
+A -> UI: Nhập số người thực vào
+UI -> BE: Check-in(QR, suất, số người, request ID)
+BE -> BE: Kiểm tra phiên và quyền Staff
+critical Chống lặp và cập nhật lượt nguyên tử
+ BE -> DB: Khóa vé và phạm vi request ID\nĐọc kết quả cũ nếu có
+ DB --> BE: Request trước và trạng thái vé
+ alt Cùng request ID, cùng payload đã xử lý
+  BE --> UI: Trả kết quả gốc kể cả đã qua giờ đóng
+ else Cùng request ID nhưng payload khác
+  BE --> UI: Từ chối xung đột request
+ else Request mới
+  BE -> BE: Kiểm tra QR, đúng suất, Booking CONFIRMED\nCửa sổ theo giờ server gồm hai biên\nSố nguyên dương <= remaining; ghế không BLOCK
+  alt Bất kỳ điều kiện không đạt
+   BE --> UI: Từ chối; không tiêu lượt
+  else Hợp lệ
+   BE -> DB: Cộng lượt; ghi audit Staff, Ticket, thời điểm, số người\nLưu request ID, payload và kết quả
+   alt Đã đủ số ghế hợp lệ
+    BE -> DB: Ticket USED; khóa QR
+   else Chưa đủ
+    BE -> DB: Giữ QR sử dụng cho lượt còn lại
+   end
+   DB --> BE: Commit
+   BE --> UI: Số người đã vào và còn lại
+  end
+ end
+end
+note over BE, DB: Không giải phóng ghế BOOKED khi check-in\nNhóm sau dùng request ID mới và kiểm tra lại toàn bộ điều kiện
+@enduml

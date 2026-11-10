@@ -1,0 +1,32 @@
+@startuml UC_02
+title UC-02 Xác minh email đăng ký
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Khách chưa đăng nhập" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+
+A -> UI: Nhập mã 6 số
+UI -> BE: Xác minh challenge và mã
+critical Tuần tự hóa Verify và Resend trên cùng đăng ký
+ BE -> DB: Khóa và lấy Customer, challenge
+ DB --> BE: Trạng thái, hạn, số lần sai, dữ liệu kiểm chứng mã
+ BE -> BE: Kiểm tra mã tại server\nHạn 10 phút; tối đa 5 lần sai
+ alt Sai mã, hết hạn, đã dùng, bị thay thế hoặc quá giới hạn
+  BE -> DB: Ghi lần sai
+  BE --> UI: Từ chối; không kích hoạt
+ else Hợp lệ
+  BE -> DB: ACTIVE Customer và tiêu challenge nguyên tử
+  DB --> BE: Đã ACTIVE 
+  BE --> UI: Xác minh thành công
+  UI --> A: Cho chuyển sang đăng nhập
+ end
+end
+opt Mã hết hạn, cần mã mới
+ ref over A, DB: UC-03 Gửi lại mã xác minh
+end
+@enduml

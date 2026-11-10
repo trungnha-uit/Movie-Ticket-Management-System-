@@ -1,0 +1,51 @@
+@startuml UC_18
+title UC-18 Xem xét và xử lý yêu cầu hoàn tiền
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Admin" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+participant "Payment Provider" as EXT
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Mở danh sách / chi tiết yêu cầu hoàn
+UI -> BE: Lấy yêu cầu hoàn
+BE -> BE: Kiểm tra vai trò Admin
+BE -> DB: Đọc yêu cầu, Booking, ghế và khoản thu
+DB --> BE: Danh sách / chi tiết
+BE --> UI: Dữ liệu hoặc danh sách rỗng
+A -> UI: Duyệt hoặc từ chối; nhập lý do
+UI -> BE: Xử lý yêu cầu
+critical Kiểm tra lại và lưu quyết định một lần
+ BE -> DB: Khóa yêu cầu; kiểm tra trạng thái, điều kiện và số tiền
+ DB --> BE: Kết quả
+ alt Không hợp lệ hoặc đã xử lý
+  BE --> UI: Báo lỗi / trả kết quả hiện có
+ else Từ chối
+  BE -> DB: Lưu từ chối và lý do; đóng yêu cầu\nGỡ BLOCK do yêu cầu này; giữ ghế BOOKED
+  BE --> UI: Đã từ chối
+ else Duyệt hợp lệ
+  BE -> DB: Lưu quyết định và yêu cầu hoàn đang xử lý\nReference duy nhất; chưa ghi đã hoàn thành
+  DB --> BE: Commit
+  BE --> UI: Đang xử lý hoàn tiền
+ end
+end
+opt Vừa duyệt yêu cầu mới
+ BE -> EXT: Yêu cầu hoàn theo reference và số tiền đã chốt
+ EXT --> BE: Kết quả hoặc chưa rõ
+ BE -> DB: Lưu kết quả tiếp nhận
+end
+opt Callback / đối soát hoàn tiền
+ EXT -> BE: Kết quả hoàn
+ BE -> BE: Kiểm chứng kết quả và dấu vết trùng
+ alt Hoàn thành đã được xác thực
+  BE -> DB: Cập nhật hoàn tiền, Ticket và ghế liên quan\nĐóng yêu cầu nguyên tử; không xử lý lặp
+ else Lỗi / chưa rõ kết quả
+  BE -> DB: Giữ đang xử lý; chưa ghi hoàn thành\nKhông gửi lệnh hoàn mới khi chưa rõ
+ end
+end
+@enduml

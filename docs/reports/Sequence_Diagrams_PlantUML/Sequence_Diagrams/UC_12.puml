@@ -1,0 +1,34 @@
+@startuml UC_12
+title UC-12 Tra cứu và chọn suất chiếu
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Người xem" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+
+A -> UI: Chọn phim, Location, Cinema và thời gian
+UI -> BE: Tra cứu suất theo lựa chọn
+BE -> DB: Lấy suất, quan hệ Hall-Cinema-Location\nvà trạng thái ghế
+DB --> BE: Dữ liệu suất và ghế
+alt Thiếu phim, sai quan hệ hoặc suất không tồn tại
+ BE --> UI: Lỗi phục hồi; giữ lựa chọn còn hợp lệ
+else Lựa chọn hợp lệ
+ BE --> UI: Danh sách suất và khả dụng
+ loop Mỗi suất
+  alt Toàn bộ ghế BOOKED
+   UI -> UI: Hiện Sold Out và vô hiệu chọn
+  else Không có ghế trống do HELD
+   UI -> UI: Hiện tạm hết khả dụng
+  else Còn khả dụng
+   UI -> UI: Cho chọn suất
+  end
+ end
+ A -> UI: Chọn suất khả dụng
+ ref over A, DB: UC-13 Mở sơ đồ ghế; Customer mới được giữ ghế
+end
+note over BE, DB: Tra cứu và thay bộ lọc không tạo Booking
+@enduml

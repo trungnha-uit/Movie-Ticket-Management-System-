@@ -1,0 +1,58 @@
+@startuml UC_15
+title UC-15 Xử lý kết quả thanh toán và xác nhận mua
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Customer" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+participant "Payment Provider" as EXT
+
+EXT -> BE: Callback / kết quả đối soát thanh toán
+BE -> BE: Xác thực nguồn; kiểm tra reference, amount, currency
+alt Chứng thực / dữ liệu không khớp
+ BE --> EXT: Từ chối; không xác nhận Booking
+else Kết quả hợp lệ
+ critical Xử lý kết quả nguyên tử và chống lặp
+  BE -> DB: Khóa Attempt, Booking và toàn bộ ghế\nKiểm tra dấu vết đã xử lý
+  DB --> BE: Trạng thái hiện tại
+  alt Callback đã xử lý
+   BE --> EXT: Trả kết quả nhất quán; không tạo vé mới
+  else SUCCESS
+   alt Booking còn sở hữu toàn bộ ghế hoặc đã xác nhận
+    BE -> DB: CONFIRMED Booking; ghế BOOKED\nLưu khoản thu; tạo đúng một Ticket/QR nếu chưa có
+    DB --> BE: Commit
+    BE --> EXT: Xác nhận tiếp nhận
+   else Late SUCCESS và toàn bộ ghế AVAILABLE
+    BE -> DB: Lấy lại toàn bộ ghế nguyên tử; CONFIRMED\nBOOKED; ghi khoản thu; tạo một Ticket/QR
+    DB --> BE: Commit
+    BE --> EXT: Xác nhận tiếp nhận
+   else Có ghế HELD / BOOKED bởi Booking khác
+    BE -> DB: Ghi nhận tiền và hồ sơ đối soát; không phát vé
+    DB --> BE: Commit
+    BE --> EXT: Đã tiếp nhận để xử lý đối soát
+   end
+  else FAILED
+   BE -> DB: Ghi FAILED; giữ ghế đến deadline gốc
+   BE --> EXT: Đã tiếp nhận
+  else CANCELLED
+   BE -> DB: Ghi kết quả; trả ghế theo quy tắc
+   BE --> EXT: Đã tiếp nhận
+  else PENDING hoặc UNKNOWN
+   BE -> DB: Lưu trạng thái cần theo dõi
+   BE --> EXT: Đã tiếp nhận
+  end
+ end
+end
+opt Cần đối soát hoặc hoàn / hủy
+ BE -> EXT: Tra cứu / yêu cầu hoàn hoặc hủy theo khả năng provider
+ EXT --> BE: Kết quả thực tế
+ BE -> DB: Ghi kết quả; chưa coi yêu cầu hoàn là hoàn thành
+end
+opt Customer xem vé
+ ref over A, DB: UC-16 Xem vé và lịch sử
+end
+@enduml

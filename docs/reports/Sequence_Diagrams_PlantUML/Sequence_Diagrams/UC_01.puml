@@ -1,0 +1,36 @@
+@startuml UC_01
+title UC-01 Đăng ký tài khoản Customer
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Khách chưa đăng nhập" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+participant "Dịch vụ email" as EXT
+
+A -> UI: Nhập tên, email, mật khẩu và đồng ý điều khoản
+UI -> BE: Gửi đăng ký
+BE -> BE: Chuẩn hóa email; kiểm tra tên, mật khẩu, điều khoản
+BE -> DB: Kiểm tra email duy nhất
+DB --> BE: Kết quả
+alt Dữ liệu sai hoặc email trùng
+ BE --> UI: Từ chối đăng ký
+else Hợp lệ
+ BE -> DB: Lưu Customer chờ xác minh và challenge 6 số
+ BE -> EXT: Gửi mã xác minh
+ alt Gửi email thành công
+  EXT --> BE: Đã tiếp nhận gửi
+  BE --> UI: Challenge và bước xác minh
+  ref over A, DB: UC-02 Xác minh email
+ else Gửi email lỗi
+  EXT --> BE: Lỗi gửi
+  BE --> UI: Báo lỗi; chưa ACTIVE
+ end
+end
+opt Chọn Google trước khi gửi đăng ký
+ ref over A, BE: UC-05 Đăng nhập hoặc đăng ký Google
+end
+@enduml

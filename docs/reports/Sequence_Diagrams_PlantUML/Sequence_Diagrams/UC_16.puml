@@ -1,0 +1,35 @@
+@startuml UC_16
+title UC-16 Xem vé và lịch sử đặt vé
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Customer" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Mở My Tickets và bộ lọc
+UI -> BE: Lấy vé từ phiên hiện tại
+BE -> BE: Xác định Customer từ principal
+BE -> DB: Lấy mọi vé sắp tới và lịch sử trong phạm vi\nChỉ của Customer hiện tại
+DB --> BE: Danh sách vé
+BE --> UI: Danh sách hoặc danh sách rỗng
+A -> UI: Mở một vé
+UI -> BE: Lấy chi tiết Ticket
+BE -> DB: Tra Ticket và kiểm tra chủ sở hữu
+DB --> BE: Kết quả
+alt Không thuộc Customer
+ BE --> UI: Từ chối truy cập
+else Vé hợp lệ
+ BE -> BE: Khôi phục QR thực từ dữ liệu hợp lệ
+ alt Khôi phục QR thất bại
+  BE --> UI: Thông báo lỗi; không tạo QR giả
+ else Thành công
+  BE --> UI: Phim, suất, rạp, phòng, ghế, QR và lượt còn lại
+ end
+end
+note over UI, DB: Đăng nhập lại vẫn lấy được vé đã xác nhận\nKhông lọc bỏ vé sắp tới mua trước hơn 30 ngày
+@enduml

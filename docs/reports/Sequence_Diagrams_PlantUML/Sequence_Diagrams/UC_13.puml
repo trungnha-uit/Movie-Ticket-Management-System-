@@ -1,0 +1,46 @@
+@startuml UC_13
+title UC-13 Chọn và giữ ghế
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Customer" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Mở sơ đồ ghế
+UI -> BE: Lấy layout và trạng thái ghế
+BE -> DB: Đọc layout và ghế của suất
+DB --> BE: Sơ đồ và trạng thái
+BE --> UI: Dữ liệu ghế
+A -> UI: Chọn danh sách ghế
+UI -> BE: Giữ ghế(showtime, seats)
+BE -> BE: Xác thực Customer từ phiên\nKiểm tra suất, layout, số lượng và max_seats
+alt Dữ liệu / danh tính không hợp lệ
+ BE --> UI: Từ chối
+else Hợp lệ
+ critical Giao dịch giữ toàn bộ ghế
+  BE -> DB: Khóa / cập nhật có điều kiện toàn bộ ghế
+  DB --> BE: Kết quả kiểm tra khả dụng
+  alt Bất kỳ ghế xung đột
+   BE -> DB: Rollback toàn bộ
+   BE --> UI: Ghế không còn trống; chọn lại
+  else Toàn bộ khả dụng
+   BE -> DB: Tạo Booking; ghế HELD\ndeadline = lúc giữ thành công + m_seat_holds
+   DB --> BE: Commit Booking và deadline
+   BE --> UI: Booking, deadline và tổng tiền
+  end
+ end
+end
+opt Giữ thành công
+ ref over A, DB: UC-14 Thanh toán
+end
+opt Đến deadline mà chưa xác nhận mua
+ BE -> BE: Xử lý hết hạn; xét trạng thái thanh toán
+ BE -> DB: Giải phóng hold đủ điều kiện nguyên tử
+end
+note over UI, DB: Refresh, retry, Payment FAILED không gia hạn deadline
+@enduml

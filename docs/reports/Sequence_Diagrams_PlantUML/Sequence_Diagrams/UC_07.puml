@@ -1,0 +1,44 @@
+@startuml UC_07
+title UC-07 Khôi phục mật khẩu
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Khách chưa đăng nhập" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+participant "Dịch vụ email" as EXT
+
+A -> UI: Nhập email hiện hành
+UI -> BE: Yêu cầu khôi phục mật khẩu
+BE -> DB: Tìm Customer và trạng thái
+DB --> BE: Kết quả
+alt Không tồn tại
+ BE --> UI: ACCOUNT_NOT_FOUND
+else Không ACTIVE
+ BE --> UI: ACCOUNT_UNAVAILABLE; liên hệ Admin
+else Customer đủ điều kiện
+ BE -> DB: Lưu token dùng một lần, hạn 30 phút\ngắn với Customer và email hiện hành
+ BE -> EXT: Gửi liên kết khôi phục
+ EXT --> BE: Kết quả gửi
+ BE --> UI: Kết quả gửi; báo lỗi nếu thất bại
+end
+opt Đã nhận liên kết
+ A -> UI: Mở liên kết
+ note over UI, BE: Mở link không tiêu token
+ A -> UI: Nhập mật khẩu mới và xác nhận
+ UI -> BE: Token và mật khẩu mới
+ BE -> DB: Khóa token; lấy Customer và email hiện hành
+ DB --> BE: Dữ liệu kiểm chứng
+ BE -> BE: Kiểm tra token, hạn, trạng thái và chính sách mật khẩu
+ alt Không hợp lệ
+  BE --> UI: Từ chối; không đổi mật khẩu
+ else Hợp lệ
+  BE -> DB: Cập nhật hash, tiêu token và vô hiệu phiên cũ\ntrong cùng giao dịch
+  DB --> BE: Commit
+  BE --> UI: Thành công trên cùng Customer ID
+ end
+end
+@enduml

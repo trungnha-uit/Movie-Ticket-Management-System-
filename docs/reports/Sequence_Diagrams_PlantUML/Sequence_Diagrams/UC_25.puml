@@ -1,0 +1,31 @@
+@startuml UC_25
+title UC-25 Xem và xuất báo cáo doanh thu, lợi nhuận
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Admin" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Chọn kỳ, cơ sở và phương thức thanh toán
+UI -> BE: Yêu cầu báo cáo với bộ lọc
+BE -> BE: Kiểm tra Admin và bộ lọc
+BE -> DB: Đọc khoản thu, hoàn tiền và chi phí\nTheo kỳ, cơ sở, phương thức
+DB --> BE: Dữ liệu báo cáo
+BE -> BE: Tính doanh thu và lợi nhuận theo QD60-QD68
+BE --> UI: Báo cáo
+UI --> A: Hiển thị số liệu
+opt Xuất Excel
+ A -> UI: Chọn xuất báo cáo
+ UI -> BE: Xuất Excel với cùng bộ lọc
+ BE -> DB: Đọc dữ liệu theo bộ lọc
+ DB --> BE: Dữ liệu
+ BE -> BE: Tính báo cáo và tạo tệp Excel
+ BE --> UI: Tệp Excel
+ UI --> A: Tải báo cáo
+end
+@enduml

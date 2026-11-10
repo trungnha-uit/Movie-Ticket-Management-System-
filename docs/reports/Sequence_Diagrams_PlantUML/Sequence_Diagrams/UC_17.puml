@@ -1,0 +1,37 @@
+@startuml UC_17
+title UC-17 Gửi yêu cầu hoàn tiền
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Customer" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Chọn Ticket, các ghế cần hủy và lý do
+UI -> BE: Tính số tiền có thể hoàn
+BE -> DB: Đọc Ticket, chủ sở hữu, khoản thu và quy tắc hoàn
+DB --> BE: Dữ liệu
+BE -> BE: Kiểm tra điều kiện và tính số tiền
+BE --> UI: Số tiền dự kiến / lỗi điều kiện
+alt Customer hủy thao tác
+ UI --> A: Quay lại My Tickets; không gửi yêu cầu
+else Customer xác nhận
+ UI -> BE: Gửi yêu cầu hoàn(Ticket, seats, reason)
+ critical Tạo yêu cầu và kiểm tra lại điều kiện
+  BE -> DB: Khóa dữ liệu liên quan; kiểm tra chủ sở hữu\nTrạng thái thanh toán, chưa sử dụng, hạn hoàn và yêu cầu trùng
+  DB --> BE: Kết quả
+  alt Không hợp lệ
+   BE --> UI: Từ chối; không tạo yêu cầu
+  else Hợp lệ
+   BE -> DB: Lưu yêu cầu đang chờ\nBLOCK các ghế yêu cầu; chưa giải phóng ghế
+   DB --> BE: Commit
+   BE --> UI: Đã gửi yêu cầu tới Admin
+  end
+ end
+end
+note over BE, DB: Quy tắc BLOCK khi chờ duyệt lấy từ UC-18\nVé còn sử dụng cho phần ghế không bị BLOCK
+@enduml

@@ -1,0 +1,30 @@
+@startuml UC_04
+title UC-04 Đăng nhập bằng email và mật khẩu
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Người dùng" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+
+A -> UI: Nhập email, mật khẩu, tùy chọn ghi nhớ
+UI -> BE: Yêu cầu đăng nhập
+BE -> DB: Tìm tài khoản và trạng thái
+DB --> BE: Tài khoản và hash mật khẩu
+BE -> BE: Kiểm chứng mật khẩu và điều kiện hoạt động
+alt Thông tin sai hoặc không đủ điều kiện
+ BE --> UI: Không cấp phiên; báo lỗi
+else Hợp lệ
+ BE -> DB: Tạo phiên đúng ID và vai trò
+ DB --> BE: Phiên đã lưu
+ BE --> UI: Cookie phiên và danh tính
+ UI -> UI: Kiểm tra đường dẫn trở lại\nDùng trang mặc định nếu không hợp lệ
+ UI --> A: Mở trang phù hợp vai trò
+end
+opt Chọn cách đăng nhập khác
+ ref over A, BE: UC-05 Google hoặc UC-07 Khôi phục mật khẩu
+end
+@enduml

@@ -1,0 +1,37 @@
+@startuml UC_03
+title UC-03 Gửi lại mã xác minh
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Khách chưa đăng nhập" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+participant "Dịch vụ email" as EXT
+
+A -> UI: Chọn gửi lại mã
+UI -> BE: Resend(challenge)
+critical Không chạy đồng thời với Verify cùng đăng ký
+ BE -> DB: Lấy trạng thái và thời điểm gửi trước đó
+ DB --> BE: Customer, challenge, thời điểm gửi
+ alt Đã xác minh hoặc challenge không phù hợp
+  BE --> UI: Từ chối
+ else Chưa đủ 60 giây hoặc vượt giới hạn
+  BE --> UI: Thời gian phải chờ / giới hạn gửi
+ else Được gửi lại
+  BE -> BE: Chuẩn bị challenge mới
+  BE -> EXT: Gửi mã mới
+  alt Gửi thành công
+   EXT --> BE: Thành công
+   BE -> DB: Kiểm tra lại trạng thái; thay challenge nguyên tử
+   DB --> BE: Kết quả thay thế
+   BE --> UI: Challenge mới nếu thay thế thành công
+  else Gửi lỗi
+   EXT --> BE: Lỗi
+   BE --> UI: Báo lỗi; giữ challenge cũ nếu còn hợp lệ
+  end
+ end
+end
+@enduml

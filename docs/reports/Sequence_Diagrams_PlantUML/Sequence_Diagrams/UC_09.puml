@@ -1,0 +1,33 @@
+@startuml UC_09
+title UC-09 Xem và cập nhật hồ sơ cá nhân
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Customer" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Mở hồ sơ cá nhân
+UI -> BE: Lấy hồ sơ từ phiên
+BE -> BE: Kiểm tra vai trò Customer; lấy principal
+BE -> DB: Lấy hồ sơ theo principal
+DB --> BE: Hồ sơ
+BE --> UI: Tên, điện thoại; email chỉ đọc
+A -> UI: Sửa họ tên, điện thoại và lưu
+UI -> BE: Cập nhật hồ sơ
+BE -> BE: Kiểm tra Customer và whitelist trường\nKhông cho sửa ID, role, trạng thái, email
+alt Tên trắng, quá giới hạn hoặc dữ liệu trái phép
+ BE --> UI: Báo lỗi; không cập nhật sai
+else Hợp lệ
+ BE -> DB: Cập nhật cùng Customer ID từ principal
+ DB --> BE: Hồ sơ đã lưu
+ BE --> UI: Hồ sơ mới
+end
+opt Muốn đổi email
+ ref over A, DB: UC-10 Thay đổi email có xác minh
+end
+@enduml

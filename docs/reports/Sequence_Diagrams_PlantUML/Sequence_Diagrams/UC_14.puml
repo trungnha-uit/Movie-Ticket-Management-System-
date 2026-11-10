@@ -1,0 +1,44 @@
+@startuml UC_14
+title UC-14 Tạo hoặc thử lại thanh toán
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Customer / Staff tại quầy" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+participant "Payment Provider" as EXT
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Mở / thử lại thanh toán cho Booking
+UI -> BE: Tạo thanh toán(booking)
+BE -> BE: Kiểm tra quyền Customer hoặc quyền Staff tại quầy
+critical Chỉ một Attempt active trên Booking
+ BE -> DB: Khóa Booking; đọc deadline và Attempt
+ DB --> BE: Booking và các lần thanh toán
+ alt Sai quyền hoặc hết hạn
+  BE --> UI: Từ chối
+ else Đã có Attempt active
+  BE --> UI: Trả lại Attempt hiện có
+ else Chưa có Attempt hoặc lần trước FAILED, hold còn hạn
+  BE -> DB: Chốt provider, reference duy nhất, amount, currency\nvà quote nếu có; lưu Attempt đang khởi tạo
+  DB --> BE: Commit
+ end
+end
+opt Vừa tạo Attempt mới
+ BE -> EXT: Khởi tạo giao dịch theo thông tin đã chốt
+ alt Provider trả kết quả rõ
+  EXT --> BE: Reference và trạng thái
+  BE -> DB: Lưu kết quả trên cùng Attempt
+  BE --> UI: Trạng thái thanh toán
+ else Lỗi mạng / chưa rõ kết quả
+  BE -> DB: Lưu trạng thái cần theo dõi
+  BE --> UI: Đang xác minh thanh toán
+  BE -> EXT: Tra cứu cùng reference
+  EXT --> BE: Kết quả nếu có
+ end
+end
+note over BE, EXT: Không tự tạo charge mới khi chưa rõ kết quả\nSePay chuyển khoản; PayPal Sandbox; retry không kéo dài hold
+@enduml

@@ -1,0 +1,38 @@
+@startuml UC_21
+title UC-21 Gán sơ đồ ghế cho phòng chiếu
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Admin" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Mở Hall và chọn mẫu ghế
+UI -> BE: Lấy Hall, trạng thái khóa và mẫu định sẵn
+BE -> DB: Đọc Hall, mẫu ghế và lịch sử đã dùng
+DB --> BE: Dữ liệu
+BE --> UI: Hàng, cột, vị trí và trạng thái layout
+loop Có thể chọn lại mẫu trước khi lưu
+ A -> UI: Xem trước mẫu ghế
+ UI -> UI: Hiển thị sơ đồ mẫu đã chọn
+end
+A -> UI: Xác nhận gán mẫu
+UI -> BE: Gán layout(Hall, template)
+BE -> BE: Kiểm tra Admin
+critical Kiểm tra khóa layout và gán mẫu
+ BE -> DB: Khóa Hall; kiểm tra Hall, mẫu và lịch sử Showtime
+ DB --> BE: Kết quả
+ alt Hall / mẫu không tồn tại hoặc Hall từng có Showtime
+  BE --> UI: Từ chối đổi layout
+ else Hall chưa bị khóa
+  BE -> DB: Gán mẫu và vị trí ghế nhất quán
+  DB --> BE: Commit
+  BE --> UI: Sơ đồ đã lưu
+ end
+end
+note over BE, DB: Đã từng có Showtime thì không được đổi layout,\nkể cả suất bị xóa hoặc chưa có Booking
+@enduml

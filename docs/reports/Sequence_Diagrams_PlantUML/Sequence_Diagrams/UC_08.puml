@@ -1,0 +1,38 @@
+@startuml UC_08
+title UC-08 Liên kết tài khoản Google
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Customer" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+participant "Google OIDC" as EXT
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Chọn liên kết Google
+UI -> BE: Bắt đầu liên kết từ phiên Customer
+BE -> DB: Lưu state, nonce, mục đích liên kết và Customer ID
+BE --> UI: URL Google
+UI -> EXT: Chuyển hướng xác thực
+A -> EXT: Xác thực và chấp thuận
+EXT --> UI: Callback
+UI -> BE: Code, state hoặc lỗi
+BE -> EXT: Đổi code và nhận danh tính
+EXT --> BE: Token OIDC
+BE -> BE: Kiểm chứng OIDC, state, nonce và phiên khởi tạo
+alt Hủy hoặc chứng thực không hợp lệ
+ BE --> UI: Không thay đổi liên kết
+else Hợp lệ
+ BE -> DB: Kiểm tra và ghi provider + subject duy nhất\ncho Customer hiện tại trong giao dịch
+ alt Subject thuộc Customer khác
+  DB --> BE: Xung đột
+  BE --> UI: Từ chối liên kết
+ else Thành công
+  DB --> BE: Đã lưu
+  BE --> UI: Liên kết thành công; giữ nguyên ID và quyền
+ end
+end
+@enduml

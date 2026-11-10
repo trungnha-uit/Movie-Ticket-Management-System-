@@ -1,0 +1,46 @@
+@startuml UC_10
+title UC-10 Thay đổi email có xác minh
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Customer" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+participant "Dịch vụ email" as EXT
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Nhập email mới
+UI -> BE: Yêu cầu đổi email
+BE -> BE: Xác thực Customer; chuẩn hóa và kiểm tra email
+BE -> DB: Kiểm tra tính duy nhất
+DB --> BE: Kết quả
+alt Email sai hoặc đã thuộc Customer khác
+ BE --> UI: Từ chối
+else Hợp lệ
+ BE -> DB: Lưu yêu cầu gắn Customer và email đích
+ BE -> EXT: Gửi mã xác minh tới email mới
+ EXT --> BE: Kết quả gửi
+ BE --> UI: Kết quả; email cũ vẫn hiện hành
+end
+opt Gửi mã thành công
+ A -> UI: Nhập mã nhận ở email mới
+ UI -> BE: Xác nhận đổi email
+ critical Cập nhật email nguyên tử
+  BE -> DB: Khóa yêu cầu; lấy bằng chứng và Customer
+  DB --> BE: Dữ liệu kiểm chứng
+  BE -> BE: Kiểm tra mã, hạn, Customer và email đích
+  BE -> DB: Kiểm tra lại email duy nhất
+  DB --> BE: Kết quả
+  alt Bằng chứng sai / hết hạn / xung đột email
+   BE --> UI: Từ chối; giữ email cũ
+  else Hợp lệ
+   BE -> DB: Đổi email và tiêu yêu cầu xác minh
+   DB --> BE: Commit
+   BE --> UI: Email hiện hành mới
+  end
+ end
+end
+@enduml

@@ -1,0 +1,34 @@
+@startuml UC_23
+title UC-23 Cấu hình thông số hệ thống
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Admin" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+note over A, BE: Tiền điều kiện: đã đăng nhập và có quyền tương ứng
+
+A -> UI: Mở cấu hình hệ thống
+UI -> BE: Lấy thông số
+BE -> BE: Kiểm tra Admin
+BE -> DB: Đọc cấu hình hiện tại
+DB --> BE: Các thông số
+BE --> UI: max_seats, m_seat_holds, m_movie_gap, m_refund
+A -> UI: Nhập thông số mới
+alt Không xác nhận
+ UI --> A: Giữ cấu hình đã lưu
+else Xác nhận
+ UI -> BE: Cập nhật thông số
+ BE -> BE: Kiểm tra quyền và tính hợp lệ từng thông số
+ alt Không hợp lệ
+  BE --> UI: Báo lỗi; giữ cấu hình cũ
+ else Hợp lệ
+  BE -> DB: Lưu cấu hình cho nghiệp vụ áp dụng tiếp theo\nGiữ cấu hình đã chốt của Booking/Showtime cũ
+  DB --> BE: Commit
+  BE --> UI: Cấu hình đã lưu
+ end
+end
+@enduml

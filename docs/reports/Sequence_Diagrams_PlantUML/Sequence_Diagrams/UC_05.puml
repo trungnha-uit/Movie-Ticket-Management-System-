@@ -1,0 +1,43 @@
+@startuml UC_05
+title UC-05 Đăng nhập hoặc đăng ký bằng Google
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Khách chưa đăng nhập" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+participant "Google OIDC" as EXT
+
+A -> UI: Tiếp tục với Google
+UI -> BE: Bắt đầu OIDC
+BE -> DB: Lưu state, nonce và mục đích đăng nhập
+BE --> UI: URL xác thực Google
+UI -> EXT: Chuyển tới Google
+A -> EXT: Xác thực / chấp thuận
+EXT --> UI: Chuyển hướng callback với code, state hoặc lỗi
+UI -> BE: Callback
+BE -> EXT: Đổi code lấy token
+EXT --> BE: Kết quả OIDC
+BE -> BE: Kiểm chứng chữ ký, issuer, audience, state, nonce\nvà email_verified
+alt Hủy hoặc kết quả không hợp lệ
+ BE --> UI: Không cấp phiên; hướng dẫn phù hợp
+else Danh tính hợp lệ
+ BE -> DB: Tra provider và subject; kiểm tra email
+ DB --> BE: Liên kết / Customer trùng email / danh tính mới
+ alt Subject đã liên kết và Customer đủ điều kiện
+  BE -> DB: Tạo phiên cho đúng Customer
+  BE --> UI: Danh tính và cookie phiên
+ else Chưa liên kết nhưng email đã có tài khoản
+  BE --> UI: Yêu cầu đăng nhập tài khoản hiện có
+  ref over A, DB: UC-04 rồi UC-08; không tự ghép bằng email
+ else Danh tính mới
+  BE -> DB: Tạo ACTIVE Customer, liên kết subject\nvà phiên nguyên tử
+  DB --> BE: Commit với ràng buộc duy nhất
+  BE --> UI: Cookie phiên Customer
+ end
+end
+UI -> UI: Chỉ điều hướng về đường dẫn hợp lệ
+@enduml

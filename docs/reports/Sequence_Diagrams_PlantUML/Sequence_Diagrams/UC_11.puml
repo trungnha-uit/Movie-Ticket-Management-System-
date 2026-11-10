@@ -1,0 +1,33 @@
+@startuml UC_11
+title UC-11 Tra cứu và xem chi tiết phim
+hide footbox
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+actor "Người xem" as A
+boundary "Giao diện" as UI
+control "Backend" as BE
+database "CSDL" as DB
+
+A -> UI: Mở catalog / nhập từ khóa và bộ lọc
+UI -> BE: Tra cứu phim
+BE -> DB: Tìm Movie ACTIVE theo bộ lọc
+DB --> BE: Danh sách phù hợp
+BE --> UI: Kết quả
+alt Danh sách rỗng
+ UI --> A: Không có kết quả; cho đổi bộ lọc
+else Có phim
+ UI --> A: Danh sách phim
+ A -> UI: Chọn phim
+ UI -> BE: Lấy chi tiết phim
+ BE -> DB: Tìm phim
+ DB --> BE: Kết quả
+ alt Không tồn tại
+  BE --> UI: Thông báo và quay lại catalog 
+ else Tồn tại hợp lệ
+  BE --> UI: Chi tiết phim
+  ref over A, DB: UC-12 Tra cứu và chọn suất
+ end
+end
+@enduml
