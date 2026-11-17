@@ -1,0 +1,52 @@
+@startuml UC_08_activity
+title UC-08 Liên kết tài khoản Google\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Customer|
+start
+|Customer|
+:Từ phiên đã xác thực,\nchọn liên kết Google;
+|Hệ thống|
+:Khởi tạo OIDC gắn Customer hiện tại,\nmục đích liên kết, state và nonce;
+|Customer|
+:Xác thực và chấp thuận tại Google;
+|Hệ thống|
+:Kiểm chứng kết quả và phiên khởi tạo;
+if (Khách hủy hoặc chứng thực sai?) then (Có)
+|Hệ thống|
+:Không thay đổi liên kết hiện tại;
+ stop
+else (Không)
+endif
+|Hệ thống|
+:Kiểm tra provider và subject duy nhất;
+if (Subject thuộc Customer khác?) then (Có)
+|Hệ thống|
+:Từ chối liên kết;
+ stop
+else (Không)
+endif
+|Hệ thống|
+:Ghi liên kết trên Customer hiện tại\ntrong giao dịch nhất quán;
+|Hệ thống|
+:Báo thành công; giữ nguyên ID và quyền;
+stop
+@enduml

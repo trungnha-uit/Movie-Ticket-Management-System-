@@ -2,6 +2,19 @@
 
 Status: demo interface; Payment Provider integration is not implemented.
 
+Price target accepted 2026-11-17, D07:
+[ADR 0014](../adr/0014-reporting-scope-and-price-sources.md) limits actual
+online/counter Booking totals to selected seats at captured Showtime prices.
+The concessions and 10,000 VND service fee described below remain current demo
+behavior, not approved live charges. G6 integration must remove them from the live
+selection/summary/payment amount, with the server enforcing the same seat-only
+total. External concession revenue is an Admin reporting input from outside
+documents, not a charge collected by this checkout. Seat refunds use historical
+seat prices; there is no live fee to refund or in-app concession-refund workflow.
+This documentation change leaves the demo code untouched.
+
+The fixed 1–10 selection below describes the current demo. The approved target is [ADR 0008](../adr/0008-versioned-booking-scheduling-settings.md): system-wide Admin settings, with the limit/duration captured at successful Booking hold creation and preserved through checkout/retry. G1 must replace the fixed demo limit with the server-supplied applicable policy; this documentation update does not implement that integration.
+
 The Payment feature renders checkout for a valid demo screening and 1–10 selected seats. Concession selections update the booking summary and total. Checkout does not ask for Customer name; when integrated, ticket identity must come from the authenticated Customer rather than an editable checkout field.
 
 Selecting Credit or debit card reveals Card Number, Expiration Date, and Security Code. Card number accepts 13–19 digits, expiration accepts a valid current/future month in `MM / YY` format, and security code accepts 3–4 digits. These are demo form checks, not provider authorization. Continue is enabled only after all card fields satisfy those checks. Inputs remain in the current DOM only; they are not copied into React state, URLs, browser storage, logs, or requests. Switching to E-wallet unmounts and clears the card inputs. Returning to Credit requires valid input again.

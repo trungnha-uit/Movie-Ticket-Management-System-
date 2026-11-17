@@ -1,0 +1,44 @@
+@startuml UC_20_activity
+title UC-20 Quản lý địa điểm, rạp và phòng chiếu.\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Admin|
+start
+|Admin|
+:Chọn tạo hoặc sửa dữ liệu cơ sở rạp;
+|Admin|
+:Chọn Location, Cinema và Hall;\nnhập tên, địa chỉ và quan hệ;
+|Admin|
+:Nhập phút mở trước và đóng sau\ncheck-in cho Cinema;
+|Hệ thống|
+:Kiểm tra trường bắt buộc,\nsố không âm và quan hệ cha con;
+if (Dữ liệu hợp lệ?) then (Không)
+|Hệ thống|
+:Báo lỗi; không lưu cấu hình sai;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Lưu Location, Cinema, Hall\nvà cấu hình check-in liên quan;
+|Hệ thống|
+:Hiển thị cấu hình đã lưu;
+stop
+@enduml

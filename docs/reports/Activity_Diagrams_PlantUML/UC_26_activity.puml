@@ -1,0 +1,70 @@
+@startuml UC_26_activity
+title UC-26 Xác nhận nhóm vào rạp bằng QR\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Staff|
+start
+|Staff|
+:Chọn suất đang kiểm soát; quét hoặc nhập QR;
+|Hệ thống|
+:Tra cứu vé; hiển thị lượt còn lại;\nquét chưa cộng lượt;
+|Staff|
+:Nhập số người thực vào;\ngửi request ID cho nhóm mới;
+|Hệ thống|
+:Kiểm tra quyền Staff; khóa vé\nvà phạm vi request ID;
+if (Request ID đã xử lý?) then (Có)
+ if (Payload giống yêu cầu cũ?) then (Có)
+|Hệ thống|
+:Trả kết quả gốc, kể cả qua giờ đóng;\nkhông cộng lượt thêm;
+ stop
+ else (Không)
+|Hệ thống|
+:Từ chối request ID có payload khác;
+ stop
+endif
+else (Không)
+endif
+|Hệ thống|
+:Kiểm tra QR, đúng suất, Booking,\ncửa sổ check-in và lượt còn lại;
+if (Hợp lệ; số nguyên dương không vượt remaining?) then (Không)
+|Hệ thống|
+:Từ chối; không tiêu lượt;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Cộng lượt; lưu audit, request ID\nvà kết quả trong giao dịch nguyên tử;
+if (Đã vào đủ số ghế hợp lệ?) then (Có)
+|Hệ thống|
+:Chuyển Ticket USED; khóa QR;
+else (Không)
+|Hệ thống|
+:Giữ QR cho lượt còn lại;
+endif
+|Hệ thống|
+:Trả số người đã vào và còn lại;
+note right
+Nhóm tiếp theo dùng request ID mới
+và kiểm tra lại toàn bộ điều kiện.
+Check-in không giải phóng ghế BOOKED.
+end note
+stop
+@enduml

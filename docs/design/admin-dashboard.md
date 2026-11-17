@@ -66,11 +66,20 @@ execution time or replace server authorization.
   after V1 before using status updates. It extends the existing account status CHECK
   without rewriting existing rows. Backend startup does not apply migrations.
 
-Booking cancellation and cancellation emails are deferred for consideration by the
-owner. No cancellation button, Booking mutation or cancellation mail is implemented.
-The deferred work is recorded in [planning considerations](../planning/admin-booking-cancellation-considerations.md).
-Before implementation, decide paid-booking eligibility, provider refund/cancellation,
-Ticket/QR invalidation, atomic seat release, notification delivery and audit behavior.
+The current workspace implements no cancellation button, Booking mutation or
+cancellation mail. The owner decision on 2026-11-16 now authorizes Customer full/partial
+refund requests with Admin review under [ADR 0009](../adr/0009-customer-refund-approval.md);
+G9 implementation is pending. Admin only processes Customer-originated requests,
+not arbitrary cancellations of confirmed Bookings. Submission/approval does not
+establish verified completion. D05 is now resolved in
+[ADR 0012](../adr/0012-refund-completion-seat-release.md): approval plus verified
+successful refund is required for release. Uncertainty keeps blocks/budget;
+safe unsuccessful closure restores rights without resale release. D06 is now
+resolved by [ADR 0013](../adr/0013-refund-admission-eligibility-and-counts.md):
+no new requests after first entry, existing pre-entry requests continue alongside
+unblocked entry, and usable rights follow E=N-A-R-B. Refund policy remains D09
+in the [planning record](../planning/admin-booking-cancellation-considerations.md).
+Refund/cancellation email notifications remain deferred.
 
 ## Overview
 
@@ -78,6 +87,22 @@ The Overview tab displays the existing report, metric cards, revenue chart, genr
 breakdown, recent Bookings and top Movies. Its report definitions follow.
 
 ## Access and navigation
+
+D10 [ADR 0017](../adr/0017-backup-and-long-term-transaction-retention.md) requires
+all-date Booking search to retain indexed results/status for long-term archives.
+Admin can request historical details; a designated operator supplies read-only data
+within 24h. This grants no storage/backup/restore privileges and does not create new
+Ticket/admission rights. G11 must implement indexed lookup/source contracts without
+silently losing archived transactions from historical reporting. Current list/query
+code has no archive reader; this is a target, not a completed UI capability.
+
+D09 [ADR 0016](../adr/0016-settings-refund-cutoff-history-and-routes.md) preserves
+existing /admin child routes; Scheduling/settings targets are /admin/showtimes and
+/admin/settings, not root /showtimes or /setting aliases. Staff targets are /staff,
+/staff/bookings, /staff/checkin and /staff/create-booking. New screens are planned,
+not implemented by this decision. /admin/settings will edit all four positive-integer
+settings, initially 10/10/15/180 with no approved business ceilings; require Admin,
+CSRF, coherent version/audit and explicit validation of technical representation.
 
 The page checks `/api/v1/identity/me` before mounting the dashboard. Anonymous
 visitors go to `/login?returnTo=%2Fadmin`; Customers and Cinema Staff see 403.
@@ -94,6 +119,28 @@ receive 403. Client state cannot authorize this endpoint. Both errors remove
 report content on the frontend. No schema or account provisioning is changed.
 
 ## Read contracts and metric definitions
+
+D07 target accepted 2026-11-17:
+[ADR 0014](../adr/0014-reporting-scope-and-price-sources.md) puts BM22/BM23
+revenue/profit reporting in scope. Admin records external concession-revenue B
+and documented costs by Cinema/period; missing input is not zero and prevents
+profit finalization. Current dashboard metrics below describe implemented
+behavior, not the completed SRS profit-report model. G10 must add authorized
+input/source trace/completeness/report storage and contracts. Accepted D08
+[ADR 0015](../adr/0015-reporting-recognition-and-closing.md) replaces the target
+metrics: BM22 uses verified provider occurrence dates (server receipt time for cash),
+BM23 ticket net uses Showtime month, external net B/costs use occurrence/incurred
+month. All money uses original VND; actual reports exclude test/demo data.
+Popularity counts accepted admissions by check-in time, rather than seats sold.
+Admin closes only ended complete reconciled months with immutable snapshot,
+cutoff/version/source trace. Late evidence updates an open source month or is a
+referenced adjustment in the next open period if closed. G10 must add separate
+source/verification/recognition timing, not reuse current confirmed_at aggregation.
+[REP-01–20](../../tests/test-cases/reporting-recognition-and-closing.md) is Not Run.
+Neither demo extras nor
+service fees are real Booking revenue; live purchases are seat-only. Existing
+dashboard empty-series zeroes do not establish that missing external inputs are
+zero or that a profit report is ready to close.
 
 Booking owns the dashboard composition and its booking queries. It calls public
 application contracts from Identity (`AdminAccounts`), Catalog (`AdminCatalog`)

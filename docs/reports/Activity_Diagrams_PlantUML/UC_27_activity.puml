@@ -1,0 +1,121 @@
+@startuml UC_27_activity
+title UC-27 Bán vé và ghi nhận vào rạp tại quầy\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Staff|
+start
+|Staff|
+:Chọn phim, suất, ghế; nhập thông tin\nnhóm khách đang có mặt tại quầy;
+|Hệ thống|
+:Kiểm tra quyền Staff bán vé\nvà chống lặp yêu cầu;
+if (Có quyền và dữ liệu hợp lệ?) then (Không)
+|Hệ thống|
+:Từ chối thao tác;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Giữ toàn bộ ghế nguyên tử;\ntạo Booking và deadline;
+if (Giữ ghế thành công?) then (Không)
+|Hệ thống|
+:Rollback toàn bộ; báo xung đột\nvà cho chọn lại;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Hiển thị suất, ghế và tổng tiền;
+|Staff|
+:Xác nhận thông tin với khách;
+
+if (Khách tiếp tục mua?) then (Có)
+    |Staff|
+    :Chọn tiền mặt hoặc chuyển khoản;
+else (Không)
+    |Hệ thống|
+    :Giải phóng giữ chỗ theo quy tắc;\nkhông phát Ticket;
+    stop
+endif
+
+|Hệ thống|
+:Tiếp nhận phương thức thanh toán;
+
+if (Thanh toán tiền mặt?) then (Có)
+    |Staff|
+    :Xác nhận đã thu tiền;
+
+    |Hệ thống|
+    :Kiểm tra quyền và chống ghi nhận thu trùng;
+else (Chuyển khoản)
+    |Hệ thống|
+    :Thực hiện UC-14 và UC-15:\nkhởi tạo và kiểm chứng thanh toán;
+endif
+|Hệ thống|
+:Kiểm tra kết quả đã xử lý,\nthanh toán, deadline và toàn bộ ghế;
+if (Đã có Ticket hợp lệ hoặc đủ điều kiện xác nhận mua?) then (Không)
+|Hệ thống|
+:Chưa phát vé; đối soát\ntiền đã thu nếu có;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Xác nhận Booking; ghế BOOKED;\nghi khoản thu nếu chưa có; phát một Ticket/QR\nhoặc dùng vé đã có; lưu Staff và kênh bán;
+repeat
+|Staff|
+:Mở cùng Ticket để in vé giấy\nvà giao cho khách;
+repeat while (In lỗi hoặc cần in lại?) is (Có) not (Không)
+note right
+Phát hành và in vé chưa cộng lượt.
+In lại không tạo giao dịch mới.
+end note
+|Staff|
+:Xác nhận toàn bộ nhóm vào rạp;\ngửi request ID;
+|Hệ thống|
+:Kiểm tra quyền; khóa Ticket\nvà kiểm tra request ID;
+if (Request ID đã xử lý?) then (Có)
+ if (Payload giống yêu cầu cũ?) then (Có)
+|Hệ thống|
+:Trả kết quả gốc; không cộng lượt lại;
+ else (Không)
+|Hệ thống|
+:Từ chối payload khác;\ngiữ nguyên vé đã phát hành;
+ endif
+ stop
+else (Không)
+endif
+|Hệ thống|
+:Kiểm tra lại điều kiện vào rạp\nvà trạng thái Ticket;
+if (Đủ điều kiện?) then (Không)
+|Hệ thống|
+:Từ chối check-in;\ngiữ nguyên Booking và Ticket đã phát hành;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Ghi số người bằng số ghế đã mua;\nTicket USED; QR hết lượt;\nlưu audit và request nguyên tử;
+|Hệ thống|
+:Hiển thị đã xác nhận toàn bộ nhóm vào rạp;
+note right
+Khách không bắt buộc có tài khoản Customer.
+Không dùng Staff làm Customer giả.
+Khách đến sau phải mua Booking khác.
+end note
+stop
+@enduml

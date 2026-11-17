@@ -2,7 +2,20 @@
 
 These specifications cover TCK-01/TCK-03 and the group check-in rules in AGENTS.md section 17 and ADR 0003. Browser automation remains pending implementation of the Ticket Validation workflow.
 
-Common preconditions: a confirmed Booking has five purchased seats, exactly one Ticket/QR, and an initial admitted count of zero. Cinema Staff is authenticated and validating the Ticket's current Showtime within its Cinema's Admin-configured check-in window unless stated otherwise. Each new check-in action has a new request ID.
+These general group-arrival fixtures remain applicable to online purchases. The
+counter-sale exception confirmed in [ADR 0010](../../docs/adr/0010-counter-bookings-cash-and-staff-cinema.md)
+requires a present group and a separate whole-group admission confirmation;
+printing/issuance consumes no admissions. See [CTR-01–16](counter-bookings.md)
+for creation/payment/printing/direct-admission coverage. Counter creation within
+the window does not waive a later admission-time check.
+
+Common preconditions: a confirmed Booking has five purchased seats, no completed refunds or pending refund blocks, exactly one Ticket/QR, and an initial admitted count of zero. Cinema Staff is authenticated and validating the Ticket's current Showtime within its Cinema's Admin-configured check-in window unless stated otherwise. Each new check-in action has a new request ID.
+
+Refund-aware extension D06: [ADR 0013](../../docs/adr/0013-refund-admission-eligibility-and-counts.md)
+and [RAD-01–16](refund-admission-rights.md) define E=N-A-R-B, new-request rejection
+after first entry, continued processing of pre-entry requests and temporary
+blocking distinct from USED. VAL fixtures below keep R=B=0 and remain unchanged;
+they alone do not prove the refund-aware admission implementation.
 
 | ID | Scenario and steps | Expected result |
 |---|---|---|

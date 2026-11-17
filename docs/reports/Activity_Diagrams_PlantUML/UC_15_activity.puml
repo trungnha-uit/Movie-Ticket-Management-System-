@@ -1,0 +1,81 @@
+@startuml UC_15_activity
+title UC-15 Xử lý kết quả thanh toán và xác nhận mua\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Hệ thống|
+start
+|Hệ thống|
+:Nhận callback hoặc kết quả đối soát;
+|Hệ thống|
+:Kiểm chứng nguồn, reference,\namount và currency;
+if (Thông tin hợp lệ?) then (Không)
+|Hệ thống|
+:Từ chối; không xác nhận Booking\nvà không phát vé;
+|Hệ thống|
+:Phản hồi lỗi nếu là callback từ provider;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Khóa dữ liệu; kiểm tra dấu vết đã xử lý;
+if (Kết quả đã xử lý?) then (Có)
+|Hệ thống|
+:Giữ kết quả nhất quán; không phát thêm vé;
+else (Không)
+ if (Thanh toán SUCCESS?) then (Có)
+  if (Booking đã xác nhận?) then (Có)
+|Hệ thống|
+:Ghi nhận kết quả; dùng Ticket hiện có;
+  else (Không)
+   if (Còn sở hữu toàn bộ ghế?) then (Có)
+|Hệ thống|
+:CONFIRMED Booking; ghế BOOKED;\nghi khoản thu và phát một Ticket/QR nguyên tử;
+   else (Không)
+    if (Late SUCCESS và toàn bộ ghế AVAILABLE?) then (Có)
+|Hệ thống|
+:Lấy lại ghế, CONFIRMED, BOOKED\nvà phát một Ticket/QR nguyên tử;
+    else (Không)
+|Hệ thống|
+:Không lấy ghế của Booking khác;\nghi tiền và hồ sơ đối soát; không phát vé;
+|Hệ thống|
+:Hoàn hoặc hủy theo khả năng provider;\nchưa coi tạo yêu cầu hoàn là hoàn thành;
+    endif
+   endif
+  endif
+ else (Không)
+  if (Thanh toán FAILED?) then (Có)
+|Hệ thống|
+:Ghi FAILED; giữ ghế đến deadline gốc;
+  else (Không)
+   if (Thanh toán CANCELLED?) then (Có)
+|Hệ thống|
+:Ghi kết quả; trả ghế theo quy tắc;
+   else (PENDING hoặc UNKNOWN)
+|Hệ thống|
+:Lưu trạng thái; tiếp tục theo dõi;
+   endif
+  endif
+ endif
+endif
+|Hệ thống|
+:Phản hồi tiếp nhận nếu là callback từ provider;
+stop
+@enduml

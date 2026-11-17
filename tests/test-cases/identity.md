@@ -1,5 +1,11 @@
 # Identity acceptance cases
 
+Target update 2026-11-17, D04: [ADR 0011](../../docs/adr/0011-customer-profile-and-password-reset-roles.md)
+removes the 2026-10-25 Admin reset exception. ID-T22 is revised below; executable
+Admin reset-success tests still require G2 migration and are not proof of this
+new target. Planned role regression cases: [IAR-01–12](identity-role-boundaries.md),
+all Not Run for the new baseline.
+
 | Case | Requirement | Scenario / expected result | Automation |
 |---|---|---|---|
 | ID-T01 | ID-01 | Email registration creates pending Customer, sends six digits, correct code activates | Integration + TestCafe |
@@ -23,7 +29,7 @@
 | ID-T19 | ID-01/02/03 | Active Google Customer without password receives reset email; valid token creates first password; Google and password sign-in resolve the same Customer; token remains one-time and prior sessions are revoked | Integration + TestCafe |
 | ID-T20 | ID-03 | Missing reset account returns `404 ACCOUNT_NOT_FOUND`; non-`ACTIVE` status returns `403 ACCOUNT_UNAVAILABLE` with administrator contact guidance; neither creates a token nor sends reset email | Unit |
 | ID-T21 | ID-03 | Resend reset uses published alias `password-reset` with the trusted frontend reset link in `RESET_URL` and stored account name in `USER_NAME`, without inline text/HTML; template rejection reports delivery unavailable without retrying | Resend adapter + Unit |
-| ID-T22 | ID-03 | ACTIVE Admin with verified email receives and redeems reset link; same ID/role retained and prior sessions revoked. Unverified/inactive Admin and Cinema Staff cannot reset. Expired, consumed and old-email tokens are rejected | Unit + Integration |
+| ID-T22 | ID-03 | Admin and Cinema Staff cannot receive or redeem recovery tokens even when ACTIVE/verified; previously issued Admin tokens are rejected under the current policy. ACTIVE verified Customers retain one-time/30-minute/current-email-bound recovery and old-session revocation | Unit + Integration; G2 alignment pending |
 
 Automated integration tests use only the dedicated loopback `identity_tests` database.
 Browser tests use deterministic local OIDC/Resend fixtures; real Google consent and

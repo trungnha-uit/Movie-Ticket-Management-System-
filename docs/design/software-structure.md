@@ -140,6 +140,86 @@ module/
 
 ## Dependency and data rules
 
+### Booking and Scheduling configuration target
+
+[ADR 0008](../adr/0008-versioned-booking-scheduling-settings.md), accepted on 2026-11-16, replaces fixed seat/hold/buffer rules with Admin-managed system-wide settings initialized to 10 seats, 10 minutes and 15 minutes. Booking owns the captured seat limit/hold duration/deadline on its records; Scheduling owns the captured buffer on its Showtimes. Configuration changes affect newly created records only. Showtime edits and payment retries preserve the captured settings. Tickets/Validation enforce purchased admission allowances independently of later configuration updates. Cinema check-in windows remain owned by Venue and configured per Cinema.
+
+G1 must define configuration ownership/public contracts and persistence of versions/captured values while preserving module boundaries. This decision updates the approved target, not the current implementation: the SQL/demo still use fixed values, and API/UI/database work remains pending. D09 [ADR 0016](../adr/0016-settings-refund-cutoff-history-and-routes.md) supplies positive-integer validation without business ceilings, captured refund duration and cutoff/transition rules.
+
+### Customer refund target
+
+[ADR 0009](../adr/0009-customer-refund-approval.md), accepted on 2026-11-16, authorizes full/partial Customer refund requests with Admin review. Admin only handles Customer-originated requests in this workflow; system-required Payment reversals remain separate. Submission/approval does not establish verified refund completion. Booking supplies ownership/purchase and seat-right contracts, Payment owns provider/refund execution and captured/refunded/reserved amounts, Tickets supplies Ticket/admission contracts, and Ticket Validation respects applicable blocks through those contracts. G9 must define the orchestration and transaction boundaries without cross-module repository access.
+
+This is a documentation target, not an implemented refund workflow. D05 is resolved
+by [ADR 0012](../adr/0012-refund-completion-seat-release.md), accepted 2026-11-17:
+Customer-requested seat release requires approval and verified refund success.
+Payment's completion/accounting record, Tickets' revocation of the corresponding
+original rights and Booking's release of exactly those seats must commit together
+through application contracts. Provider money movement remains external; local
+persistence failure triggers reconciliation/idempotent completion of the same
+operation, not another refund command. Uncertain results retain blocks/budget;
+safe unsuccessful closure removes only that request's restrictions/reservation,
+leaving seats BOOKED for the original purchase. D06 is resolved by
+[ADR 0013](../adr/0013-refund-admission-eligibility-and-counts.md): new requests
+require zero actual admissions; valid pre-entry requests remain processable while
+unblocked rights are used. Tickets exposes authoritative usable rights
+`E=N-A-R-B` via its contract, coordinating refund block/completion data through
+module contracts. Creation, check-in and refund resolution must serialize the
+first-entry eligibility check and preserve nonnegative counts without counting a
+seat twice. Temporary exhaustion by blocked rights is not USED/permanent lock;
+full refund is not fabricated entry. G7/G9 must update readers, preview, check-in
+and persistence together; Staff still confirms counts, not admitted-seat IDs.
+D09 policy/version follows ADR 0016. Preserve history; refund/cancellation email remains deferred.
+
+### Counter-sale target
+
+[ADR 0010](../adr/0010-counter-bookings-cash-and-staff-cinema.md), accepted on 2026-11-17, authorizes Staff-assisted sales without Customer accounts, using cash receipts or verified bank transfers. Admin assigns each Staff member one Cinema. Counter creation/cash confirmation/printing enforce that current assignment at the backend. Identity must expose the authenticated Staff identity and assignment through a public contract; Venue/Scheduling provide valid Cinema/Showtime data; Booking owns channel/buyer/seat acquisition, Payment owns cash evidence and electronic payment handling, Tickets owns issuance/print data, and Ticket Validation owns the separate admission workflow. G8 must design the concrete contracts/persistence without cross-module repository access.
+
+New Counter Bookings require a published Showtime and server time inside its Cinema's inclusive check-in window, including the post-start interval. Booking uses the captured settings from ADR 0008. No fake Customer or fake provider callback may be used to satisfy old SQL constraints. One paid Booking yields one Ticket/QR; reprinting consumes no admissions and the present group is admitted through a separate audited confirmation. G8 is pending; existing SQL/Staff menu do not implement this target. Online purchasing/My Tickets and unresolved refund decisions retain their own rules.
+
+### Identity self-service role target
+
+[ADR 0011](../adr/0011-customer-profile-and-password-reset-roles.md), accepted on
+2026-11-17, restricts self-service profile editing and Forgot password to Customer.
+Identity rejects Admin/Staff profile mutations and recovery request/redemption
+eligibility, including previously issued Admin reset tokens. The UI removes their
+Edit profile action/form while retaining authorized workspace navigation and session
+identity display. This supersedes the former all-role editing design and the
+2026-10-25 Admin reset exception. Existing code/tests still permit those operations;
+G2 must align application/security/UI and test expectations. Customer verification,
+one-time 30-minute recovery, Google first-password support and session revocation
+remain unchanged. This decision adds no administrative password-provisioning feature.
+
+### Reporting and purchase-price target
+
+[ADR 0014](../adr/0014-reporting-scope-and-price-sources.md), accepted 2026-11-17,
+places BM22/BM23 Admin revenue/profit reports in scope, with documented external
+concession-revenue and cost inputs by Cinema/period. G10 must define ownership,
+input/source history/completeness/report-version storage and public contracts.
+Ticket receipts/payments/refunds remain owned by their business modules; manual
+external input is not a second source for application purchase transactions.
+No inventory/payroll/full-accounting subsystem is introduced. Missing required
+inputs do not become zero; incomplete profit reports cannot be finalized.
+
+Actual online/counter Booking totals contain only captured seat prices; no demo
+extras or service fee is charged or refunded. G6/G8/G9 must enforce consistent
+server-authoritative prices and historical seat-refund amounts. The current demo
+still adds extras/fee, and current dashboard is not BM23. Accepted D08
+[ADR 0015](../adr/0015-reporting-recognition-and-closing.md) uses provider occurrence
+time for BM22 (server cash receipt time), Showtime month for BM23 ticket net,
+and occurrence/incurred month for external net B/costs. Reports use original VND,
+Vietnam calendar periods and exclude test/demo sources. Popularity sums accepted
+admissions by check-in time. G10 remains pending.
+
+Source modules expose verified facts, source/verification times, operation identity,
+environment and Showtime/Cinema context through public contracts. Reporting owns
+external inputs, recognition/adjustment history and immutable closed snapshots;
+it does not access other modules' repositories or rewrite transactions. Admin closes
+only ended complete months with no known related unresolved monetary operations.
+Late evidence updates an open source period, or becomes one referenced adjustment
+in the next open period if the source period is closed. Preserve cutoff/version,
+source trace and actor/time; view/export does not mutate source transactions.
+
 1. A module may call another module only through a public application interface.
 2. A module must not directly access another module's repositories or tables.
 3. The `shared/` area is limited to cross-cutting concerns such as security, errors, time, and identifiers. It must not contain business rules.
@@ -149,7 +229,7 @@ module/
 6. REST endpoints are versioned under `/api/v1/`.
 7. Spring Boot owns the OpenAPI contract consumed by the React frontend and test clients.
 
-Tickets owns the cumulative admitted count and enforces atomic, idempotent consumption through its public application interface. Ticket Validation confirms the actual group count and records each accepted check-in consistently with that update. The QR is locked only after all purchased admissions are consumed; see [ADR 0003](../adr/0003-booking-qr-group-check-in.md).
+Tickets owns the cumulative actual admitted count and enforces atomic, idempotent consumption through its public application interface. Ticket Validation confirms the actual group count and records each accepted check-in consistently with that update. Refund-aware usable rights and USED/blocked/refunded distinctions follow [ADR 0013](../adr/0013-refund-admission-eligibility-and-counts.md); no-refund group behavior remains [ADR 0003](../adr/0003-booking-qr-group-check-in.md). Neither refund processing nor a temporary zero count creates an admission audit.
 
 Check-in opening and closing offsets belong to each Cinema and are entered by Admin; both are relative to Showtime start. Ticket Validation obtains those settings through the Venue application contract and enforces them using server time. The SQL check-in function also enforces the same time window at the persistence boundary.
 
@@ -167,7 +247,54 @@ The signed-in account page combines Identity profile editing with the Tickets
 read API. Tickets obtains Booking ownership, Scheduling times and Venue check-in
 settings through public application contracts; see [Customer account](customer-account.md).
 
+### D09 persistence and workspace targets
+
+[ADR 0016](../adr/0016-settings-refund-cutoff-history-and-routes.md) initializes
+system-wide refund advance notice to 180 minutes, captured/versioned at successful
+hold creation. Legacy missing snapshots get a one-time 180-minute transition with
+migration provenance; preserve existing snapshots. Positive-integer settings have
+no business ceilings; G1 must define representable technical ranges and checked
+time arithmetic consistently. Strict pre-cutoff refund creation is atomic against
+check-in/budget reservation; existing requests continue after cutoff under D05/D06.
+The Customer cutoff does not constrain system-required Payment reversals.
+
+Tickets' normal recent-history reader changes from issuance age to Showtime start
+plus 30×24h inclusive, retaining upcoming/open-window Tickets without purchase-age
+filtering. G7 must align its API/UI/tests without deleting historical data or
+confusing visibility with admission. Workspace navigation uses child routes under
+/admin and /staff, preserving existing Admin URLs, with new /admin/showtimes,
+/admin/settings and /staff/bookings, /staff/checkin, /staff/create-booking. No root
+workspace aliases; server role/Cinema authorization remains mandatory. These are
+pending implementation targets, tested by planned SRH-01–18, not existing features.
+
+### D10 backup and archive boundaries
+
+[ADR 0017](../adr/0017-backup-and-long-term-transaction-retention.md) approves weekly
+full backups (RPO ≤7 days/RTO ≤24h), 8 weekly/12 monthly verified copies and indefinite
+long-term archive retention. No daily backup is required. G11 must establish actual
+jobs, operators, storage, independent key recovery, alerting and measured restore.
+
+Retention orchestration obtains coherent completed transaction facts/dependencies
+through module contracts, never bypassing another module's repository ownership.
+Last business activity and intentional detail/export access must both be strictly
+older than one calendar year; future/active/unresolved data is excluded. Automated
+aggregate/maintenance/backup reads do not renew access. Access metadata is separate
+from source financial transactions: reading a report must not rewrite its ledger.
+
+Encrypted external packages preserve original IDs/audit/snapshots, with searchable
+primary indexes and dependency-safe resolution through source contracts. Verify a
+complete isolated restore, then recheck concurrent version/access/activity before
+removing primary details; preserve shared masters and SQL references. Admin all-date
+search and historical reporting must not silently lose archived sources. Index-only
+search does not grant direct storage rights. Admin requests details; the designated
+operator supplies authorized read-only retrieval within 24h, without new admission,
+resale, Ticket or closed-report mutations. Restore includes archive/key/config/asset
+coverage and post-cutoff provider reconciliation before affected writes resume.
+Physical schema, access tracking and transfer/recovery protocol remain G11 design;
+[runbook](../setup/backup-and-long-term-retention.md) and BTR-01–20 are planned/Not Run.
+
 ## Runtime environments
+
 
 Development, testing, and production use separate configuration profiles. Secrets and provider credentials are supplied through environment variables and are never committed.
 Backend instances default to a Hikari pool of at most three connections, zero

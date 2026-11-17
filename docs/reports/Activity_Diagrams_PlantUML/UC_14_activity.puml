@@ -1,0 +1,57 @@
+@startuml UC_14_activity
+title UC-14 Tạo hoặc thử lại thanh toán\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Customer hoặc Staff tại quầy|
+start
+|Customer hoặc Staff tại quầy|
+:Mở hoặc thử lại thanh toán Booking;
+|Hệ thống|
+:Kiểm tra quyền sở hữu hoặc quyền Staff,\ndeadline và Attempt hiện có;
+if (Có quyền và hold còn hạn?) then (Không)
+|Hệ thống|
+:Từ chối thanh toán;
+ stop
+else (Có)
+endif
+if (Có Attempt active?) then (Có)
+|Hệ thống|
+:Trả Attempt hiện có; không tạo thêm;
+ stop
+else (Không)
+endif
+|Hệ thống|
+:Chốt provider, reference, amount;
+|Hệ thống|
+:Lưu Attempt mới trên cùng Booking;\nkhông kéo dài deadline;
+|Hệ thống|
+:Khởi tạo giao dịch với provider;
+if (Provider trả kết quả rõ?) then (Có)
+|Hệ thống|
+:Lưu kết quả; hiển thị\nhướng dẫn và trạng thái;
+stop
+else (Không)
+|Hệ thống|
+:Theo dõi hoặc tra cứu cùng reference;\nkhông tự tạo charge mới;
+|Hệ thống|
+:Hiển thị đang xác minh thanh toán;
+stop
+@enduml

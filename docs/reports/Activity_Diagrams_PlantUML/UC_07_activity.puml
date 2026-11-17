@@ -1,0 +1,66 @@
+@startuml UC_07_activity
+title UC-07 Khôi phục mật khẩu\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Khách chưa đăng nhập|
+start
+|Khách chưa đăng nhập|
+:Nhập email hiện hành để khôi phục;
+|Hệ thống|
+:Tra cứu Customer;
+if (Tài khoản tồn tại?) then (Không)
+|Hệ thống|
+:Trả ACCOUNT_NOT_FOUND;
+ stop
+else (Có)
+endif
+if (ACTIVE và email đã xác minh?) then (Không)
+|Hệ thống|
+:Trả ACCOUNT_UNAVAILABLE;\nhướng dẫn liên hệ Admin;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Tạo token dùng một lần hạn 30 phút\ngắn với Customer và email hiện hành;
+|Hệ thống|
+:Gửi liên kết đặt lại mật khẩu;
+if (Gửi thành công?) then (Không)
+|Hệ thống|
+:Báo lỗi gửi email;
+ stop
+else (Có)
+endif
+|Khách chưa đăng nhập|
+:Mở liên kết; nhập và xác nhận\nmật khẩu mới;
+|Hệ thống|
+:Không tiêu token chỉ do mở link;\nkiểm tra token, hạn, email và mật khẩu;
+if (Tất cả hợp lệ?) then (Không)
+|Hệ thống|
+:Từ chối; không đổi mật khẩu;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Cập nhật hash, tiêu token một lần\nvà vô hiệu phiên cũ nguyên tử;
+|Hệ thống|
+:Báo thành công; giữ nguyên Customer ID\nvà liên kết Google nếu có;
+stop
+@enduml

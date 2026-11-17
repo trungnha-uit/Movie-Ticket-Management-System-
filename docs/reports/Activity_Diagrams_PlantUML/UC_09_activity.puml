@@ -1,0 +1,54 @@
+@startuml UC_09_activity
+title UC-09 Xem và cập nhật hồ sơ cá nhân\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Customer|
+start
+|Customer|
+:Mở hồ sơ cá nhân;
+|Hệ thống|
+:Lấy hồ sơ theo principal của phiên;\nhiển thị email chỉ đọc;
+if (Customer muốn đổi email?) then (Có)
+|Hệ thống|
+:Chuyển UC-10;
+ stop
+else (Không)
+endif
+|Customer|
+:Sửa họ tên và số điện thoại;
+if (Xác nhận lưu?) then (Không)
+|Hệ thống|
+:Giữ thông tin đã lưu;
+ stop
+else (Có)
+|Hệ thống|
+:Kiểm tra vai trò Customer, danh tính,\ntrường cho phép và dữ liệu;
+endif
+if (Hợp lệ?) then (Không)
+|Hệ thống|
+:Báo lỗi; không cập nhật\nID, role, trạng thái hoặc email trái phép;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Cập nhật cùng Customer ID;\nhiển thị hồ sơ đã lưu;
+stop
+@enduml

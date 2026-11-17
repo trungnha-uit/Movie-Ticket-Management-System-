@@ -1,5 +1,80 @@
 # Traceability
 
+D10 backup/long-term retention target: [BTR-01–20](../test-cases/backup-and-long-term-retention.md)
+maps SRS DI-03 and historical consistency NFR-07/08 to accepted
+[ADR 0017](../../docs/adr/0017-backup-and-long-term-transaction-retention.md), 2026-11-17.
+Includes two strict one-calendar-year inactivity clocks, active/unresolved exclusions,
+verified complete external archive and indexed retrieval, weekly backups (8 weekly/
+12 monthly), indefinite archive retention, RPO ≤7 days/RTO ≤24h and operator retrieval
+within 24h. All Not Run; [runbook](../../docs/setup/backup-and-long-term-retention.md)
+and G11 infrastructure/contracts/drills remain planned, with no live data transfer.
+
+D09 settings/refund/history/routes target: [SRH-01–18](../test-cases/settings-refund-history-and-routes.md)
+maps SRS ID-18/21/22, BM17/20/21, QD45/54–59, §5.1 and UC-16/17/18/23 to
+[ADR 0016](../../docs/adr/0016-settings-refund-cutoff-history-and-routes.md), accepted
+2026-11-17. Positive integers without business ceilings, 180-minute initial/legacy
+refund policy, captured version, strict new-request cutoff, continuing old requests,
+Showtime-start history boundary and child workspace routes are planned. All Not Run;
+G1/G7/G8/G9 source code, migrations and executable tests remain pending.
+
+Reporting recognition/closing target: [REP-01–20](../test-cases/reporting-recognition-and-closing.md)
+maps SRS ID-23/BM22–23/QD60–68 and UC-24/25 to accepted D08
+[ADR 0015](../../docs/adr/0015-reporting-recognition-and-closing.md), 2026-11-17.
+Provider-date BM22, Showtime-month BM23 ticket net, VND, source/verification timing,
+immutable close, open-source backdating versus next-open correction, and actual
+admission popularity are planned. All Not Run; G10 implementation/automation pending.
+
+Reporting/price-source target: [RPS-01–12](../test-cases/reporting-price-sources.md)
+maps SRS ID-23/BM22–23/QD60–68, UC-24/25 and purchase/refund price consistency
+to [ADR 0014](../../docs/adr/0014-reporting-scope-and-price-sources.md), accepted
+2026-11-17. Admin external concession/cost sources, missing-versus-zero,
+seat-only actual prices and source trace are planned; all cases Not Run.
+G6/G8/G9/G10 code/UI/database/automation remain pending. D08 policy is separately
+decided by ADR 0015 and covered by REP cases above, not by D07 cases alone.
+
+Refund/admission target: [RAD-01–16](../test-cases/refund-admission-rights.md) maps
+SRS ID-19/BM18/QD46–51, ID-21/BM20/QD54–57 and UC-17/18/26 to
+[ADR 0013](../../docs/adr/0013-refund-admission-eligibility-and-counts.md), accepted
+2026-11-17. Covers first-entry eligibility/races, continued pre-entry requests,
+E=N-A-R-B, pending-zero versus USED/refunded, restoration/window and replay.
+All Not Run; G7/G9 API/UI/database/automation remain pending. D09 cutoff/configuration/version is specified by ADR 0016 and SRH cases above. VAL fixtures without refunds keep R=B=0.
+
+Refund-release target: [RSL-01–12](../test-cases/refund-seat-release.md) maps SRS
+ID-21/BM20/QD55–57 and UC-18 to [ADR 0012](../../docs/adr/0012-refund-completion-seat-release.md),
+accepted 2026-11-17. Covers approval plus verified-success release, retained
+blocks/budget under uncertainty, safe unsuccessful closure, replay after resale
+and recovery after local persistence failure. All Not Run; G9 remains pending,
+and D06 is now specified by ADR 0013; D09 policy follows ADR 0016/SRH cases.
+
+Identity self-service role target: [IAR-01–12](../test-cases/identity-role-boundaries.md)
+maps SRS ID-05/BM05/QD13–14/UC-09 and ID-03/BM04/QD10–12/UC-07 to
+[ADR 0011](../../docs/adr/0011-customer-profile-and-password-reset-roles.md),
+accepted 2026-11-17. Customer-only profile editing and recovery replace the former
+Admin/Staff editing and Admin reset exception. All IAR cases are Not Run; G2 must
+align application/UI/executable tests. ACC-03/11/12 and ID-T22 specifications were
+revised; old role-success test results cannot establish the new baseline.
+
+Counter-sale target: [CTR-01–16](../test-cases/counter-bookings.md) maps SRS
+ID-20/BM19/QD52–53, ID-17/BM17/QD43–45 and UC-27 to the 2026-11-17 owner
+decision [ADR 0010](../../docs/adr/0010-counter-bookings-cash-and-staff-cinema.md).
+All cases are Not Run; G8 API/UI/database and automation remain pending. Coverage
+includes one-Cinema assignment, inclusive creation window, cash/verified transfer,
+atomic hold, print/reprint and separate admission. Existing online/VAL suites
+alone do not demonstrate a working counter-sale workflow.
+
+Customer refund approval target: [REF-01–12](../test-cases/customer-refunds.md)
+maps SRS ID-21/BM20/QD54–57 and UC-17/18 to the 2026-11-16 owner decision
+[ADR 0009](../../docs/adr/0009-customer-refund-approval.md). These are planned cases,
+all Not Run; G9 API/UI/database and automation are pending. D05 release behavior
+is resolved by ADR 0012 and D06 admission behavior by ADR 0013; D09 policy assertions follow ADR 0016/SRH cases. System-required Payment
+reversals are tested separately from Customer requests and Admin review.
+
+Configurable Booking/Scheduling target: [CFG-01–16](../test-cases/booking-scheduling-settings.md)
+maps SRS ID-22/BM21/QD58–59 and SRS ID-10/12/13/19 to the 2026-11-16 owner
+decision [ADR 0008](../../docs/adr/0008-versioned-booking-scheduling-settings.md).
+These are planned acceptance cases, all Not Run; G1 API/UI/database implementation
+and its automation are pending. D09 positive integers without business ceilings and captured refund policy follow ADR 0016/SRH cases.
+
 Admin Movie creation: [CAT-A01–12](../test-cases/admin-movies.md) maps CAT-01/ID-04
 to `AdminMoviesTests`, `AdminMoviesSecurityTests`, the dedicated Movie creation
 scenario in `IdentityIntegrationTests`, TestCafe `admin-movies.test.js` and
@@ -47,7 +122,9 @@ ID-T19 maps the owner decision on 2026-10-19 to backend integration and TestCafe
 coverage for Google Customers creating a first password using the reset email,
 then signing in through both methods with the same Customer ID.
 
-ID-T22 maps the 2026-10-25 Admin password-reset decision to
-`IdentityPasswordResetTests` and the Customer/Admin cases of
-`passwordResetIsOneTimeAndRevokesExistingSession` in `IdentityIntegrationTests`.
-The shared Resend template remains covered by `ResendIdentityMailTests`.
+ID-T22 now maps the 2026-11-17 D04 Customer-only recovery decision. Existing
+`IdentityPasswordResetTests` and the Admin variant of
+`passwordResetIsOneTimeAndRevokesExistingSession` in `IdentityIntegrationTests`
+still reflect the superseded 2026-10-25 permission and need G2 migration to
+Admin/Staff denial, including old Admin tokens. Customer recovery and shared
+Resend template coverage remain relevant; no new run result is claimed here.

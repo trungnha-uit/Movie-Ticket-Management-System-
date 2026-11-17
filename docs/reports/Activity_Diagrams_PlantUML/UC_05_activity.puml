@@ -1,0 +1,69 @@
+@startuml UC_05_activity
+title UC-05 Đăng nhập hoặc đăng ký bằng Google\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Khách chưa đăng nhập|
+start
+|Khách chưa đăng nhập|
+:Chọn tiếp tục với Google;
+|Hệ thống|
+:Khởi tạo OIDC với state và nonce;\nchuyển hướng đến Google;
+|Khách chưa đăng nhập|
+:Xác thực và chấp thuận tại Google;
+|Hệ thống|
+:Nhận kết quả; kiểm chứng OIDC,\nstate, nonce và email_verified;
+if (Khách hủy hoặc OIDC không hợp lệ?) then (Có)
+|Hệ thống|
+:Báo kết quả; không cấp phiên;
+ stop
+else (Không)
+endif
+if (Email đã được Google xác minh?) then (Không)
+|Hệ thống|
+:Không kích hoạt; hướng dẫn\nđăng ký bằng email và mật khẩu;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Tra cứu provider, subject và email;
+if (Subject đã liên kết?) then (Có)
+|Hệ thống|
+:Kiểm tra Customer liên kết;
+ if (Customer đủ điều kiện hoạt động?) then (Không)
+|Hệ thống|
+:Từ chối cấp phiên;
+  stop
+else (Có)
+ endif
+else (Không)
+ if (Email đã thuộc tài khoản hiện có?) then (Có)
+|Hệ thống|
+:Yêu cầu đăng nhập tài khoản hiện có\nrồi chủ động liên kết theo UC-08;
+  stop
+else (Không)
+ endif
+|Hệ thống|
+:Tạo ACTIVE Customer và liên kết\nsubject trong cùng giao dịch;
+endif
+|Hệ thống|
+:Tạo phiên Customer;\nđiều hướng về trang hợp lệ;
+stop
+@enduml

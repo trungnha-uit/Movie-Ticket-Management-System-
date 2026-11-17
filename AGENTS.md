@@ -43,24 +43,30 @@ Agents MUST read the project documentation before planning, implementing, refact
 ### Customer
 
 Customers:
-- Must have a registered account.
+- Must have a registered account for online purchases. Buyers at the cinema counter may use the Staff-assisted exception below without a Customer account.
 - May register/sign in using email/password or configured Google and Apple ID providers. Social registration creates Customer accounts. Google email verification follows the exception below.
 - Must verify the registration email before the account becomes active for normal use.
-- Must authenticate before purchasing tickets.
+- Must authenticate as a verified Customer before purchasing tickets online. Counter purchases are performed by authorized authenticated Cinema Staff.
 - Can browse active movies.
 - Can search/filter movies.
 - Can view movie details.
 - Can choose a Location, Cinema, and Showtime.
 - Can view the Hall's seat layout.
 - Can select available seats.
-- Can confirm selected seats and receive a temporary 10-minute seat hold.
+- Can confirm selected seats and receive a temporary seat hold for the duration captured when the Booking is created.
 - Can pay through the configured external Payment Provider.
 - Can retry payment after a failed attempt while the seat hold is still active.
 - Can update permitted profile information.
 - Can change their email address only after the new email has been verified.
 - Can view confirmed upcoming tickets.
 - Can view past booking history for the previous 30 days.
-- CANNOT cancel a successfully purchased/confirmed ticket.
+- Can request a full or partial refund of their own paid Booking through the Admin-reviewed workflow in section 15. A Customer request does not directly cancel a confirmed purchase or prove that money was returned.
+
+## Profile editing and password recovery
+
+Owner decision (2026-11-17, D04): only an authenticated active Customer may update their own permitted name/phone profile fields under SRS ID-05/BM05/QD13–14 and UC-09. Admin and Cinema Staff cannot self-edit profile fields: the backend rejects their profile mutations and the UI offers no Edit profile action or editable profile form. Session identity/role display and authorized workspace navigation do not grant profile editing or Customer ticket access. Preserve account ID, verified email, role/status, credentials, provider links and Booking/Ticket ownership; email change and password recovery remain separate workflows. See [ADR 0011](docs/adr/0011-customer-profile-and-password-reset-roles.md). Code/UI/test alignment remains G2.
+
+Owner decision (2026-11-17, D04): Forgot password is restricted to ACTIVE Customers with their current verified email, including Google Customers creating a first password. Admin and Cinema Staff are ineligible. This replaces the 2026-10-25 Admin exception. Enforce eligibility at request and token redemption; do not issue reset tokens/email to those roles or accept previously issued Admin tokens under the new policy. Customer tokens remain one-time, expire after 30 minutes and invalidate old sessions on successful password change. This does not introduce a provisioning or administrative password-reset function.
 
 ## Email Verification Rules
 
@@ -88,14 +94,17 @@ Email verification is required both during initial customer registration and whe
 
 Admins:
 - Use seeded/provisioned Admin accounts; public registration does not create Admin accounts.
-- Owner decision (2026-10-25): an `ACTIVE` Admin with a verified email may use Forgot password to receive a reset link at that current verified email. Reset preserves the Admin identity and role, uses a one-time token expiring after 30 minutes, and invalidates existing sessions after the password changes. Cinema Staff remain ineligible for Forgot password.
+- Owner decision (2026-11-17, D04) supersedes the 2026-10-25 reset exception: Admin cannot use Forgot password, even when ACTIVE with a verified email. Cinema Staff are also ineligible; Customer recovery rules remain separate from Admin/Staff provisioning.
 - Owner decision (2026-10-24): Admin can list accounts and change an existing verified account between `ACTIVE` and `SUSPENSE`. `SUSPENSE` blocks password and Google login and invalidates existing sessions on their next request. Status updates must not bypass Customer email verification or change the acting Admin's own status.
-- Admin can browse all Bookings across dates and states. Booking cancellation and cancellation email notifications are deferred for consideration; this does not authorize cancellation of confirmed purchases.
+- Admin can browse all Bookings across dates and states. Owner decision (2026-11-16, D02) replaces the 2026-10-24 deferral for Customer-requested refunds: Admin can review, approve or reject eligible requests under section 15. Refund/cancellation email notifications remain deferred. Application and database implementation remains G9.
 - Can create and edit movie information.
+- Can view/export revenue and profit reports and record documented external concession-revenue/cost inputs under the D07 reporting rules below.
 - Can configure the available Locations, Cinemas, and Halls used by the project.
+- Assigns each Cinema Staff member one Cinema for counter-sale and counter-Ticket printing authorization; see the D03 rules below.
 - Can configure each Cinema's check-in opening minutes before Showtime start and closing minutes after Showtime start. Each Cinema requires its own nonnegative values; the application must not invent a universal time window.
 - Can assign a predefined Seat Layout to a Hall.
 - Can create and manage showtimes.
+- Can configure the system-wide maximum seats per Booking (`max_seats`), seat-hold duration in minutes (`m_seat_holds`), Showtime buffer in minutes (`m_movie_gap`), and refund advance notice in minutes (`m_refund`); see section 8 and ADR 0016.
 - Can remove a showtime only when it has no confirmed bookings.
 - CANNOT remove a showtime that already has confirmed bookings.
 - Can archive a movie only when it has no future showtimes.
@@ -110,6 +119,36 @@ Cinema Staff:
 - Can see whether a scanned ticket is valid, partially used, fully used, invalid, or for the wrong showtime, including the remaining admission count.
 - Confirm the actual number of people admitted on each check-in, up to the remaining purchased-seat count.
 - Must not gain unrelated Admin permissions.
+
+### Counter sales
+
+Owner decision (2026-11-17, D03): authorized Cinema Staff may sell to a group currently present without requiring Customer accounts, accepting cash or bank transfer under SRS ID-20/BM19/QD52–53 and UC-27. See [ADR 0010](docs/adr/0010-counter-bookings-cash-and-staff-cinema.md). API/UI/database implementation remains G8.
+
+- Each Staff member is assigned one Cinema by Admin. The backend enforces the current assignment for counter creation, cash confirmation, counter Ticket access/printing and reprinting. No assignment means no counter-sale permission. Derive Location/Cinema from assignment and Showtime/Hall; Staff and Cinema cannot be impersonated through browser fields.
+- A new Counter Booking is allowed only for a published Showtime within that Cinema's check-in window, using server time and including both boundaries. It may be after Showtime start if check-in has not closed. Before opening or after closing, reject new counter creation. Check-in separately revalidates its own window; holds/payments do not extend it.
+- Record buyer name/contact, channel and Staff separately. Do not create fake/shared Customer accounts or assign Staff as Customer ownership. Online Customer authentication and My Tickets ownership rules remain intact.
+- Apply atomic acquisition, captured seat limit/hold duration and server prices. Only AVAILABLE seats can be acquired; do not overwrite HELD/BOOKED seats because another purchaser has not arrived. Only sell for the present group; split purchases exceeding the maximum into separate Bookings and do not include absent later arrivals.
+- Cash must be actually collected and confirmed by authorized Staff with an idempotent receipt/audit. Bank transfer requires authoritative backend provider verification. Cash is not a fabricated provider callback; preserve electronic-payment verification for electronic payments.
+- Valid payment confirmation, Booking CONFIRMED, all seats BOOKED and one Ticket/QR must agree. Counter Tickets support paper printing and reprinting with the same Ticket ID/QR; keep buyer details and the walk-in designation “Vãng lai”. Printing does not charge, create another Ticket or consume admissions.
+- Staff separately confirms the entire present group after successful payment, without requiring another QR scan. The backend rechecks admission/window conditions and records an atomic, idempotent audit. Issuance/printing alone never performs check-in. Failed admission does not erase a valid purchase or justify inventing an admission.
+- Counter/cash refund policy is not decided here. D05 resolves release within D02's Customer-requested refund scope; it does not extend refund authorization to counter/cash buyers. D06/D09 remain separate decisions.
+
+### Reporting and price sources
+
+Owner decision (2026-11-17, D07): SRS ID-23/BM22–23/QD60–68 and UC-24/25 are in scope. This takes precedence over the broad SRS §2.1 enterprise-operation exclusion for these reports; inventory management, payroll calculation and a full accounting system remain outside scope. See [ADR 0014](docs/adr/0014-reporting-scope-and-price-sources.md). Code/UI/database implementation remains pending in G6/G8/G9/G10.
+
+- Admin records external concession-revenue totals per Cinema/reporting period with source documents/references, occurrence dates and recorder identity. BM23's B is sourced from these recorded external inputs, not the two demo extras or an in-app concession sale that does not exist.
+- Admin records documented, nonnegative BM23 costs D/E/G1–G4. Missing required revenue/cost inputs are incomplete, not implicit zero; distinguish explicitly recorded zero and prevent finalization while required inputs are missing. Preserve source trace and avoid double-counting the same input in a report/version.
+- Actual online/counter Booking totals are sums of selected seats at captured Showtime prices. Charge no service fee; do not include demo concession prices or the demo 10,000 VND fee in payments, cash receipts, Ticket prices or refunds. The backend, not browser totals, determines the amount.
+- Customer refunds use eligible purchased-seat historical prices under the existing approval/completion/admission rules. No fee was charged to refund, and external concession revenue does not create an in-app concession refund path. Preserve original purchase amounts and provider quotes.
+- BM23 formulas remain C=A+B, F=C-D-E, G=G1+G2+G3+G4 and I=F-G. Report views/exports do not change source transactions; Sandbox/Test Mode/fake/demo data is excluded from actual reports.
+
+Owner decision (2026-11-17, D08): [ADR 0015](docs/adr/0015-reporting-recognition-and-closing.md) sets the reporting basis below. G10 implementation remains pending; current dashboard totals/popularity are legacy behavior.
+
+- BM22 allocates verified collections/completed refunds by trusted provider transaction date, not callback/verification date. Cash uses server-recorded authorized collection confirmation time. Use Vietnam calendar periods (`Asia/Ho_Chi_Minh`). Net = collected − completed refunds; refund-only periods can be negative. Preserve source receipts even when Booking status later changes.
+- BM23 ticket A is collected ticket money less completed refunds, assigned to the Showtime month; external net B and costs use documented occurrence/incurred month. Advance sales do not recognize profit before the Showtime month. Missing or uncertain evidence prevents related finalization.
+- All monetary reports use original VND purchase/historical refund amounts and VND external inputs. Do not revalue foreign-currency payment quotes at current rates. Popular Movies count actual accepted admissions by check-in time, online and counter; replays, rejected scans and printing contribute nothing.
+- Admin can close only ended, complete months with no known related unresolved collections/refunds/reversals. Save consistent snapshot, filters, cutoff, version, source trace and actor/time. Closed snapshots remain immutable. Late evidence/corrections go to the original source period if open; otherwise record one referenced adjustment in the next open period, retaining original date/period. Views/exports never create adjustments or rewrite closed reports.
 
 ### External Payment Provider
 
@@ -136,8 +175,8 @@ The application is NOT a bank, card network, or direct money-processing institut
 - **Seat**: A physical seat in a Hall, such as E5.
 - **Movie**: A film with details such as title, description, duration, poster, genre, age rating, and release information.
 - **Showtime**: A scheduled screening of a Movie in a specific Cinema/Hall at a specific date and time.
-- **Booking**: A customer's booking transaction for selected seats.
-- **Seat Hold**: A temporary reservation of seats for up to 10 minutes while payment is being completed.
+- **Booking**: A transaction for selected seats, owned by a Customer for online purchases or created by authorized Staff for a separately recorded counter buyer.
+- **Seat Hold**: A temporary reservation of seats for the Booking's captured hold duration while payment is being completed.
 - **Payment Attempt**: One payment attempt associated with a Booking.
 - **Ticket**: A confirmed proof of purchase containing booking information and a QR code.
 - **Active Movie**: A movie available in the active catalog and eligible for future showtimes.
@@ -164,7 +203,7 @@ Register/Login
     -> View Seat Layout
     -> Select seats
     -> Confirm seat selection
-    -> Seat Hold (10 minutes)
+    -> Seat Hold (captured configured duration)
     -> Payment Attempt
     -> Payment Provider
     -> Verify payment result
@@ -197,7 +236,7 @@ Cinema Staff Login
     -> Accept or reject
     -> Confirm number of people admitted
     -> Add to cumulative admitted count
-    -> Mark ticket as USED only when all purchased admissions are consumed
+    -> Mark ticket as USED only when all retained purchased admissions are consumed; pending refund blocks alone do not make it USED
 ```
 
 ---
@@ -254,10 +293,11 @@ A Showtime contains at least:
 Rules:
 1. A Hall MUST NOT have overlapping Showtimes.
 2. Different Halls in the same Cinema MAY host different Movies at the same time.
-3. Consecutive Showtimes in the same Hall require a 15-minute buffer in the current project rules.
+3. Consecutive Showtimes in the same Hall require the preceding Showtime's captured `m_movie_gap` buffer. It is captured at Showtime creation and remains unchanged by later configuration updates or edits to that Showtime.
 4. Example:
    - Movie duration = 120 minutes
    - Showtime starts at 19:00
+   - Captured buffer = 15 minutes
    - Earliest next Showtime in the same Hall = 21:15
 5. The system must reject invalid Showtimes and explain the conflict.
 6. A Showtime with NO confirmed bookings may be removed.
@@ -269,7 +309,11 @@ Rules:
 
 ## 8. Seat State Model
 
-A customer may select at most 10 seats for one Booking. At the limit, the UI must allow deselection while preventing additional selections. The server must enforce the same limit when processing a seat-hold request.
+Owner decision (2026-11-17, D09): [ADR 0016](docs/adr/0016-settings-refund-cutoff-history-and-routes.md) requires positive integers for `max_seats`, `m_seat_holds`, `m_movie_gap`, `m_refund`, with no approved business upper bounds. Durations use whole minutes; reject invalid/unrepresentable values and checked-time overflow without truncation or partial publication. Initial settings are 10/10/15/180 respectively. A Booking captures `m_refund` and its version at successful hold creation along with limit/hold settings; existing records retain it across retries and global changes. Legacy Bookings missing a refund snapshot receive a one-time 180-minute transition policy with migration provenance, preserving genuine existing snapshots. G1 implementation remains pending.
+
+Owner decision (2026-11-16, D01): Admin manages system-wide `max_seats`, `m_seat_holds`, and `m_movie_gap`, initially 10 seats, 10 minutes, and 15 minutes respectively. These replace the former fixed values. A Booking captures its seat limit and hold duration when the server successfully creates its hold; a Showtime captures its buffer at creation. Later updates apply only to new Bookings/Showtimes. Existing records retain their captured values, including on payment retry, reload, or Showtime edit. See [ADR 0008](docs/adr/0008-versioned-booking-scheduling-settings.md). API/UI/database implementation remains G1; D09 domains/refund policy are specified in ADR 0016 above.
+
+A customer may select at most the applicable `max_seats` for one Booking. At the limit, the UI must allow deselection while preventing additional selections. The server must enforce the applicable limit when processing a seat-hold request and preserve it on the created Booking. Existing Ticket admission allowances follow purchased-seat count, not a later global limit.
 
 Seat states:
 
@@ -296,25 +340,25 @@ The customer can select the seat.
 ### HELD
 
 - The seat is temporarily unavailable to other customers.
-- The hold duration is 10 minutes.
+- The hold duration is the Booking's captured `m_seat_holds` value in minutes.
 - The timer starts when the system successfully creates the hold.
 - Payment may still be in progress.
 - A failed payment does NOT immediately release the seat; the seat remains HELD until the original hold expires.
 - If the customer explicitly terminates the booking/session, the application may release the hold.
-- The 10-minute timeout is the ultimate safety mechanism because browser-close detection is not perfectly reliable.
+- The captured hold timeout is the ultimate safety mechanism because browser-close detection is not perfectly reliable.
 
 ### BOOKED
 
 - Payment has been validly confirmed.
-- The seat is permanently associated with the confirmed Booking/Ticket.
+- The seat is associated with its confirmed Booking/Ticket. A change through the approved refund workflow must preserve purchase history and follow the separately resolved seat-release rules.
 - Another customer cannot select it.
-- The customer cannot cancel the successful purchase under the current business rules.
+- A Customer may request a refund under section 15; submitting or approving a request does not release a BOOKED seat. D05 requires approved, verified successful refund completion and consistent Ticket-right revocation before resale availability.
 
 ### Browser close
 
 Do not rely only on browser-close detection.
 
-If a booking/session is explicitly detected as ended, release the hold. If not detected, the 10-minute timeout MUST still release the seat.
+If a booking/session is explicitly detected as ended, release the hold. If not detected, the original captured hold timeout MUST still release the seat.
 
 ---
 
@@ -378,6 +422,8 @@ Held seats may return to AVAILABLE when:
 ## 11. Payment Architecture
 
 The application integrates with an external Payment Provider.
+
+Electronic payments use that provider architecture. The D03 counter cash exception uses authorized Staff confirmation with a cash receipt/audit; it does not bypass verification for electronic payments or make the application a bank.
 
 Configured providers are SePay for bank transfers and PayPal Sandbox for Visa/Mastercard card testing. Development and automated tests retain a fake provider; SePay Test Mode and PayPal Sandbox use test credentials and must not be mixed with live transactions. PayPal live card processing is outside the current configured scope.
 
@@ -445,7 +491,7 @@ then:
 
 If provider returns FAILED:
 1. Mark Payment Attempt as failed.
-2. Keep seats HELD until the original 10-minute hold expires.
+2. Keep seats HELD until the original captured hold deadline expires.
 3. Customer may retry payment while the hold remains active.
 4. Do not immediately release seats merely because payment failed.
 
@@ -519,7 +565,9 @@ Never confirm a Booking solely because the browser says payment succeeded.
 
 A Ticket is generated only after valid successful payment confirmation.
 
-Each confirmed Booking has one Ticket and one QR code covering all purchased seats. The same QR may be used by groups arriving separately until the cumulative admitted count equals the purchased-seat count.
+For online/bank-transfer purchases this requires verified provider payment. For counter cash purchases it requires a valid authorized Staff cash confirmation under D03. Each channel still requires consistent Booking/Seat/Ticket confirmation.
+
+Each confirmed Booking has one Ticket and one QR code covering its purchase. The same QR supports separate groups using their remaining rights; successful refunds revoke corresponding rights without changing the original purchase snapshot. Without refunds/blocks, cumulative admitted count equal to purchased-seat count still marks the Ticket USED. Pending refund blocks alone do not mark it USED.
 
 A Ticket MUST contain:
 - Movie
@@ -532,23 +580,47 @@ A Ticket MUST contain:
 - Price
 
 Rules:
-1. Customer cannot cancel a successfully purchased Ticket.
+1. Customer may request a full or partial refund under the approved workflow below; a request alone does not cancel a confirmed Ticket or complete a refund.
 2. Upcoming Tickets MUST remain visible even if they were purchased more than 30 days ago.
 3. Past booking history is normally visible for the previous 30 days.
 4. "30 days" is a DISPLAY/HISTORY rule, NOT a database deletion rule.
 5. Historical records must remain internally consistent.
 6. Archived Movies can still appear inside historical Tickets.
 
+### Customer-requested refunds
+
+D09 cutoff under ADR 0016: a new eligible Customer request must be successfully created while server time is strictly before `Showtime.start − captured_m_refund`; equality is rejected. Check eligibility/reserve seats and budget atomically. Existing accepted requests remain processable after the cutoff/Showtime and later admissions under D05/D06; no automatic expiry solely for elapsed time. This does not extend check-in, guarantee approval, authorize counter/cash refunds or constrain system-required Payment reversals.
+
+Owner decision (2026-11-16, D02): SRS ID-21/BM20/QD54–57 and UC-17/18 replace the previous blanket prohibition and the 2026-10-24 deferral of Customer-requested refunds. See [ADR 0009](docs/adr/0009-customer-refund-approval.md).
+
+- Customer requests concern their own paid Booking, with a reason and requested seats. The server verifies ownership, captured payment, applicable eligibility/QR/Showtime/time conditions and the refundable amount.
+- Full and partial requests are supported. Partial requests cover fewer than all purchased seats; a one-seat Booking only permits a full request.
+- Refund amounts are positive and cannot exceed captured funds minus completed refunds and amounts reserved for other requests. Checking and reserving the budget is atomic.
+- Admin rechecks and approves or rejects requests with a recorded decision and reason. A submission is not approval, and approval is not verified refund completion. Keep review, provider processing/uncertainty and verified completion distinguishable.
+- Admin only processes Customer-originated requests in this workflow; Admin cannot arbitrarily initiate cancellation/refund of a confirmed Booking without a Customer request.
+- Repeated requests, decisions and provider results must not duplicate refunds or change rights twice. Preserve original purchase, Booking, Payment Attempt, Ticket and audit history.
+- Refund-requested seats remain BOOKED and blocked from check-in through review, approved processing and uncertain results. They are not AVAILABLE for resale. Owner decision (2026-11-17, D05): release requires Admin approval and backend verification that the refund succeeded. Record completion/refunded accounting, revoke the corresponding original Ticket rights and release exactly those seats consistently in one database transaction; preserve history and prevent replay from affecting a later purchaser. See [ADR 0012](docs/adr/0012-refund-completion-seat-release.md).
+- Provider error/timeout/PENDING/UNKNOWN preserves the block and reserved refund budget until reconciliation reaches a safe conclusion. Do not issue another potentially duplicate refund command for an unresolved outcome. Approval or a local reversal record is not proof of returned money.
+- Rejecting a request before dispatch, or closing it unsuccessfully with authoritative evidence that no refund occurred and no outstanding operation can still succeed, removes only its block and budget reservation. Seats remain BOOKED for the original purchase, subject to normal admission/window checks; they are not released for sale. Record the evidence/decision/reason. Without safe evidence, keep reconciling.
+- External money movement is not part of a local database transaction. After a persistence failure following verified provider success, reconcile the original operation and retry local completion idempotently; do not send a duplicate refund. D06 admission rules are specified below; refund policy/version follows ADR 0016.
+- Owner decision (2026-11-17, D06): accept a new refund request only before the first accepted admission of the Booking. Once `admitted_count > 0`, reject new requests. A request successfully recorded before first entry continues to be processed while later groups use unblocked rights; do not reject it solely due to those later admissions. Staff still confirms group counts, not specific admitted-seat identities. See [ADR 0013](docs/adr/0013-refund-admission-eligibility-and-counts.md).
+- Let N be original purchased seats, A actual cumulative admissions, R successfully refunded seats, and B distinct seats blocked by unresolved requests. Immediately usable remaining admissions E = N - A - R - B, with all counts nonnegative and no double-counted/overlapping refund blocks or completions. Preserve N/history; refunds never fabricate or erase A. Refund creation, check-in, completion and safe block removal must enforce these rights atomically.
+- Pending requests leave unblocked rights usable under normal checks. E=0 due to B>0 means temporarily awaiting refund, not permanent USED/QR lock. Safe rejection/unsuccessful closure restores only that request's rights, subject to the unchanged admission window. After refund completion, USED means all retained purchased admissions were actually consumed; full refund with no retained rights is refunded, not a fabricated check-in. D09 refund policy/version follows ADR 0016; G7/G9 code/database/UI work remains pending.
+- Payment-required reversal, including late SUCCESS that cannot be fulfilled, remains a separate reconciliation workflow and does not require a Customer request or Admin review under UC-18.
+- API/UI/database work remains G9. Refund/cancellation email notifications remain deferred; D02 does not define new email behavior.
+
 ---
 
 ## 16. My Tickets / Booking History
+
+Owner decision (2026-11-17, D09): [ADR 0016](docs/adr/0016-settings-refund-cutoff-history-and-routes.md) sets the recent-history cutoff to Showtime start plus 30×24 hours, inclusive at the exact boundary, replacing the current issuance-date implementation. Always retain upcoming Tickets and retrieval through the inclusive Cinema check-in window regardless of purchase age; after that window, omit from normal history only after the Showtime-based cutoff. Visibility never grants admission or clears refund restrictions. G7 implementation remains pending.
 
 The customer needs a way to recover a ticket after closing the browser.
 
 MVP behavior:
 - My Tickets includes ALL upcoming confirmed Tickets.
-- Past confirmed Tickets are shown for the previous 30 days.
-- Tickets older than 30 days are not shown in the normal recent-history view.
+- Past confirmed Tickets follow the Showtime-based 30-day cutoff above.
+- Tickets beyond that cutoff and past the check-in window are omitted from normal recent history.
 - Old records are NOT deleted merely because they are older than 30 days.
 - Historical Tickets must still be able to refer to Archived Movies.
 
@@ -563,10 +635,10 @@ Rules:
 2. Invalid/unknown QR codes are rejected.
 3. A fully used Ticket is rejected as already used. A successful partial check-in does not lock the QR.
 4. A Ticket for another showtime is rejected for the current showtime.
-5. Cinema Staff must confirm a positive integer number of people actually admitted on each check-in. Remaining admissions equal the confirmed Booking's purchased-seat count minus the cumulative admitted count.
+5. Cinema Staff must confirm a positive integer number of people actually admitted on each check-in. Remaining admissions are immediately usable rights E = N - A - R - B as defined in section 15. Staff records group count, not admitted-seat identities. Without refunds/blocks this reduces to purchased-seat count minus admitted count.
 6. The server must reject any check-in count exceeding the remaining admissions without changing the count. Staff may confirm a smaller group within the remaining allowance; extra people are refused entry.
-7. Successful check-in adds the confirmed count atomically. Mark the Ticket as USED and lock its QR only when the cumulative count equals the purchased-seat count.
-8. Concurrent check-ins must never exceed the purchased-seat count. Repeating the same check-in request must not count people twice; a later group uses a new check-in request with the same QR.
+7. Successful check-in adds the actual confirmed count atomically. Mark the Ticket USED only when all retained purchased admissions are consumed. E=0 caused by pending refund blocks is not USED/permanent QR lock. Full refunds must revoke rights without inventing a check-in or raising admitted count.
+8. Concurrent check-ins must never exceed immediately usable rights, including while refund requests are created or resolved. Repeating the same check-in request must not count people twice; a later group uses a new request with the same QR. A race between first entry and new refund creation must be serialized: entry first rejects the new refund; refund first limits entry to unblocked rights.
 9. Preserve an audit record of accepted check-ins with Ticket, staff, admitted count, and time. Rejected scans must not consume admissions.
 10. Check-in is allowed from Showtime start minus that Cinema's configured opening minutes through Showtime start plus its configured closing minutes, inclusive at both boundaries. The server enforces this window using server time for every new group. Early or late arrivals are rejected without consuming admissions; a retry of an already processed request returns its original result without admitting additional people.
 
@@ -582,6 +654,8 @@ Minimum role rules:
 - All protected endpoints require authentication.
 - Authorization must be enforced SERVER-SIDE, not only by hiding UI controls.
 
+Owner decision (2026-11-17, D09): workspace URLs use child pages. Preserve `/admin`, `/admin/dashboard`, `/admin/users`, `/admin/bookings`, `/admin/movies`; new targets are `/admin/showtimes`, `/admin/settings`, `/staff`, `/staff/bookings`, `/staff/checkin`, `/staff/create-booking`. SRS standalone workspace names are not root aliases. Preserve public/customer routes and enforce backend roles/Staff-Cinema scope independently of navigation. New routes/screens remain planned work under ADR 0016.
+
 Password rules:
 - Never store plaintext passwords.
 - Use a secure password-hashing mechanism.
@@ -594,6 +668,13 @@ Payment rules:
 ---
 
 ## 19. Non-Functional Requirements
+
+Owner decision (2026-11-17, D10): [ADR 0017](docs/adr/0017-backup-and-long-term-transaction-retention.md) and the [planned runbook](docs/setup/backup-and-long-term-retention.md) define SRS DI-03. G11 implementation and recovery evidence remain pending.
+
+- Back up fully at least weekly; target RPO ≤7 days and RTO ≤24 hours. Retain 8 verified weekly and 12 monthly copies, rotating only with verified replacement. Daily backups are not required by this decision; targets require measured isolated restore evidence.
+- A completed transaction group is eligible for long-term storage only when both last business activity and last intentional detail/export access are strictly over one calendar year old. Automated backup/maintenance/aggregate reads do not count as intentional access. Future/active/unresolved operations are excluded; unknown access history is not proof of inactivity.
+- Keep encrypted complete packages outside the primary DB with searchable stable-ID indexes. Verify integrity/completeness and isolated restoration before removing eligible primary details; recheck concurrent access/events and preserve FK/reference resolution, masters and historical snapshots. Retries cannot lose evidence or duplicate effects. Long-term packages have no approved automatic deletion policy; backup rotation is separate.
+- Admin can find archived index entries and request details; a project-owner-designated operator retrieves read-only details within 24 hours. App Admin permissions do not grant storage/backup/restore privileges. Retrieval/restore does not reissue Tickets, restore seat/admission rights or rewrite closed reports. Recover required keys/config/assets separately and reconcile post-cutoff external payments before affected mutations resume.
 
 Current project targets:
 
@@ -638,7 +719,7 @@ High-value E2E scenarios include:
 9. Overlapping showtime rejection.
 10. Buffer violation rejection.
 11. Seat layout display.
-12. Successful 10-minute seat hold.
+12. Successful seat hold for the captured configured duration, including the initial 10-minute configuration.
 13. Seat-hold expiration.
 14. Payment failure while hold remains active.
 15. Successful payment and ticket generation.
@@ -689,7 +770,7 @@ Current backlog:
 | SCH-01 | Scheduling | Admin creates/manages showtimes | MVP | CAT-01, VEN-01, VEN-02 | 5 |
 | BKG-01 | Booking | Customer views showtimes by Location/Cinema | MVP | SCH-01 | 3 |
 | BKG-02 | Booking | Customer views seat layout/current seat status | MVP | SCH-01, VEN-02 | 3 |
-| BKG-03 | Booking | Customer holds selected seats for 10 minutes | MVP | BKG-02, ID-02 | 5 |
+| BKG-03 | Booking | Customer holds selected seats for the captured configured duration | MVP | BKG-02, ID-02 | 5 |
 | BKG-04 | Booking | System resolves concurrent seat reservations | MVP | BKG-03 | 5 |
 | PAY-01 | Payment | Customer creates/retries Payment Attempts | MVP | BKG-03 | 5 |
 | PAY-02 | Payment | System processes/reconciles payment outcomes | MVP | PAY-01 | 8 |
@@ -721,7 +802,7 @@ When implementing seat booking:
 
 When implementing payment:
 - Model Booking and Payment Attempt separately.
-- Allow multiple attempts per Booking.
+- Allow multiple attempts per Booking; retain its captured seat limit, hold duration, and original deadline across retries and configuration changes.
 - Allow only one active attempt at a time.
 - Make each Payment Attempt idempotent.
 - Never trust client-side payment success.

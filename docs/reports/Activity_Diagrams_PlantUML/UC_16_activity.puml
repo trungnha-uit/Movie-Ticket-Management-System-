@@ -1,0 +1,58 @@
+@startuml UC_16_activity
+title UC-16 Xem vé và lịch sử đặt vé\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Customer|
+start
+|Customer|
+:Mở My Tickets và bộ lọc;
+|Hệ thống|
+:Xác định Customer từ phiên; lấy vé sắp tới\nvà lịch sử trong phạm vi hiển thị;
+if (Có vé phù hợp?) then (Không)
+|Hệ thống|
+:Hiển thị danh sách rỗng;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Hiển thị danh sách vé;
+|Customer|
+:Chọn một vé;
+|Hệ thống|
+:Kiểm tra chủ sở hữu;
+if (Vé thuộc Customer hiện tại?) then (Không)
+|Hệ thống|
+:Từ chối truy cập;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Lấy chi tiết và khôi phục QR hợp lệ;
+if (Khôi phục QR thành công?) then (Không)
+|Hệ thống|
+:Báo lỗi; không tạo mã giả\nhoặc dùng lookup hash thay QR;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Hiển thị phim, suất, rạp, phòng,\nghế, QR và lượt còn lại;
+stop
+@enduml

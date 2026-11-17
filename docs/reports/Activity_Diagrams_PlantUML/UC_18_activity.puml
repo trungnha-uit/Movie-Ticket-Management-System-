@@ -1,0 +1,68 @@
+@startuml UC_18_activity
+title UC-18 Xem xét và xử lý yêu cầu hoàn tiền\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Admin|
+start
+|Admin|
+:Mở danh sách yêu cầu hoàn;
+|Hệ thống|
+:Lấy danh sách yêu cầu;
+if (Có yêu cầu?) then (Không)
+|Hệ thống|
+:Hiển thị danh sách rỗng;
+ stop
+else (Có)
+endif
+|Admin|
+:Chọn yêu cầu; xem Booking,\nghế, khoản thu và lý do;
+|Hệ thống|
+:Kiểm tra lại điều kiện, số tiền\nvà trạng thái xử lý;
+if (Hợp lệ và chưa xử lý?) then (Không)
+|Hệ thống|
+:Báo trạng thái hiện tại; không hoàn lặp;
+ stop
+else (Có)
+endif
+|Admin|
+:Chọn duyệt hoặc từ chối; nhập lý do;
+if (Từ chối?) then (Có)
+|Hệ thống|
+:Lưu từ chối; đóng yêu cầu;\ngỡ BLOCK của yêu cầu; giữ ghế BOOKED;
+ stop
+else (Không)
+|Hệ thống|
+:Lưu quyết định duyệt; tạo yêu cầu hoàn\nđang xử lý với reference duy nhất;
+endif
+|Hệ thống|
+:Gửi lệnh hoàn; tiếp nhận hoặc\nđối soát kết quả đã kiểm chứng;
+if (Provider xác nhận hoàn thành?) then (Không)
+|Hệ thống|
+:Giữ đang xử lý;\nkhông tự gửi lệnh hoàn mới;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Ghi hoàn thành; cập nhật Ticket\nvà giải phóng ghế liên quan nguyên tử;
+|Hệ thống|
+:Đóng yêu cầu; không xử lý kết quả lặp;
+stop
+@enduml

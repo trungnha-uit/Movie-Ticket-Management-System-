@@ -1,0 +1,54 @@
+@startuml UC_24_activity
+title UC-24 Nhập dữ liệu chi phí phục vụ báo cáo\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Admin|
+start
+|Admin|
+:Mở báo cáo; chọn kỳ và cơ sở;
+if (Bổ sung thông tin chi phí?) then (Không)
+|Hệ thống|
+:Xem báo cáo theo UC-25;
+ stop
+else (Có)
+|Hệ thống|
+:Hiển thị dữ liệu chi phí hiện tại;
+endif
+|Admin|
+:Nhập chi phí dịch vụ\nvà lương nhân viên;
+if (Xác nhận lưu?) then (Không)
+|Hệ thống|
+:Giữ dữ liệu đã lưu;
+ stop
+else (Có)
+|Hệ thống|
+:Kiểm tra dữ liệu theo kỳ và cơ sở;
+endif
+if (Hợp lệ?) then (Không)
+|Hệ thống|
+:Báo lỗi; không thay dữ liệu cũ;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Lưu dữ liệu chi phí; báo thành công;
+stop
+@enduml

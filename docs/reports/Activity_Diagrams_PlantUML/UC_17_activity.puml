@@ -1,0 +1,52 @@
+@startuml UC_17_activity
+title UC-17 Gửi yêu cầu hoàn tiền\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Customer|
+start
+|Customer|
+:Mở vé; chọn ghế cần hủy\nvà nhập lý do;
+|Hệ thống|
+:Tính và hiển thị số tiền hoàn dự kiến;
+|Customer|
+:Xem thông tin hoàn;
+if (Xác nhận gửi yêu cầu?) then (Không)
+|Hệ thống|
+:Quay lại My Tickets; không tạo yêu cầu;
+ stop
+else (Có)
+|Hệ thống|
+:Kiểm tra lại chủ sở hữu, khoản thu,\nBooking chưa sử dụng và hạn hoàn;
+endif
+if (Đủ điều kiện?) then (Không)
+|Hệ thống|
+:Báo lỗi; không tạo yêu cầu;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Lưu yêu cầu chờ duyệt;\nBLOCK ghế liên quan nguyên tử;
+|Hệ thống|
+:Chưa giải phóng ghế; phần ghế\nkhông BLOCK còn sử dụng được;
+|Hệ thống|
+:Thông báo đã gửi yêu cầu tới Admin;
+stop
+@enduml

@@ -1,0 +1,65 @@
+@startuml UC_10_activity
+title UC-10 Thay đổi email có xác minh\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Customer|
+start
+|Customer|
+:Nhập email mới;
+|Hệ thống|
+:Chuẩn hóa; kiểm tra định dạng\nvà tính duy nhất;
+if (Email hợp lệ và chưa được dùng?) then (Không)
+|Hệ thống|
+:Từ chối; giữ email cũ;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Tạo yêu cầu gắn Customer\nvà email đích; gửi mã xác minh;
+if (Gửi thành công?) then (Không)
+|Hệ thống|
+:Báo lỗi; email cũ vẫn hiện hành;
+ stop
+else (Có)
+endif
+|Customer|
+:Kiểm tra email mới và lấy mã;
+if (Hoàn tất xác minh?) then (Có)
+|Customer|
+:Nhập mã và xác nhận đổi email;
+|Hệ thống|
+:Kiểm tra bằng chứng;\nkiểm tra lại email duy nhất;
+if (Bằng chứng hợp lệ và không xung đột?) then (Không)
+|Hệ thống|
+:Từ chối; không đổi email;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Đổi email và tiêu yêu cầu\ntrong giao dịch nguyên tử;
+|Hệ thống|
+:Hiển thị email hiện hành mới;
+stop
+else (Không)
+|Hệ thống|
+:Giữ email cũ hiện hành;
+ stop
+@enduml

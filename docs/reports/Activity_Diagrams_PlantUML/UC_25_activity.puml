@@ -1,0 +1,55 @@
+@startuml UC_25_activity
+title UC-25 Xem và xuất báo cáo doanh thu, lợi nhuận\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Admin|
+start
+|Admin|
+:Mở báo cáo;
+|Admin|
+:Chọn kỳ, cơ sở\nvà phương thức thanh toán;
+|Hệ thống|
+:Kiểm tra bộ lọc;
+if (Bộ lọc hợp lệ?) then (Không)
+|Hệ thống|
+:Báo lỗi và cho điều chỉnh bộ lọc;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Lấy khoản thu, hoàn tiền\nvà chi phí trong phạm vi;
+|Hệ thống|
+:Tính doanh thu và lợi nhuận;
+|Hệ thống|
+:Hiển thị báo cáo;
+if (Admin chọn xuất Excel?) then (Có)
+|Admin|
+:Chọn xuất báo cáo;
+|Hệ thống|
+:Tạo file Excel theo cùng bộ lọc;
+|Admin|
+:Tải file báo cáo;
+stop 
+else (Không)
+|Hệ thống|
+ stop
+endif
+@enduml

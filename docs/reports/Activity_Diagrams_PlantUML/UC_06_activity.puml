@@ -1,0 +1,57 @@
+@startuml UC_06_activity
+title UC-06 Đăng xuất\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Người dùng|
+start
+|Người dùng|
+:Chọn đăng xuất;
+|Hệ thống|
+:Gửi yêu cầu kết thúc phiên\nvới bảo vệ CSRF;
+if (Nhận được phản hồi?) then (Có)
+ if (Đăng xuất thành công?) then (Không)
+|Hệ thống|
+:Báo lỗi và cho thử lại;
+  stop
+else (Có)
+ endif
+else (Không)
+|Hệ thống|
+:Kiểm tra lại phiên khi kết nối được;
+ if (Xác định được trạng thái phiên?) then (Không)
+|Hệ thống|
+:Thông báo chưa xác nhận được\nkết quả đăng xuất;
+  stop
+else (Có)
+ endif
+ if (Phiên vẫn còn hiệu lực?) then (Có)
+|Hệ thống|
+:Thông báo chưa đăng xuất; cho thử lại;
+  stop
+else (Không)
+ endif
+endif
+|Hệ thống|
+:Xác nhận phiên đã hết hiệu lực;\nxử lý cookie và xóa danh tính giao diện;
+|Hệ thống|
+:Mở màn hình công khai;
+stop
+@enduml

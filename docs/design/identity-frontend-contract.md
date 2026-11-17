@@ -47,6 +47,14 @@ Registration success opens six numeric input boxes with automatic focus advancem
 
 Error responses may include `code: "EMAIL_NOT_VERIFIED"`, `INVALID_VERIFICATION_CODE`, or `EXPIRED_VERIFICATION_CODE`; 401, 409, and 429 map to credential, duplicate-email, and retry-limit messages. The backend owns delivery, code expiration, request limits, challenge-to-account binding, and activation. Per the owner decision on 2026-10-20, reset requests return `404 ACCOUNT_NOT_FOUND` for a missing account and `403 ACCOUNT_UNAVAILABLE` with administrator contact guidance when account status is not `ACTIVE`.
 
+Target update 2026-11-17, D04 ([ADR 0011](../adr/0011-customer-profile-and-password-reset-roles.md)):
+only eligible ACTIVE verified Customers may use Forgot password; Admin/Staff cannot
+receive or redeem reset tokens. A generic request acknowledgement is not evidence
+of email delivery or role eligibility. Only Customer has self-service name/phone
+editing; remove Admin/Staff Edit profile actions/forms and reject their profile
+mutations server-side. Current application/test sources still require G2 alignment;
+this target does not change request/response fields or add role-specific error codes.
+
 Registration UI validates email, nonblank name, password confirmation, acceptance of terms, and password guidance (at least eight characters including a number). The backend validates these rules independently. Login does not apply new-password rules to existing credentials. Legal-policy panels are placeholders until the project publishes its policies.
 
 ## Social authentication

@@ -1,7 +1,12 @@
 # Admin account and Booking management
 
 Scope: owner decision 2026-10-24, ID-04, Identity and Booking read contracts.
-Booking cancellation and cancellation email are deferred.
+These cases describe the existing read-only Booking workspace. The 2026-11-16
+decision [ADR 0009](../../docs/adr/0009-customer-refund-approval.md) now authorizes
+Customer refund requests with Admin review, planned separately in
+[REF-01–12](customer-refunds.md) for G9. It grants no arbitrary Admin cancellation;
+refund/cancellation email notifications remain deferred. ADM-M07's existing UI
+assertion is not evidence that refund handling has been implemented.
 
 | Case | Expected result | Automation |
 |---|---|---|

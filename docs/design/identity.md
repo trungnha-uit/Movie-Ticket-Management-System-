@@ -185,20 +185,23 @@ existing Customer account. The Google provider link and Customer ID stay intact,
 so both Google and email/password sign-in work afterward. The email goes only to
 the current verified account email. Missing accounts return `ACCOUNT_NOT_FOUND`;
 accounts whose status is not `ACTIVE` return `ACCOUNT_UNAVAILABLE` and must contact
-an administrator (owner decision, 2026-10-20). Owner decision (2026-10-25): an
-ACTIVE Admin with a verified email may use the same reset flow. The request and
-confirmation both enforce that eligibility; the account ID and Admin role remain
-unchanged. Unverified accounts and Cinema Staff remain ineligible and receive
-`REQUEST_ACCEPTED` without a reset email. An Admin must have `email_verified_at`
-recorded during trusted provisioning; the application does not mark it verified
-merely to allow a reset.
+an administrator (owner decision, 2026-10-20). Owner decision (2026-11-17, D04),
+[ADR 0011](../adr/0011-customer-profile-and-password-reset-roles.md), replaces the
+2026-10-25 Admin exception: only ACTIVE verified Customers may request and redeem
+reset tokens. Admin and Cinema Staff are ineligible regardless of verified email.
+No reset token/email is issued for those roles; an earlier Admin token must not
+pass current eligibility checks on redemption. A generic `REQUEST_ACCEPTED` does
+not prove that an ineligible account was sent a reset email; no new role-specific
+public error is mandated here. G2 must remove the current Admin eligibility from
+`canResetPassword` and update its request/redemption tests. Account role/status or
+email verification must not be changed simply to enable a reset.
 
-If a local Admin reset reports success but there is no Resend request, first check
-the account's role, ACTIVE status and verified-email marker. The previous backend
-accepted Admin requests without creating a token or calling the mail provider.
-After updating backend source, rebuild the local image with
-`docker compose up -d --build backend`; restarting an old image does not include
-the fix. Customer/Admin resets share the configured Resend sender and template.
+Under the D04 target an Admin reset acknowledgement without email delivery is not
+a mail failure to fix by restoring Admin eligibility. The current source still
+allows eligible Admin resets under the old rule; this documentation change does
+not alter the running application. Eligible Customer resets keep the configured
+Resend sender/template and the existing token/session protections. D04 adds no
+administrative recovery endpoint or alternative provisioning process.
 
 Both Resend and SMTP reset emails contain a clickable link built from the backend's
 trusted `identity.frontend-url`: `/reset-password#token=<opaque-token>`.

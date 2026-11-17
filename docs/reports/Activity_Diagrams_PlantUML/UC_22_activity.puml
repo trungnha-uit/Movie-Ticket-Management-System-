@@ -1,0 +1,64 @@
+@startuml UC_22_activity
+title UC-22 Quản lý suất chiếu\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Admin|
+start
+|Admin|
+:Mở quản lý suất chiếu;
+|Hệ thống|
+:Hiển thị phim ACTIVE, địa điểm,\nrạp và phòng có quan hệ hợp lệ;
+|Admin|
+:Chọn tạo, sửa hoặc xóa suất;
+if (Sửa hoặc xóa suất hiện có?) then (Có)
+|Hệ thống|
+:Kiểm tra Booking CONFIRMED,\nghế HELD và Payment PENDING;
+ if (Có dữ liệu cản trở sửa hoặc xóa?) then (Có)
+|Hệ thống|
+:Từ chối thao tác; nêu nguyên nhân;
+  stop
+else (Không)
+ endif
+ if (Chọn xóa?) then (Có)
+|Hệ thống|
+:Xóa theo quy tắc; giữ dấu vết\nHall đã từng có Showtime;
+  stop
+else (Không)
+ stop 
+ endif
+else (Không)
+endif
+|Admin|
+:Nhập phim, phòng, ngày và giờ bắt đầu;
+|Hệ thống|
+:Kiểm tra phim, quan hệ, layout,\nchồng lịch và khoảng đệm m_movie_gap;
+if (Dữ liệu và lịch hợp lệ?) then (Không)
+|Hệ thống|
+:Từ chối lưu; nêu nguyên nhân;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Lưu suất nguyên tử;\nđánh dấu Hall đã từng có Showtime;
+|Hệ thống|
+:Hiển thị suất đã lưu;
+stop
+@enduml

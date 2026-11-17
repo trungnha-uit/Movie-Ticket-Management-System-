@@ -1,0 +1,56 @@
+@startuml UC_01_activity
+title UC-01 Đăng ký tài khoản Customer\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Khách chưa đăng nhập|
+start
+|Khách chưa đăng nhập|
+:Mở đăng ký và chọn phương thức;
+if (Đăng ký bằng Google?) then (Không)
+|Khách chưa đăng nhập|
+:Nhập tên, email, mật khẩu\nvà đồng ý điều khoản;
+|Hệ thống|
+:Chuẩn hóa email; kiểm tra dữ liệu\nvà tính duy nhất của email;
+if (Dữ liệu hợp lệ?) then (Không)
+|Hệ thống|
+:Báo lỗi; không tạo tài khoản mới;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Tạo Customer chờ xác minh\nvà challenge 6 chữ số;
+|Hệ thống|
+:Gửi email xác minh;
+if (Gửi thành công?) then (Không)
+|Hệ thống|
+:Báo lỗi gửi; Customer chưa ACTIVE;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Mở bước xác minh theo UC-02;
+else (Có)
+|Hệ thống|
+:Chuyển sang UC-05;
+ stop
+endif
+stop
+@enduml

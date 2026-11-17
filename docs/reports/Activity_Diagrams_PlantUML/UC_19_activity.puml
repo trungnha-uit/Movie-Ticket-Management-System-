@@ -1,0 +1,58 @@
+@startuml UC_19_activity
+title UC-19 Quản lý phim\nActivity Diagram
+
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+
+|Admin|
+start
+:Mở quản lý phim;
+
+if (Chọn archive?) then (Tạo hoặc sửa)
+  |Admin|
+  :Nhập tên, mô tả, thời lượng,\nposter và thể loại;
+
+  |Hệ thống|
+  :Kiểm tra dữ liệu và tác động\ncủa thời lượng đến lịch chiếu;
+
+  if (Hợp lệ và không vi phạm lịch?) then (Không)
+      :Từ chối lưu;\nnêu nguyên nhân;
+      stop
+  else (Có)
+      :Lưu Movie;
+      :Hiển thị dữ liệu đã cập nhật;
+      stop
+  endif
+
+else (Có)
+|Hệ thống|
+:Kiểm tra suất tương lai;
+
+if (Còn suất tương lai?) then (Có)
+    :Từ chối archive;
+    stop
+else (Không)
+    :Chuyển ARCHIVED;\nbảo toàn dữ liệu vé cũ;
+    stop
+endif
+@enduml

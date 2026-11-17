@@ -1,0 +1,59 @@
+@startuml UC_11_activity
+title UC-11 Tra cứu và xem chi tiết phim\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Người xem|
+start
+|Người xem|
+:Mở catalog phim;
+|Hệ thống|
+:Hiển thị phim ACTIVE;
+repeat
+|Người xem|
+:Nhập từ khóa và bộ lọc;
+|Hệ thống|
+:Tìm phim phù hợp;
+ if (Có kết quả?) then (Không)
+|Hệ thống|
+:Thông báo không có kết quả;
+else (Có)
+ endif
+repeat while (Cần đổi điều kiện tìm?) is (Có) not (Không)
+if (Có phim để chọn?) then (Không)
+ stop
+else (Có)
+endif
+|Người xem|
+:Chọn phim;
+|Hệ thống|
+:Lấy chi tiết phim;
+if (Phim tồn tại và truy cập được?) then (Không)
+|Hệ thống|
+:Thông báo và hướng phục hồi;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Hiển thị chi tiết phim;
+|Người xem|
+:Có thể tiếp tục chọn suất theo UC-12;
+stop
+@enduml

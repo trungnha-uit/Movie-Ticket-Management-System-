@@ -1,0 +1,57 @@
+@startuml UC_02_activity
+title UC-02 Xác minh email đăng ký\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Khách chưa đăng nhập|
+start
+|Khách chưa đăng nhập|
+:Mở bước xác minh đăng ký;
+if (Yêu cầu mã mới?) then (Không)
+|Khách chưa đăng nhập|
+:Nhập mã 6 chữ số và gửi xác minh;
+|Hệ thống|
+:Kiểm tra challenge, hạn 10 phút\nvà giới hạn tối đa 5 lần sai;
+if (Challenge còn hợp lệ?) then (Không)
+|Hệ thống|
+:Từ chối; không kích hoạt Customer;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Kiểm chứng mã tại Backend;
+if (Mã chính xác?) then (Không)
+|Hệ thống|
+:Ghi nhận lần sai nếu áp dụng;\nbáo lỗi; không kích hoạt;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:ACTIVE Customer và tiêu challenge\nmột lần trong giao dịch nguyên tử;
+|Hệ thống|
+:Thông báo xác minh thành công;
+|Khách chưa đăng nhập|
+:Có thể chuyển sang đăng nhập;
+stop
+else (Có)
+|Hệ thống|
+:Thực hiện UC-03;
+ stop
+@enduml

@@ -1,0 +1,72 @@
+@startuml UC_12_activity
+title UC-12 Tra cứu và chọn suất chiếu\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Người xem|
+start
+|Người xem|
+:Mở chọn suất cho phim;
+|Hệ thống|
+:Kiểm tra phim và lựa chọn ban đầu;
+if (Hợp lệ?) then (Không)
+|Hệ thống|
+:Hiển thị phục hồi;\ngiữ lựa chọn còn hợp lệ;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Hiển thị địa điểm có suất cho phim;
+|Người xem|
+:Chọn Location, Cinema và thời gian;
+|Hệ thống|
+:Lấy suất đúng quan hệ\nvà trạng thái ghế;
+if (Có suất phù hợp?) then (Không)
+|Hệ thống|
+:Hiển thị không có suất;\ncho đổi lựa chọn;
+ stop
+else (Có)
+endif
+if (Toàn bộ ghế BOOKED?) then (Có)
+|Hệ thống|
+:Hiện Sold Out; vô hiệu chọn suất;
+ stop
+else (Không)
+endif
+if (Tạm hết ghế do HELD?) then (Có)
+|Hệ thống|
+:Hiện tạm hết khả dụng;\ncho chọn suất khác;
+ stop
+else (Không)
+endif
+|Người xem|
+:Chọn suất còn khả dụng;
+|Hệ thống|
+:Kiểm tra lại suất và quan hệ;
+if (Còn hợp lệ?) then (Không)
+|Hệ thống|
+:Hiển thị phục hồi;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Mở sơ đồ ghế UC-13;\nchưa tạo Booking;
+stop
+@enduml

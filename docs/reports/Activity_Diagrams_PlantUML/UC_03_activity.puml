@@ -1,0 +1,62 @@
+@startuml UC_03_activity
+title UC-03 Gửi lại mã xác minh\nActivity Diagram
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #385363
+skinparam activity {
+ BackgroundColor #EDF5F8
+ BorderColor #7195A4
+ FontColor #243641
+ DiamondBackgroundColor #FFF6E2
+ DiamondBorderColor #C5A76B
+ DiamondFontColor #243641
+ StartColor #304D5A
+ EndColor #304D5A
+ BarColor #304D5A
+}
+skinparam swimlaneBorderColor #D2DEE4
+skinparam swimlaneTitleFontColor #243641
+skinparam TitleFontColor #1D4353
+skinparam TitleFontSize 20
+|Khách chưa đăng nhập|
+start
+|Khách chưa đăng nhập|
+:Chọn gửi lại mã;
+|Hệ thống|
+:Lấy dữ liệu đăng ký; kiểm tra\ntrạng thái tài khoản và challenge;
+if (Chưa xác minh và challenge phù hợp?) then (Không / Đã xác minh)
+|Hệ thống|
+:Từ chối gửi lại mã;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Kiểm tra cooldown và giới hạn gửi;
+if (Đủ 60 giây và trong giới hạn?) then (Không)
+|Hệ thống|
+:Hiển thị thời gian chờ hoặc giới hạn;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Chuẩn bị challenge mới và gửi email;
+if (Gửi email thành công?) then (Không)
+|Hệ thống|
+:Báo lỗi; giữ challenge cũ\nnếu vẫn còn hợp lệ;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Kiểm tra lại trạng thái;\nthay challenge cũ nguyên tử;
+if (Thay thế thành công?) then (Không)
+|Hệ thống|
+:Báo trạng thái đã thay đổi (Đã xác minh);\nkhông ghi đè challenge;
+ stop
+else (Có)
+endif
+|Hệ thống|
+:Trả challenge mới và mở UC-02;
+stop
+@enduml
