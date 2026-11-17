@@ -1,6 +1,10 @@
 # Thiết kế cơ sở dữ liệu và schema Supabase
 
-**Trạng thái:** Đã viết schema ban đầu để review; chưa chạy trên database. Các quyết định nghiệp vụ đã chốt được ghi riêng, những lựa chọn triển khai mới vẫn cần review.
+**Đã triển khai live ngày 17/11/2026:** dự án `leucrucxpewlycahddvt`, migration Supabase `20261117152331` gộp V3–V5 trong một transaction. Kiểm chứng 42 bảng ứng dụng bật RLS, cấu hình 10/10/15/180 và dữ liệu cột cũ của 22 bảng khớp điểm khôi phục riêng. [Biên bản triển khai](../database/supabase-deployment-2026-11-17.md) là trạng thái hiện tại; các đoạn “chưa áp live” bên dưới là ghi chú trước lần triển khai này. API/UI/provider và hạ tầng backup/archive vẫn chưa hoàn tất.
+
+**Trạng thái cập nhật 17/11/2026:** Đã sửa SQL theo SRS/D01–D10 bằng V3–V5, giữ nguyên V1/V2; bản target [current_db.sql](../database/current_db.sql) có 42 bảng, chạy được trên DB trống. Bản xuất người dùng được giữ tại [current_db.before-alignment.sql](../database/current_db.before-alignment.sql). Đã qua 53 kiểm tra PostgreSQL cô lập, gồm nâng cấp V1+V2 có dữ liệu; đã áp live và kiểm chứng theo biên bản triển khai ở trên. Xem [hướng dẫn và giới hạn tích hợp](../database/README.md).
+
+Phần bảng V1 bên dưới là baseline 22 bảng, không phải toàn bộ target hiện tại. V3 thêm settings versions/current pointer, Staff assignment/audit, cash receipts; V4 thêm refund requests/seats/decision audit/reversal events; V5 thêm financial events, external inputs, report periods/allocations/snapshots và metadata retention/access/archive/retrieval/recovery. Các ghi chú D01–D10 bên dưới giữ bối cảnh quyết định; phần SQL đã có tại V3–V5, API/UI/provider và job backup/archive chưa hoàn tất. SQL không tự xác minh chữ ký provider, tạo backup hay gỡ dữ liệu lịch sử.
 
 **Cập nhật D01, 16/11/2026:** [ADR 0008](../adr/0008-versioned-booking-scheduling-settings.md) thay các quy tắc cố định bằng cấu hình toàn hệ thống do Admin quản lý, khởi tạo 10 ghế / 10 phút hold / 15 phút buffer. Booking chốt giới hạn và thời lượng khi tạo hold thành công; Showtime chốt buffer lúc tạo. Bản ghi cũ giữ giá trị đã chốt, kể cả retry/reload hoặc sửa suất. SQL V1 chưa thực hiện quyết định này; G1 phải bổ sung version/snapshot, backfill dữ liệu cũ theo quy tắc lịch sử và cập nhật constraint/trigger/hàm liên quan. Chưa áp dụng migration trong lần đồng bộ tài liệu này.
 

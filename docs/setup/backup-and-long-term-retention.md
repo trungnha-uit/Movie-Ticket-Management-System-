@@ -1,5 +1,10 @@
 # Backup, archive and recovery runbook target
 
+Database update 2026-11-17: V5 now supplies retention/access/package/index/retrieval/
+recovery metadata and eligibility guards; see [database guide](../database/README.md).
+Its isolated SQL checks do not install this runbook, prove physical transfer/removal,
+perform a backup/restore or establish RPO/RTO. The operational steps remain G11 work.
+
 Baseline: [ADR 0017](../adr/0017-backup-and-long-term-transaction-retention.md), owner decision 2026-11-17, SRS DI-03. **Planned G11 runbook, not an installed job or completed drill.** No production commands, credentials, data transfer or deletion are performed by this document. Acceptance [BTR-01–20](../../tests/test-cases/backup-and-long-term-retention.md) is Not Run.
 
 ## Before activation

@@ -2,6 +2,20 @@
 
 Status: approved
 
+Live persistence update 2026-11-17: [deployment report](../database/supabase-deployment-2026-11-17.md)
+records atomic V3–V5 application as Supabase migration 20261117152331, 42 RLS-enabled
+tables and unchanged original-column fingerprints for all 22 baseline tables. Earlier
+delivery-time notes below do not override this live status; application/provider/
+operational integration remains separate.
+
+Database implementation update 2026-11-17: V3–V5 extend the unchanged V1/V2 baseline
+to a 42-table SRS-aligned target, with 53 isolated PostgreSQL checks including a
+populated upgrade. [Database guide](../database/README.md) is the current delivery
+status; older per-decision pending notes below retain their decision-time context.
+Public backend contracts/UI/provider adapters and operational jobs remain pending;
+SQL functions/constraints do not grant application actors infrastructure access or
+replace provider authentication. Live deployment and native read/guard checks are recorded in the deployment report above.
+
 ## Purpose
 
 This document defines the software structure for the Online Movie Ticket Booking project before application implementation begins. The system is a web application designed for browser-based workflows and TestCafe acceptance tests.

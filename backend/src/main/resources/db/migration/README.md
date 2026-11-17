@@ -1,13 +1,23 @@
 # Supabase application schema
 
-[V1__movie_ticket_schema.sql](V1__movie_ticket_schema.sql) creates 22 application tables in `movie_app`, plus constraints, indexes, triggers and the backend-only `check_in_ticket` function. This is the initial schema for review; it has not been executed against Supabase. No seed data, provider credentials, Admin passwords, or encryption keys are included.
+Live deployment 2026-11-17: project `leucrucxpewlycahddvt` applied V3–V5 in one atomic Supabase migration, **20261117152331**, with private recovery schema and unchanged original-column fingerprints. [Deployment report](../../../../../../docs/database/supabase-deployment-2026-11-17.md) records source hashes, verification and pending integration. V1/V2 were installed manually; do not replay them or V3–V5 on this project simply because they are not individual Supabase history rows. Use new migrations for subsequent changes.
+
+[V1__movie_ticket_schema.sql](V1__movie_ticket_schema.sql) is the 22-table baseline. V3–V5 extend V1+V2 to a 42-table SRS/D01–D10 target; V1/V2 are unchanged. [Database alignment](../../../../../../docs/database/README.md) explains the supplied original export, generated target, migration paths and integration limits. Verified locally with 53 isolated PostgreSQL checks; the live deployment is recorded above. No credentials, Admin passwords or encryption keys are included.
 
 ## Run on Supabase
 
 For existing V1 databases, apply [V2__account_suspense_status.sql](V2__account_suspense_status.sql)
 once before deploying Admin status updates. It adds `SUSPENSE` to the permitted
 account states and preserves all existing account rows and email-verification checks.
-For a new database, run V1 followed by V2. Neither migration is applied by startup.
+For a new database, run V1 → V2 → V3 → V4 → V5, or the generated [current_db.sql](../../../../../../docs/database/current_db.sql) once on an empty application schema. For an installed complete V1+V2 schema, inspect its actual history/constraints, back up and rehearse on a copy, then apply V3 → V4 → V5. Never apply the generated creation script over an existing DB. Migrations are not applied by startup.
+
+| Migration | Scope |
+|---|---|
+| [V3](V3__versioned_settings_and_counter_sales.sql) | Versioned settings/snapshots/backfill, Staff Cinema assignment, counter/cash and Customer-only Identity guards. |
+| [V4](V4__refunds_and_admission_rights.sql) | Refund review/budget/seat claims, verified release, reversal audit, refund-aware check-in/history views. |
+| [V5](V5__reporting_and_retention_evidence.sql) | Trusted monetary sources/inputs, immutable monthly allocation/snapshots, first-day-next-open adjustments, retention/recovery evidence metadata. |
+
+V3 preflights complete V1+V2 rather than the context-only Supabase UI export, and flushes deferred consistency events before ALTER on populated Booking data. Provider occurrence dates/opening dates that are unknown are not fabricated. Backend/CSRF/provider verification and operational workers still require integration. The historical decision notes below describe their original scope; use the database alignment guide for current SQL delivery status.
 
 Open the intended project's SQL Editor, paste the complete migration and run it once on a database that has no `movie_app` schema. The script uses a transaction and never drops existing application tables. Re-running it fails deliberately instead of masking drift. `btree_gist` is required for the Hall scheduling exclusion constraint; the script enables it if absent and includes `extensions` and `public` in the creation search path for existing extension installations.
 

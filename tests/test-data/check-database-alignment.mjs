@@ -1,0 +1,305 @@
+import assert from 'node:assert/strict';
+import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+
+// Install the isolated engine separately; do not change application dependencies.
+// npm install --prefix artifacts/schema-validation --no-audit --no-fund --ignore-scripts @electric-sql/pglite
+const engineRoot=resolve(process.env.SCHEMA_TEST_ENGINE_ROOT ?? 'artifacts/schema-validation/node_modules/@electric-sql/pglite');
+const {PGlite}=await import(pathToFileURL(resolve(engineRoot,'dist/index.js')));
+const {btree_gist}=await import(pathToFileURL(resolve(engineRoot,'dist/contrib/btree_gist.js')));
+const migrationNames=['V1__movie_ticket_schema.sql','V2__account_suspense_status.sql',
+  'V3__versioned_settings_and_counter_sales.sql','V4__refunds_and_admission_rights.sql','V5__reporting_and_retention_evidence.sql'];
+let db=new PGlite({extensions:{btree_gist}});
+const results=[];
+const one=async(sql,args=[]) => (await db.query(sql,args)).rows[0];
+async function transaction(action) {await db.exec('BEGIN');try{const result=await action();await db.exec('COMMIT');return result;}catch(e){await db.exec('ROLLBACK');throw e;}}
+async function check(name,action){await action();results.push({name,status:'PASS'});console.log('PASS',name);}
+async function rejects(sql,args=[],pattern){await assert.rejects(()=>db.query(sql,args),pattern);}
+let seq=0;
+async function fixture({start="clock_timestamp()+interval '4 hours'",seatCount=12}={}) {
+  const suffix=++seq;
+  const actor=async(role)=> (await one(`INSERT INTO movie_app.users(email,password_hash,full_name,role,status,email_verified_at)
+    VALUES($1,'fixture-hash','Fixture',$2,'ACTIVE',now()) RETURNING id`,[`${role.toLowerCase()}-${suffix}@example.test`,role])).id;
+  const admin=await actor('ADMIN'), customer=await actor('CUSTOMER'), staff=await actor('CINEMA_STAFF');
+  const location=(await one(`INSERT INTO movie_app.locations(name,code) VALUES('Fixture',$1) RETURNING id`,['loc-'+suffix])).id;
+  const cinema=(await one(`INSERT INTO movie_app.cinemas(location_id,name,address,check_in_opens_before_minutes,check_in_closes_after_minutes)
+    VALUES($1,'Fixture','Test only',600,60) RETURNING id`,[location])).id;
+  const layout=(await one(`INSERT INTO movie_app.seat_layouts(name) VALUES($1) RETURNING id`,['layout-'+suffix])).id;
+  const hall=(await one(`INSERT INTO movie_app.halls(cinema_id,seat_layout_id,name) VALUES($1,$2,'Test hall') RETURNING id`,[cinema,layout])).id;
+  for(let n=1;n<=seatCount;n++) await one(`WITH pos AS (INSERT INTO movie_app.seat_layout_positions
+    (seat_layout_id,seat_code,row_label,column_number,position_x,position_y) VALUES($1,$2,'A',$3::integer,$3::integer,0) RETURNING id)
+    INSERT INTO movie_app.seats(hall_id,seat_layout_id,seat_layout_position_id,seat_code) SELECT $4,$1,id,$2 FROM pos RETURNING id`,[layout,'A'+n,n,hall]);
+  const movie=(await one(`INSERT INTO movie_app.movies(slug,title,description,duration_minutes,age_rating,poster_url)
+    VALUES($1,'Fixture','Test only',120,'P','fixture://poster') RETURNING id`,['movie-'+suffix])).id;
+  const showtime=(await one(`INSERT INTO movie_app.showtimes(movie_id,hall_id,starts_at,base_price)
+    VALUES($1,$2,${start},100) RETURNING id`,[movie,hall])).id;
+  const seats=(await db.query('SELECT id FROM movie_app.seats WHERE hall_id=$1 ORDER BY seat_code',[hall])).rows.map(x=>x.id);
+  await db.query(`INSERT INTO movie_app.showtime_seats(showtime_id,hall_id,seat_id) SELECT $1,$2,id FROM movie_app.seats WHERE hall_id=$2`,[showtime,hall]);
+  return {admin,customer,staff,cinema,hall,movie,showtime,seats};
+}
+async function hold(f,seats,{counter=false,cash=false}={}) {
+  return transaction(async()=>{
+    const b=await one(`INSERT INTO movie_app.bookings(customer_id,showtime_id,seat_count,hold_started_at,hold_expires_at,total_amount,
+      channel,buyer_name,created_by_staff_id,counter_payment_method)
+      VALUES($1,$2,$3,now(),now()+interval '10 minutes',$4,$5,$6,$7,$8) RETURNING *`,
+      [counter?null:f.customer,f.showtime,seats.length,seats.length*100,counter?'COUNTER':'ONLINE',counter?'Walk-in':null,counter?f.staff:null,counter?(cash?'CASH':'BANK_TRANSFER'):null]);
+    for(const seat of seats) await db.query('INSERT INTO movie_app.booking_seats VALUES($1,$2,$3,100)',[b.id,f.showtime,seat]);
+    await db.query(`UPDATE movie_app.showtime_seats SET state='HELD',booking_id=$1,hold_expires_at=$2 WHERE showtime_id=$3 AND seat_id=ANY($4::uuid[])`,[b.id,b.hold_expires_at,f.showtime,seats]);
+    return b;
+  });
+}
+async function confirm(f,b,{cash=false,live=false}={}) {
+  return transaction(async()=>{
+    let payment;
+    if(cash) await db.query(`INSERT INTO movie_app.cash_receipts(booking_id,staff_id,request_id,amount,currency,environment)
+      VALUES($1,$2,gen_random_uuid(),$3,'VND','TEST')`,[b.id,f.staff,b.total_amount]);
+    else {
+      payment=await one(`INSERT INTO movie_app.payment_attempts(booking_id,provider,provider_environment,payment_method,
+        provider_reference,amount,currency,provider_amount,provider_currency,exchange_rate,status,is_active)
+        VALUES($1,$2,$3,$4,gen_random_uuid()::text,$5,'VND',$5,'VND',1,'SUCCESS',false) RETURNING *`,
+        [b.id,live?'SEPAY':'FAKE',live?'LIVE':'TEST',live?'BANK_TRANSFER':'FAKE',b.total_amount]);
+      await db.query(`INSERT INTO movie_app.payment_events(payment_attempt_id,event_type,reported_status,verification_status,
+        reported_reference,reported_amount,reported_currency,provider_occurred_at,processed_at)
+        VALUES($1,'CALLBACK','SUCCESS','VERIFIED',$2,$3,'VND',clock_timestamp(),clock_timestamp())`,[payment.id,payment.provider_reference,b.total_amount]);
+    }
+    await db.query(`UPDATE movie_app.bookings SET status='CONFIRMED',confirmed_at=now() WHERE id=$1`,[b.id]);
+    await db.query(`UPDATE movie_app.showtime_seats SET state='BOOKED',hold_expires_at=NULL WHERE booking_id=$1`,[b.id]);
+    const ticket=await one(`INSERT INTO movie_app.tickets(booking_id,qr_token_hash,qr_token_ciphertext,qr_key_version,customer_name_snapshot,ticket_details_snapshot)
+      VALUES($1::uuid,gen_random_uuid()::text,decode('01','hex'),'fixture','Fixture',
+        jsonb_build_object('movie','Fixture','cinema','Fixture','showtime',$2::text,'seats','fixture','booking_id',$1::text,'price',$3::numeric,'currency','VND')) RETURNING *`,[b.id,f.showtime,b.total_amount]);
+    return {payment,ticket};
+  });
+}
+async function refund(f,b,seats,key) {return (await one(`SELECT movie_app.request_customer_refund($1,$2,$3,$4::uuid[],'Fixture reason') id`,[f.customer,b.id,key,seats])).id;}
+async function readSql(name){return readFile('backend/src/main/resources/db/migration/'+name,'utf8');}
+try {
+  for(const name of migrationNames) await check('apply '+name,async()=>db.exec(await readSql(name)));
+  const f=await fixture();
+  await check('initial settings 10/10/15/180',async()=>{
+    const row=await one('SELECT max_seats::int a,m_seat_holds::int b,m_movie_gap::int c,m_refund::int d FROM movie_app.system_setting_versions WHERE id=1');
+    assert.deepEqual(row,{a:10,b:10,c:15,d:180});
+  });
+  await check('fractional settings rejected atomically',()=>rejects('SELECT movie_app.change_system_settings($1,1,12.5,10,15,180)',[f.admin],/check constraint/));
+  await check('Customer cannot change settings',()=>rejects('SELECT movie_app.change_system_settings($1,1,12,10,15,180)',[f.customer],/ADMIN/));
+  await check('composite foreign keys retained',async()=>{
+    assert.equal((await one(`SELECT cardinality(conkey) n FROM pg_constraint WHERE conname='showtime_seats_booking_selection'`)).n,3);
+  });
+  const b=await hold(f,f.seats.slice(0,5));
+  const paid=await confirm(f,b);
+  await check('captured purchase and Ticket are consistent',async()=>assert.equal((await one('SELECT remaining_admissions FROM movie_app.ticket_admission_rights WHERE booking_id=$1',[b.id])).remaining_admissions,5));
+  const key=(await one('SELECT gen_random_uuid() id')).id;
+  const refundId=await refund(f,b,f.seats.slice(0,2),key);
+  await check('partial refund blocks admissions but keeps seats BOOKED',async()=>{
+    assert.equal((await one('SELECT remaining_admissions FROM movie_app.ticket_admission_rights WHERE booking_id=$1',[b.id])).remaining_admissions,3);
+    assert.equal((await one("SELECT count(*)::int n FROM movie_app.showtime_seats WHERE booking_id=$1 AND state='BOOKED'",[b.id])).n,5);
+  });
+  await check('refund replay returns same request',async()=>assert.equal(await refund(f,b,f.seats.slice(0,2),key),refundId));
+  await check('refund key conflict rejected',()=>assert.rejects(()=>refund(f,b,[f.seats[2]],key),/payload/));
+  await check('overlapping refund seat reservation rejected',()=>assert.rejects(()=>refund(f,b,[f.seats[0]],(crypto.randomUUID())),/duplicate key/));
+  await check('approval does not release seats',async()=>{
+    await db.query("UPDATE movie_app.refund_requests SET status='APPROVED',decided_by=$2,decision_reason='Approved fixture' WHERE id=$1",[refundId,f.admin]);
+    assert.equal((await one("SELECT count(*)::int n FROM movie_app.showtime_seats WHERE booking_id=$1 AND state='BOOKED'",[b.id])).n,5);
+  });
+  await check('completion without provider proof rejected',()=>rejects("UPDATE movie_app.refund_requests SET status='COMPLETED' WHERE id=$1",[refundId],/verified provider/));
+  const admissionKey=crypto.randomUUID();
+  await check('unblocked group enters once',async()=>{
+    const args=[admissionKey,paid.ticket.qr_token_hash,f.staff,f.showtime,3];
+    assert.equal((await one('SELECT (movie_app.check_in_ticket($1,$2,$3,$4,$5)).result AS result',args)).result,'ACCEPTED');
+    await one('SELECT (movie_app.check_in_ticket($1,$2,$3,$4,$5)).result AS result',args);
+    assert.equal((await one('SELECT admitted_count FROM movie_app.tickets WHERE id=$1',[paid.ticket.id])).admitted_count,3);
+  });
+  await check('no new refund after first admission',()=>assert.rejects(()=>refund(f,b,[f.seats[3]],crypto.randomUUID()),/zero admissions/));
+  await check('zero available due to block is awaiting refund',async()=>{
+    const row=await one('SELECT rights_status,remaining_admissions FROM movie_app.ticket_admission_rights WHERE booking_id=$1',[b.id]);
+    assert.equal(row.rights_status,'AWAITING_REFUND');assert.equal(row.remaining_admissions,0);
+    assert.equal((await one('SELECT used_at FROM movie_app.tickets WHERE id=$1',[paid.ticket.id])).used_at,null);
+  });
+  await check('uncertain refund keeps rights blocked',async()=>{
+    await db.query("UPDATE movie_app.refund_requests SET status='UNCERTAIN' WHERE id=$1",[refundId]);
+    assert.equal((await one('SELECT blocked_count FROM movie_app.ticket_admission_rights WHERE booking_id=$1',[b.id])).blocked_count,2);
+  });
+  await check('empty safe-closure evidence rejected',()=>rejects("UPDATE movie_app.refund_requests SET status='CLOSED_FAILED',safe_closure_evidence='{}' WHERE id=$1",[refundId],/Safe closure/));
+  const reversal=(await one(`INSERT INTO movie_app.payment_reversals(payment_attempt_id,refund_request_id,operation_type,reason,amount,currency,status)
+    VALUES($1,$2,'REFUND','Fixture',200,'VND','PENDING') RETURNING id`,[paid.payment.id,refundId])).id;
+  await check('verified completion releases exactly refunded seats',async()=>{
+    await transaction(async()=>{
+      await db.query(`UPDATE movie_app.payment_reversals SET status='SUCCESS',verified_at=clock_timestamp(),provider_occurred_at=clock_timestamp(),
+        provider_reference='refund-fixture',verification_evidence='{"authenticated":true}' WHERE id=$1`,[reversal]);
+      await db.query("UPDATE movie_app.refund_requests SET status='COMPLETED' WHERE id=$1",[refundId]);
+    });
+    const row=await one('SELECT * FROM movie_app.ticket_admission_rights WHERE booking_id=$1',[b.id]);
+    assert.equal(row.admitted_count,3);assert.equal(row.refunded_count,2);assert.equal(row.blocked_count,0);assert.equal(row.rights_status,'USED');
+    assert.equal((await one("SELECT count(*)::int n FROM movie_app.showtime_seats WHERE booking_id=$1",[b.id])).n,3);
+  });
+  const resale=await hold(f,f.seats.slice(0,2));
+  await check('refund completion replay does not release new owner',async()=>{
+    await db.query("UPDATE movie_app.refund_requests SET status='COMPLETED' WHERE id=$1",[refundId]);
+    assert.equal((await one('SELECT count(*)::int n FROM movie_app.showtime_seats WHERE booking_id=$1',[resale.id])).n,2);
+  });
+  await check('counter creation denied without Cinema assignment',()=>assert.rejects(()=>hold(f,[f.seats[5]],{counter:true,cash:true}),/assigned/));
+  await db.query('INSERT INTO movie_app.staff_cinema_assignments(staff_id,cinema_id,assigned_by) VALUES($1,$2,$3)',[f.staff,f.cinema,f.admin]);
+  const cash=await hold(f,[f.seats[5]],{counter:true,cash:true});
+  await check('counter cash uses separate receipt, no fake payment',async()=>{
+    await confirm(f,cash,{cash:true});
+    assert.equal((await one('SELECT count(*)::int n FROM movie_app.payment_attempts WHERE booking_id=$1',[cash.id])).n,0);
+    assert.equal((await one('SELECT admitted_count FROM movie_app.tickets WHERE booking_id=$1',[cash.id])).admitted_count,0);
+  });
+  await check('Admin profile mutation rejected',()=>rejects("UPDATE movie_app.users SET full_name='changed' WHERE id=$1",[f.admin],/Customer-only/));
+  await check('Admin password-reset token rejected',()=>rejects(`INSERT INTO movie_app.password_reset_tokens(user_id,verified_email_snapshot,token_hash,expires_at)
+    SELECT id,email,'admin-token',now()+interval '30 minutes' FROM movie_app.users WHERE id=$1`,[f.admin],/active Customer/));
+  await check('Customer password-reset token permitted',()=>db.query(`INSERT INTO movie_app.password_reset_tokens(user_id,verified_email_snapshot,token_hash,expires_at)
+    SELECT id,email,'customer-token',now()+interval '29 minutes' FROM movie_app.users WHERE id=$1`,[f.customer]));
+  await check('old snapshots unchanged after config update',async()=>{
+    await db.query('SELECT movie_app.change_system_settings($1,1,12,5,7,60)',[f.admin]);
+    const row=await one('SELECT captured_max_seats::int m,captured_hold_minutes::int h,captured_refund_minutes::int r FROM movie_app.bookings WHERE id=$1',[b.id]);
+    assert.deepEqual(row,{m:10,h:10,r:180});
+    const newer=await hold(f,[f.seats[6]]);
+    assert.equal(Number(newer.captured_max_seats),12);assert.equal(Number(newer.captured_hold_minutes),5);assert.equal(Number(newer.captured_refund_minutes),60);
+  });
+  await check('setting version stale update rejected',()=>rejects('SELECT movie_app.change_system_settings($1,1,12,5,7,60)',[f.admin],/version conflict/));
+  const live=await hold(f,[f.seats[7]]);const livePaid=await confirm(f,live,{live:true});
+  const priorMonth=(await one("SELECT (date_trunc('month',clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')-interval '1 month')::date::text m")).m;
+  await db.query(`UPDATE movie_app.payment_events SET provider_occurred_at=$2::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh' WHERE payment_attempt_id=$1`,[livePaid.payment.id,priorMonth]);
+  async function recognize(p,booking) {return db.query(`INSERT INTO movie_app.financial_events(booking_id,cinema_id,kind,payment_attempt_id,payment_event_id,
+      amount_vnd,payment_method,environment,occurred_at,verified_at)
+      SELECT $1,$2,'COLLECTION',p.id,e.id,p.amount,p.payment_method,p.provider_environment,e.provider_occurred_at,clock_timestamp()
+      FROM movie_app.payment_attempts p JOIN movie_app.payment_events e ON e.payment_attempt_id=p.id WHERE p.id=$3`,[booking,f.cinema,p]);}
+  await check('BM22 allocates trusted provider date, not receipt date',async()=>{
+    await recognize(livePaid.payment.id,live.id);
+    assert.equal((await one("SELECT original_month::text m FROM movie_app.report_allocations WHERE report_kind='BM22'")).m,priorMonth);
+  });
+  await check('test sources excluded from actual report allocations',async()=>{
+    await recognize(paid.payment.id,b.id);
+    assert.equal((await one('SELECT count(*)::int n FROM movie_app.report_allocations a JOIN movie_app.financial_events f ON f.id=a.financial_event_id WHERE f.environment<>\'LIVE\'')).n,0);
+  });
+  await check('BM23 missing required inputs cannot close',()=>rejects('SELECT movie_app.close_report_month($1,$2,\'BM23\',$3)',[f.admin,f.cinema,priorMonth],/Missing external/));
+  await db.query(`INSERT INTO movie_app.external_report_inputs(cinema_id,source_key,revision,component,amount_vnd,occurred_on,source_reference,recorded_by)
+    VALUES($1,'food',1,'B',0,$2,'fixture-zero',$3)`,[f.cinema,priorMonth,f.admin]);
+  await check('one explicit zero does not fill missing costs',()=>rejects('SELECT movie_app.close_report_month($1,$2,\'BM23\',$3)',[f.admin,f.cinema,priorMonth],/Missing external/));
+  for(const component of ['D','E','G1','G2','G3','G4']) await db.query(`INSERT INTO movie_app.external_report_inputs
+    (cinema_id,source_key,revision,component,amount_vnd,occurred_on,source_reference,recorded_by) VALUES($1,$2,1,$2,0,$3,'fixture-zero',$4)`,[f.cinema,component,priorMonth,f.admin]);
+  const snapshot=(await one("SELECT movie_app.close_report_month($1,$2,'BM22',$3) id",[f.admin,f.cinema,priorMonth])).id;
+  await check('BM22 final snapshot has source totals',async()=>assert.equal(Number((await one('SELECT results FROM movie_app.report_snapshots WHERE id=$1',[snapshot])).results.net),100));
+  await check('closed snapshot mutation rejected',()=>rejects("UPDATE movie_app.report_snapshots SET results='{}' WHERE id=$1",[snapshot],/immutable/));
+  await check('complete explicit-zero BM23 can close',()=>db.query("SELECT movie_app.close_report_month($1,$2,'BM23',$3)",[f.admin,f.cinema,priorMonth]));
+  await check('closed-month external revision posts next-open adjustment once',async()=>{
+    await db.query(`INSERT INTO movie_app.external_report_inputs(cinema_id,source_key,revision,supersedes_id,component,amount_vnd,occurred_on,source_reference,recorded_by)
+      SELECT cinema_id,source_key,2,id,component,20,occurred_on,'fixture-correction',$2 FROM movie_app.external_report_inputs WHERE cinema_id=$1 AND source_key='food'`,[f.cinema,f.admin]);
+    const row=await one("SELECT original_month::text o,recognition_month::text r,effective_on::text d,amount_vnd FROM movie_app.report_allocations WHERE adjustment_reason IS NOT NULL");
+    assert.equal(row.o,priorMonth);assert.notEqual(row.r,priorMonth);assert.equal(row.d,row.r);assert.equal(Number(row.amount_vnd),20);
+  });
+  await check('retention migration baseline does not invent inactivity',async()=>assert.equal((await one('SELECT count(*)::int n FROM movie_app.eligible_transaction_archives')).n,0));
+  await check('intentional access increments retention version',async()=>{
+    const before=Number((await one('SELECT source_version FROM movie_app.transaction_retention WHERE booking_id=$1',[b.id])).source_version);
+    await db.query("SELECT movie_app.record_intentional_access($1,$2,'DETAIL')",[f.admin,b.id]);
+    assert.equal(Number((await one('SELECT source_version FROM movie_app.transaction_retention WHERE booking_id=$1',[b.id])).source_version),before+1);
+  });
+  await check('new backend tables all have RLS',async()=>assert.equal((await one(`SELECT count(*)::int n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='movie_app' AND c.relkind='r' AND NOT c.relrowsecurity`)).n,0));
+  await check('old check-in overload cannot bypass refund rights',async()=>assert.equal((await one(`SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='movie_app' AND p.proname='check_in_ticket'`)).n,1));
+  await check('closed report period cannot reopen',()=>rejects('UPDATE movie_app.report_periods SET closed_at=NULL WHERE closed_at IS NOT NULL',[],/cannot be rewritten/));
+  const larger=await fixture();const largeBooking=await hold(larger,larger.seats);const largePaid=await confirm(larger,largeBooking);
+  await check('configured 12-seat purchase and 12-person admission pass',async()=>{
+    const row=await one('SELECT (movie_app.check_in_ticket($1,$2,$3,$4,12)).result AS result',
+      [crypto.randomUUID(),largePaid.ticket.qr_token_hash,larger.staff,larger.showtime]);
+    assert.equal(row.result,'ACCEPTED');
+    assert.equal((await one('SELECT rights_status FROM movie_app.ticket_admission_rights WHERE booking_id=$1',[largeBooking.id])).rights_status,'USED');
+  });
+  const beforeCutoff=await fixture({start:"clock_timestamp()+interval '45 minutes'"});
+  const lateBooking=await hold(beforeCutoff,[beforeCutoff.seats[0]]);await confirm(beforeCutoff,lateBooking);
+  await check('new refund past captured 60-minute cutoff is denied',()=>assert.rejects(()=>refund(beforeCutoff,lateBooking,[beforeCutoff.seats[0]],crypto.randomUUID()),/pre-cutoff/));
+  const restoreRights=await hold(f,[f.seats[8],f.seats[9]]);await confirm(f,restoreRights);
+  const rejectedId=await refund(f,restoreRights,[f.seats[8]],crypto.randomUUID());
+  await check('Admin rejection restores only blocked rights without resale',async()=>{
+    await db.query("UPDATE movie_app.refund_requests SET status='REJECTED',decided_by=$2,decision_reason='Declined' WHERE id=$1",[rejectedId,f.admin]);
+    const rights=await one('SELECT remaining_admissions,refunded_count FROM movie_app.ticket_admission_rights WHERE booking_id=$1',[restoreRights.id]);
+    assert.equal(rights.remaining_admissions,2);assert.equal(rights.refunded_count,0);
+    assert.equal((await one("SELECT count(*)::int n FROM movie_app.showtime_seats WHERE booking_id=$1 AND state='BOOKED'",[restoreRights.id])).n,2);
+  });
+  const fullBooking=await hold(f,f.seats.slice(10,12));const fullPaid=await confirm(f,fullBooking);
+  const fullRequest=await refund(f,fullBooking,f.seats.slice(10,12),crypto.randomUUID());
+  await check('full refund preserves zero actual admissions and is REFUNDED, not USED',async()=>{
+    await db.query("UPDATE movie_app.refund_requests SET status='APPROVED',decided_by=$2,decision_reason='Approve full' WHERE id=$1",[fullRequest,f.admin]);
+    await transaction(async()=>{
+      await db.query(`INSERT INTO movie_app.payment_reversals(payment_attempt_id,refund_request_id,operation_type,reason,amount,currency,status,
+        verified_at,provider_occurred_at,provider_reference,verification_evidence)
+        VALUES($1,$2,'REFUND','Full fixture',200,'VND','SUCCESS',clock_timestamp(),clock_timestamp(),'full-refund-fixture','{"authenticated":true}')`,[fullPaid.payment.id,fullRequest]);
+      await db.query("UPDATE movie_app.refund_requests SET status='COMPLETED' WHERE id=$1",[fullRequest]);
+    });
+    const r=await one('SELECT * FROM movie_app.ticket_admission_rights WHERE booking_id=$1',[fullBooking.id]);
+    assert.equal(r.rights_status,'REFUNDED');assert.equal(r.admitted_count,0);assert.equal(r.refunded_count,2);
+    assert.equal((await one('SELECT used_at FROM movie_app.tickets WHERE booking_id=$1',[fullBooking.id])).used_at,null);
+  });
+  await check('system completion audit does not impersonate approving Admin',async()=>{
+    const row=await one("SELECT actor_id,actor_kind FROM movie_app.refund_decision_audit WHERE refund_request_id=$1 AND new_status='COMPLETED'",[fullRequest]);
+    assert.equal(row.actor_id,null);assert.equal(row.actor_kind,'SYSTEM');
+  });
+  const later=await hold(f,[f.seats[10]]);const laterPaid=await confirm(f,later,{live:true});
+  await db.query(`UPDATE movie_app.payment_events SET provider_occurred_at=$2::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh' WHERE payment_attempt_id=$1`,[laterPaid.payment.id,priorMonth]);
+  await check('late provider collection keeps original date and posts at next-open month start',async()=>{
+    await recognize(laterPaid.payment.id,later.id);
+    const row=await one(`SELECT r.original_month::text original,r.recognition_month::text recognized,r.effective_on::text effective
+      FROM movie_app.report_allocations r JOIN movie_app.financial_events e ON e.id=r.financial_event_id
+      WHERE e.payment_attempt_id=$1 AND r.report_kind='BM22'`,[laterPaid.payment.id]);
+    assert.equal(row.original,priorMonth);assert.notEqual(row.recognized,priorMonth);assert.equal(row.effective,row.recognized);
+    assert.equal(Number((await one('SELECT results FROM movie_app.report_snapshots WHERE id=$1',[snapshot])).results.net),100);
+  });
+  const sf=await fixture();const sb=await hold(sf,sf.seats.slice(0,2));const sp=await confirm(sf,sb);
+  const sr=await refund(sf,sb,[sf.seats[0]],crypto.randomUUID());
+  await db.query("UPDATE movie_app.refund_requests SET status='APPROVED',decided_by=$2,decision_reason='Approved' WHERE id=$1",[sr,sf.admin]);
+  await one('SELECT (movie_app.check_in_ticket($1,$2,$3,$4,1)).result',[crypto.randomUUID(),sp.ticket.qr_token_hash,sf.staff,sf.showtime]);
+  const operation=(await one(`INSERT INTO movie_app.payment_reversals(payment_attempt_id,refund_request_id,operation_type,reason,amount,currency,status)
+    VALUES($1,$2,'REFUND','Safe failure fixture',100,'VND','PENDING') RETURNING id`,[sp.payment.id,sr])).id;
+  await check('outstanding reversal prevents unsafe block removal',()=>rejects(`UPDATE movie_app.refund_requests SET status='CLOSED_FAILED',closure_reason='Not returned',
+    safe_closure_evidence='{"no_money_returned":true,"no_operation_can_succeed":true}' WHERE id=$1`,[sr],/Outstanding/));
+  await check('safe failure restores same QR rights, never makes seats available',async()=>{
+    await db.query(`UPDATE movie_app.payment_reversals SET status='FAILED',verified_at=clock_timestamp(),verification_evidence='{"no_money_returned":true,"no_operation_can_succeed":true}' WHERE id=$1`,[operation]);
+    await db.query(`UPDATE movie_app.refund_requests SET status='CLOSED_FAILED',closure_reason='Verified final no return',
+      safe_closure_evidence='{"no_money_returned":true,"no_operation_can_succeed":true}' WHERE id=$1`,[sr]);
+    assert.equal((await one('SELECT remaining_admissions FROM movie_app.ticket_admission_rights WHERE booking_id=$1',[sb.id])).remaining_admissions,1);
+    assert.equal((await one("SELECT count(*)::int n FROM movie_app.showtime_seats WHERE booking_id=$1 AND state='BOOKED'",[sb.id])).n,2);
+    await one('SELECT (movie_app.check_in_ticket($1,$2,$3,$4,1)).result',[crypto.randomUUID(),sp.ticket.qr_token_hash,sf.staff,sf.showtime]);
+    assert.equal((await one('SELECT admitted_count FROM movie_app.tickets WHERE id=$1',[sp.ticket.id])).admitted_count,2);
+    assert.equal((await one('SELECT count(*)::int n FROM movie_app.payment_reversal_events WHERE reversal_id=$1',[operation])).n,2);
+  });
+  await check('current_db.sql runs independently on an empty database',async()=>{
+    const standalone=new PGlite({extensions:{btree_gist}});
+    try {await standalone.exec(await readFile('docs/database/current_db.sql','utf8'));
+      const count=(await standalone.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='movie_app'")).rows[0].n;
+      assert.equal(count,(await one("SELECT count(*)::int n FROM pg_tables WHERE schemaname='movie_app'")).n);
+      console.log('Schema tables:',count);
+    } finally {await standalone.close();}
+  });
+  await check('populated V1+V2 upgrades preserve historic rules and revoke Admin reset',async()=>{
+    const primary=db;db=new PGlite({extensions:{btree_gist}});
+    try {
+      for(const name of migrationNames.slice(0,2)) await db.exec(await readSql(name));
+      const legacy=await fixture();
+      const original=await transaction(async()=>{
+        const row=await one(`INSERT INTO movie_app.bookings(customer_id,showtime_id,seat_count,hold_started_at,hold_expires_at,total_amount)
+          VALUES($1,$2,1,now(),now()+interval '10 minutes',100) RETURNING *`,[legacy.customer,legacy.showtime]);
+        await db.query('INSERT INTO movie_app.booking_seats VALUES($1,$2,$3,100)',[row.id,legacy.showtime,legacy.seats[0]]);
+        await db.query("UPDATE movie_app.showtime_seats SET state='HELD',booking_id=$1,hold_expires_at=$2 WHERE showtime_id=$3 AND seat_id=$4",[row.id,row.hold_expires_at,legacy.showtime,legacy.seats[0]]);
+        return row;
+      });
+      await db.query(`INSERT INTO movie_app.password_reset_tokens(user_id,verified_email_snapshot,token_hash,expires_at)
+        SELECT id,email,'old-admin-token',now()+interval '30 minutes' FROM movie_app.users WHERE id=$1`,[legacy.admin]);
+      for(const name of migrationNames.slice(2)) await db.exec(await readSql(name));
+      const after=await one('SELECT * FROM movie_app.bookings WHERE id=$1',[original.id]);
+      assert.equal(Number(after.captured_hold_minutes),10);assert.equal(Number(after.captured_refund_minutes),180);
+      assert.match(after.settings_provenance,/LEGACY.*TRANSITION_180/);
+      assert.equal(+new Date(after.hold_expires_at),+new Date(original.hold_expires_at));
+      assert.notEqual((await one("SELECT revoked_at FROM movie_app.password_reset_tokens WHERE token_hash='old-admin-token'")).revoked_at,null);
+      assert.equal((await one("SELECT count(*)::int n FROM movie_app.eligible_transaction_archives")).n,0);
+    } finally {await db.close();db=primary;}
+  });
+  console.log('All',results.length,'checks passed. No live database/provider was contacted.');
+} catch(e) {
+  results.push({name:'FAILED',status:'FAIL',message:e.message,detail:e.detail,where:e.where});
+  console.error(e.message,e.detail??'',e.where??'');process.exitCode=1;
+} finally {
+  await mkdir('artifacts/schema-validation',{recursive:true});
+  await writeFile('artifacts/schema-validation/results.json',JSON.stringify({engine:'PGlite isolated PostgreSQL',results,nativeConcurrencyTested:false},null,2));
+  await db.close();
+}

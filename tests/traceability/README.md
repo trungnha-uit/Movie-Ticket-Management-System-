@@ -1,5 +1,20 @@
 # Traceability
 
+Live deployment 2026-11-17: [deployment report](../../docs/database/supabase-deployment-2026-11-17.md)
+records native PostgreSQL read/guard verification after migration 20261117152331:
+42 RLS-enabled application tables, original-column fingerprints preserved for 22
+baseline tables, private recovery permissions, invoker views and configuration guards.
+Atomic rehearsal with live function/hook definitions and synthetic rows also passed.
+The 53-case suite remains isolated; full E2E/provider/concurrency/DR claims are unchanged.
+
+Database execution update 2026-11-17: [SQL alignment checks](../test-data/check-database-alignment.mjs)
+passed 53 isolated PostgreSQL checks against V1–V5 and populated V1+V2 upgrade.
+Maps parts of CFG/SRH (settings), IAR (role persistence), CTR (cash), REF/RSL/RAD
+(refund/rights), RPS/REP (report sources/closing) and BTR (retention metadata/RLS).
+Full suites below retain Not Run where their API/UI/provider/concurrency/operational
+scope is untested. [Database guide](../../docs/database/README.md) records limits;
+no live deployment, native multi-connection race or RPO/RTO result is inferred.
+
 D10 backup/long-term retention target: [BTR-01–20](../test-cases/backup-and-long-term-retention.md)
 maps SRS DI-03 and historical consistency NFR-07/08 to accepted
 [ADR 0017](../../docs/adr/0017-backup-and-long-term-transaction-retention.md), 2026-11-17.

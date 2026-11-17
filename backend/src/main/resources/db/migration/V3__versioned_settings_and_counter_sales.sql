@@ -3,6 +3,31 @@
 BEGIN;
 SET LOCAL search_path = movie_app, extensions, public;
 
+DO $$
+BEGIN
+    IF to_regprocedure('movie_app.guard_booking_changes()') IS NULL OR NOT EXISTS(
+      SELECT 1 FROM pg_constraint WHERE conrelid='movie_app.showtime_seats'::regclass
+      AND conname='showtime_seats_booking_selection' AND cardinality(conkey)=3) OR NOT EXISTS(
+      SELECT 1 FROM pg_constraint WHERE conrelid='movie_app.users'::regclass AND contype='c'
+        AND pg_get_constraintdef(oid) LIKE '%SUSPENSE%') THEN
+      RAISE EXCEPTION 'V3 requires the complete installed V1+V2 schema, not the context-only export; inspect drift first';
+    END IF;
+END $$;
+
+-- Some installed databases additionally maintain updated_at. A configuration
+-- backfill is not a new purchase/screening edit; preserve those historic stamps.
+-- Only the timestamp hook is paused, never an FK or business consistency guard.
+CREATE TEMP TABLE srs_timestamp_hooks ON COMMIT DROP AS
+SELECT tgrelid::regclass AS table_id,tgenabled FROM pg_trigger
+WHERE tgname='touch_updated_at' AND NOT tgisinternal
+  AND tgrelid IN ('movie_app.bookings'::regclass,'movie_app.showtimes'::regclass);
+DO $$ DECLARE hook record;
+BEGIN
+    FOR hook IN SELECT * FROM srs_timestamp_hooks WHERE tgenabled<>'D' LOOP
+        EXECUTE format('ALTER TABLE %s DISABLE TRIGGER touch_updated_at',hook.table_id);
+    END LOOP;
+END $$;
+
 -- Numeric CHECK rejects fractions before conversion to the documented int32 technical domain.
 CREATE DOMAIN positive_setting AS numeric
     CHECK (VALUE >= 1 AND VALUE <= 2147483647 AND VALUE = trunc(VALUE));
@@ -23,7 +48,7 @@ CREATE TABLE current_system_settings (
     singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
     version_id bigint NOT NULL REFERENCES system_setting_versions(id)
 );
-INSERT INTO current_system_settings VALUES (true,1);
+INSERT INTO current_system_settings SELECT true,id FROM system_setting_versions WHERE source='INITIAL_OWNER_POLICY';
 CREATE TRIGGER setting_versions_history BEFORE UPDATE OR DELETE ON system_setting_versions
 FOR EACH ROW EXECUTE FUNCTION forbid_history_change();
 
@@ -86,7 +111,8 @@ FOR EACH ROW EXECUTE FUNCTION forbid_history_change();
 ALTER TABLE showtimes ADD COLUMN settings_version_id bigint REFERENCES system_setting_versions(id),
     ADD COLUMN captured_movie_gap positive_setting,
     ADD COLUMN settings_provenance text;
-UPDATE showtimes SET settings_version_id=1,captured_movie_gap=15,settings_provenance='LEGACY_15_MINUTES';
+UPDATE showtimes SET settings_version_id=(SELECT id FROM system_setting_versions WHERE source='INITIAL_OWNER_POLICY'),
+    captured_movie_gap=15,settings_provenance='LEGACY_15_MINUTES';
 ALTER TABLE showtimes ALTER COLUMN settings_version_id SET NOT NULL,
     ALTER COLUMN captured_movie_gap SET NOT NULL, ALTER COLUMN settings_provenance SET NOT NULL;
 ALTER TABLE bookings ALTER COLUMN customer_id DROP NOT NULL,
@@ -100,8 +126,12 @@ ALTER TABLE bookings ALTER COLUMN customer_id DROP NOT NULL,
     ADD COLUMN captured_hold_minutes positive_setting,
     ADD COLUMN captured_refund_minutes positive_setting,
     ADD COLUMN settings_provenance text;
-UPDATE bookings SET settings_version_id=1,captured_max_seats=10,captured_hold_minutes=10,
+UPDATE bookings SET settings_version_id=(SELECT id FROM system_setting_versions WHERE source='INITIAL_OWNER_POLICY'),
+    captured_max_seats=10,captured_hold_minutes=10,
     captured_refund_minutes=180,settings_provenance='LEGACY_10_10_REFUND_TRANSITION_180';
+-- Flush V1's queued consistency triggers before changing the populated table's constraints.
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
 ALTER TABLE bookings ALTER COLUMN settings_version_id SET NOT NULL,
     ALTER COLUMN captured_max_seats SET NOT NULL, ALTER COLUMN captured_hold_minutes SET NOT NULL,
     ALTER COLUMN captured_refund_minutes SET NOT NULL, ALTER COLUMN settings_provenance SET NOT NULL;
@@ -110,8 +140,8 @@ DO $$ DECLARE c record;
 BEGIN
     FOR c IN SELECT conrelid::regclass AS tab,conname FROM pg_constraint
     WHERE contype='c' AND (
-      (conrelid='movie_app.showtimes'::regclass AND pg_get_constraintdef(oid) LIKE '%15 min%') OR
-      (conrelid='movie_app.bookings'::regclass AND (pg_get_constraintdef(oid) LIKE '%10 min%'
+      (conrelid='movie_app.showtimes'::regclass AND pg_get_constraintdef(oid) LIKE '%buffer_ends_at%') OR
+      (conrelid='movie_app.bookings'::regclass AND (pg_get_constraintdef(oid) LIKE '%hold_expires_at%'
           OR pg_get_constraintdef(oid) LIKE '%seat_count%')) OR
       (conrelid IN ('movie_app.tickets'::regclass,'movie_app.ticket_validation_logs'::regclass)
           AND pg_get_constraintdef(oid) LIKE '%admitted_count%' AND pg_get_constraintdef(oid) LIKE '%10%')
@@ -225,6 +255,7 @@ BEGIN
     SELECT h.cinema_id INTO venue_id FROM halls h JOIN showtimes s ON s.hall_id=h.id WHERE s.id=b.showtime_id;
     IF b.channel<>'COUNTER' OR b.counter_payment_method<>'CASH' OR b.status<>'HELD'
        OR b.hold_expires_at<=clock_timestamp() OR NEW.amount<>b.total_amount OR NEW.currency<>b.currency OR
+       EXISTS(SELECT 1 FROM payment_attempts WHERE booking_id=b.id) OR
        NOT EXISTS(SELECT 1 FROM staff_cinema_assignments WHERE staff_id=NEW.staff_id AND cinema_id=venue_id) THEN
         RAISE EXCEPTION 'Cash receipt requires assigned Staff, cash counter hold and exact price'; END IF;
     NEW.collected_at:=clock_timestamp(); RETURN NEW;
@@ -232,12 +263,27 @@ END $$;
 CREATE TRIGGER guard_cash_receipt BEFORE INSERT ON cash_receipts FOR EACH ROW EXECUTE FUNCTION guard_cash_receipt();
 CREATE TRIGGER cash_receipt_history BEFORE UPDATE OR DELETE ON cash_receipts FOR EACH ROW EXECUTE FUNCTION forbid_history_change();
 
+CREATE FUNCTION guard_counter_attempt() RETURNS trigger LANGUAGE plpgsql
+SET search_path = movie_app, pg_temp AS $$
+BEGIN
+    IF EXISTS(SELECT 1 FROM bookings WHERE id=NEW.booking_id AND channel='COUNTER' AND counter_payment_method='CASH') OR
+       EXISTS(SELECT 1 FROM cash_receipts WHERE booking_id=NEW.booking_id) THEN
+        RAISE EXCEPTION 'Cash purchases use receipts, not electronic/fake payment attempts'; END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER guard_counter_attempt BEFORE INSERT ON payment_attempts FOR EACH ROW EXECUTE FUNCTION guard_counter_attempt();
+
 ALTER TABLE password_reset_tokens ADD COLUMN revoked_at timestamptz;
 UPDATE password_reset_tokens r SET revoked_at=clock_timestamp() FROM users u
 WHERE u.id=r.user_id AND u.role<>'CUSTOMER' AND r.consumed_at IS NULL;
 CREATE FUNCTION guard_customer_reset() RETURNS trigger LANGUAGE plpgsql
 SET search_path = movie_app, pg_temp AS $$
 BEGIN
+    IF TG_OP='UPDATE' AND ((NEW.user_id,NEW.verified_email_snapshot,NEW.token_hash,NEW.expires_at,NEW.created_at)
+      IS DISTINCT FROM (OLD.user_id,OLD.verified_email_snapshot,OLD.token_hash,OLD.expires_at,OLD.created_at) OR
+      (OLD.consumed_at IS NOT NULL AND NEW.consumed_at IS DISTINCT FROM OLD.consumed_at) OR
+      (OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at)) THEN
+      RAISE EXCEPTION 'Reset identity, expiry and consumed/revoked evidence are immutable'; END IF;
     IF TG_OP='INSERT' OR (NEW.consumed_at IS NOT NULL AND OLD.consumed_at IS NULL) THEN
         IF NEW.revoked_at IS NOT NULL OR NOT EXISTS(SELECT 1 FROM users WHERE id=NEW.user_id AND role='CUSTOMER'
           AND status='ACTIVE' AND email_verified_at IS NOT NULL AND email=NEW.verified_email_snapshot) OR
@@ -273,6 +319,13 @@ BEGIN
             EXECUTE format('REVOKE ALL ON ALL TABLES IN SCHEMA movie_app FROM %I',r);
             EXECUTE format('REVOKE ALL ON ALL FUNCTIONS IN SCHEMA movie_app FROM %I',r);
         END IF;
+    END LOOP;
+END $$;
+DO $$ DECLARE hook record;
+BEGIN
+    FOR hook IN SELECT * FROM srs_timestamp_hooks WHERE tgenabled<>'D' LOOP
+        EXECUTE format('ALTER TABLE %s ENABLE %s TRIGGER touch_updated_at',hook.table_id,
+          CASE hook.tgenabled WHEN 'A' THEN 'ALWAYS' WHEN 'R' THEN 'REPLICA' ELSE '' END);
     END LOOP;
 END $$;
 COMMIT;

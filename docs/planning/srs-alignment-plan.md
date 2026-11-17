@@ -1,8 +1,12 @@
 # Kế hoạch đối chiếu và sửa ứng dụng theo SRS
 
+Cập nhật live 17/11/2026: đã áp V3–V5 thành migration Supabase `20261117152331`, một transaction có điểm khôi phục riêng, kiểm chứng 42 bảng bật RLS và toàn bộ dữ liệu cột cũ của 22 bảng khớp fingerprint. [Biên bản](../database/supabase-deployment-2026-11-17.md) thay thế các ghi chú “chưa áp live” ở các lần bàn giao trước. G1–G11 vẫn chưa hoàn tất toàn luồng API/UI/provider/backup/archive; không đánh dấu các gói xong chỉ vì DB đã nâng cấp.
+
 Ngày đối chiếu: 16/11/2026. Trạng thái: kế hoạch, chưa triển khai thay đổi ứng dụng.
 
-Cập nhật 17/11/2026: D01–D10 đã được chủ dự án chốt và đồng bộ vào ADR 0008–0017 cùng đặc tả nghiệm thu. Hoàn tất quyết định/tài liệu không đồng nghĩa hoàn tất G1–G11; code, migration, hạ tầng và test thực thi của các thay đổi vẫn là việc triển khai theo kế hoạch. D10 chỉ xử lý DI-03; xác minh capability provider vẫn thuộc G6/G9.
+Cập nhật phần DB 17/11/2026: đã thêm V3/V4/V5 sau V1+V2 và sinh [current_db.sql](../database/current_db.sql) 42 bảng; giữ bản xuất gốc. [53 kiểm tra SQL](../../tests/test-data/check-database-alignment.mjs) đã pass trên PostgreSQL cô lập, gồm DB mới và nâng cấp có dữ liệu. Đây là phần persistence/constraint/function của G1/G2/G7/G8/G9/G10/G11, không đánh dấu hoàn tất API/UI/provider/backup/archive hoặc triển khai live. Xem [phạm vi đã sửa và việc tích hợp](../database/README.md). Chủ dự án chốt thêm: khoản điều chỉnh kỳ đóng hiển thị ngày đầu kỳ mở tiếp theo, giữ riêng ngày provider/ngày ghi.
+
+Cập nhật 17/11/2026: D01–D10 đã được chủ dự án chốt và đồng bộ vào ADR 0008–0017 cùng đặc tả nghiệm thu. Hoàn tất quyết định/tài liệu không đồng nghĩa hoàn tất G1–G11; API/UI/provider/hạ tầng vẫn theo kế hoạch; phần migration và SQL test đã giao được ghi trong cập nhật DB ở trên. D10 chỉ xử lý DI-03; xác minh capability provider vẫn thuộc G6/G9.
 
 ## 1. Mục tiêu và căn cứ
 

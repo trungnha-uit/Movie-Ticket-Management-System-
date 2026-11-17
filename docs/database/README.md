@@ -1,0 +1,55 @@
+# Database alignment with SRS and D01–D10
+
+**Live deployment 2026-11-17:** project `leucrucxpewlycahddvt` now has 42 application tables after atomic migration `20261117152331`. All original-column fingerprints matched the private 22-table recovery point. See [deployment evidence and remaining integration](supabase-deployment-2026-11-17.md). Do not rerun V3–V5/current_db.sql on this already-upgraded project; the installation paths below apply to other baseline states.
+
+Updated 2026-11-17. The supplied [original export](current_db.before-alignment.sql) is preserved byte-for-byte. It contains split/duplicate composite-FK declarations and omits functions/indexes/triggers; it is not an executable migration or proof of the live schema.
+
+[current_db.sql](current_db.sql) is now a **generated executable target for an empty database**, assembled from V1–V5, with 42 application tables. It is not a fresh Supabase export. V1/V2 remain unchanged.
+
+## Installation
+
+| Database state | Path |
+|---|---|
+| New empty application database | current_db.sql once, OR V1 → V2 → V3 → V4 → V5. Choose one. |
+| Installed complete V1+V2 | Inspect actual schema/history, back up and rehearse on a copy; then V3 → V4 → V5. Never run current_db.sql over it. |
+| Unknown/drifted schema | Inspect actual composite keys, types, constraints, functions, indexes, triggers and data first. V3 fails its baseline preflight rather than inventing missing live objects. |
+
+Each migration is transactional and runs once. A real rollback needs a recoverable backup and deployment-specific plan; no destructive down-migration is provided. The application still does not run Flyway automatically.
+
+## Changes
+
+| Area | Database implementation |
+|---|---|
+| D01/D09 | Immutable settings versions/current pointer, optimistic Admin update, captures on Booking/Showtime, preserved legacy 10/10/15 and one-time refund transition 180. |
+| D03 | One Staff Cinema assignment with audit; separate COUNTER buyer/channel and cash receipt, without fake Customer/provider. |
+| D04 | Customer-only profile/reset guards, current verified email, immutable reset identity/expiry/consumption, revoked old Admin tokens. |
+| D02/D05 | Requests/seats/budget reservation, one live claim per seat, audited review/system processing, multiple partial reversals, verified completion and safe unsuccessful closure. |
+| D06/D09 | E=N−A−R−B, pending-zero versus USED/full refund, one original QR, immutable purchase snapshot, original check-in signature, Showtime-based history view. |
+| D07/D08 | Verified original-VND source facts, provider occurrence times, external inputs/revisions, period allocations, immutable per-Cinema monthly snapshots, actual accepted admissions and exclusion of test data. |
+| D10 | Conservative activity/access baseline and audit, eligibility, encrypted-package/index/retrieval metadata and recovery-run evidence. |
+
+Source module ownership remains unchanged: Booking orchestrates settings/refunds/reporting composition; Payment verifies money/provider operations; Tickets owns rights, Validation actual check-in audit, Identity actors and Venue Cinema context. Application modules exchange public contracts. SQL functions use trusted backend principal IDs and security invoker; no browser Supabase grants are added. Database evidence cannot authenticate a provider by itself.
+
+Settings use a numeric domain rejecting fractions and values outside int32 representation (1–2,147,483,647), a technical limit rather than the rejected business ceilings. PostgreSQL time overflow fails atomically. Money retains existing precision and original provider quotes.
+
+The owner confirmed the remaining D08 daily rule: adjustments for a closed source period use **the first day of the next open month**, retaining the provider date/original period and server recording time separately. V5 validates source amount/component/basis and adjustment effective date.
+
+## Integration still pending
+
+- Existing backend Admin/Staff edit/reset behavior must align with D04. Existing MyTickets Java still uses N−A and issuance age; use the new rights/history contracts before serving refund-aware Tickets. No frontend or Java behavior was changed here.
+- Booking/Payment services still need atomic workflows, actual QR encryption, provider authentication, idempotent dispatch/reconciliation and coherent confirmation/financial-fact writes. Unknown historic provider dates are not fabricated; old successful reversals lacking verified evidence may be enriched once after reconciliation.
+- Reporting writes source facts/explicit zero inputs and uses `close_report_month`; API/Excel filters and consistent all-Cinema composition over fixed per-Cinema source scope remain G10. Application role/ownership/CSRF remain server responsibilities.
+- D10 tables do not upload/encrypt storage objects, schedule backup, restore keys, alert operators or purge history. Existing FK/history protections remain; G11 must implement verified dependency-safe removal and measured restore before cleanup. App Admin gains no infrastructure permissions.
+- Rehearse native PostgreSQL multi-connection races and workload-specific grants/policies. Live migration/read-only checks are recorded above; no provider operation, archive deletion or RPO/RTO success is claimed.
+
+## Verification
+
+```powershell
+npm.cmd install --prefix artifacts/schema-validation --no-audit --no-fund --ignore-scripts @electric-sql/pglite
+node tests/test-data/build-database-schema.mjs --check
+node tests/test-data/check-database-alignment.mjs
+```
+
+The isolated [PGlite PostgreSQL engine](https://pglite.dev/docs/about) uses [btree_gist](https://pglite.dev/extensions/). The current run passed **53 checks**, including empty creation and populated V1+V2 upgrade, original snapshots/reset revocation, composite keys, 12-seat admission, counter cash, partial/full refunds, safe closure/replay after resale, source dates, missing report inputs, immutable snapshots and retention/RLS. It does not prove native concurrency or live integration. Evidence: `artifacts/schema-validation/results.json`.
+
+After changing migration sources, regenerate with `node tests/test-data/build-database-schema.mjs`, then verify. Do not independently hand-edit the generated schema. Regeneration never overwrites the original export.
