@@ -1,5 +1,9 @@
 # Traceability
 
+G0 design baseline 2026-11-18: [SRS → application contract → acceptance mapping](g0-contract-mapping.md)
+covers the 23 functional IDs and identifies planned case/automation gaps. It does
+not change execution results or complete G1–G11.
+
 Live deployment 2026-11-17: [deployment report](../../docs/database/supabase-deployment-2026-11-17.md)
 records native PostgreSQL read/guard verification after migration 20261117152331:
 42 RLS-enabled application tables, original-column fingerprints preserved for 22

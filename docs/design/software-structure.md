@@ -154,6 +154,13 @@ module/
 
 ## Dependency and data rules
 
+G0 ownership design (2026-11-18): [ADR 0018](../adr/0018-g0-application-contract-ownership.md)
+and [application contracts](g0-application-contracts.md) place settings, refund/counter
+orchestration and reporting composition in Booking. Identity owns Staff assignments,
+Payment verified money/budget/source facts, and Tickets admission rights. Reporting's
+inputs/allocations/snapshots are Booking-owned; no business logic moves to `shared`.
+This settles the ownership tasks below; API/UI integration remains G1–G11.
+
 ### Booking and Scheduling configuration target
 
 [ADR 0008](../adr/0008-versioned-booking-scheduling-settings.md), accepted on 2026-11-16, replaces fixed seat/hold/buffer rules with Admin-managed system-wide settings initialized to 10 seats, 10 minutes and 15 minutes. Booking owns the captured seat limit/hold duration/deadline on its records; Scheduling owns the captured buffer on its Showtimes. Configuration changes affect newly created records only. Showtime edits and payment retries preserve the captured settings. Tickets/Validation enforce purchased admission allowances independently of later configuration updates. Cinema check-in windows remain owned by Venue and configured per Cinema.

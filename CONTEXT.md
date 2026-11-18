@@ -57,7 +57,7 @@ An account temporarily blocked by Admin from signing in or continuing an existin
 _Avoid_: deleted Customer, cancelled Booking
 
 **Booking and scheduling settings**:
-The Admin-controlled, system-wide maximum seats per Booking (`max_seats`), seat-hold duration in minutes (`m_seat_holds`), and Showtime buffer in minutes (`m_movie_gap`).
+The Admin-controlled, system-wide maximum seats per Booking (`max_seats`), seat-hold duration in minutes (`m_seat_holds`), Showtime buffer in minutes (`m_movie_gap`), and refund advance notice in minutes (`m_refund`).
 _Avoid_: per-Cinema booking settings, Cinema check-in window
 
 **Customer refund request**:
