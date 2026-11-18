@@ -6,9 +6,9 @@ The account pages are `/login`, `/register`, and `/forgot-password`. The header 
 
 These pages are nested React Router routes under a shared `AuthLayout`. The layout owns the header, featured film, footer, and information dialog; `<Outlet />` renders the current account form. Internal account navigation uses `<Link>` and successful login uses `useNavigate`, so switching forms does not reload the document. Each account route mounts a fresh form to clear passwords, verification challenges, and completion/error state from the previous form. An in-flight request from a form that has been left cannot navigate the customer away from their current page. The validated `returnTo` query is preserved between account routes. Browser Back/Forward and direct URLs select the matching form.
 
-Google and Apple authentication continue to redirect to the configured backend/provider flow because those flows leave the application.
+Google authentication redirects to the configured backend/provider flow because it leaves the application.
 
-Apple ID is temporarily hidden on the login and registration forms. Google is the only visible social provider and its button spans the full form width; Apple configuration and redirect support are retained.
+Supported registration and sign-in methods are email/password and configured Google authentication, as confirmed by the project owner on 2026-11-18. Google is the only social provider and its button spans the full form width.
 
 Email authentication defaults to `/api/v1/identity` through the Vite/Vercel proxy.
 The header retrieves `/me` to display the signed-in Customer after navigation/reload
@@ -24,7 +24,6 @@ Email authentication works through the default same-origin API path without a fr
 |---|---|
 | `VITE_IDENTITY_API_URL` | API base ending in `/api/v1/identity` |
 | `VITE_GOOGLE_AUTH_URL` | Backend URL that starts Google authentication |
-| `VITE_APPLE_AUTH_URL` | Backend URL that starts Apple authentication |
 
 Deployed endpoints use HTTPS. HTTP endpoints on localhost are accepted for development. Provider secrets stay on the backend and must not use the `VITE_` prefix.
 
@@ -61,8 +60,6 @@ Registration UI validates email, nonblank name, password confirmation, acceptanc
 
 The frontend redirects to the configured backend start URL with `intent=login` or `intent=register` and a `returnTo` path. For registration, the customer first checks the agreement box; the backend remains responsible for enforcing its registration policy.
 
-The backend validates Google provider responses, state and nonce, permitted return paths, Customer-only public registration, email uniqueness, and the project email-verification rules. Explicit authenticated linking preserves Customer identity and Booking/Ticket ownership. Resend sends verification codes from the backend; SMTP remains an explicit alternative. See [Identity backend](identity.md) for configuration and limits. Apple login remains unimplemented. The frontend never consumes provider tokens or assumes a provider button click has authenticated the customer.
+The backend validates Google provider responses, state and nonce, permitted return paths, Customer-only public registration, email uniqueness, and the project email-verification rules. Explicit authenticated linking preserves Customer identity and Booking/Ticket ownership. Resend sends verification codes from the backend; SMTP remains an explicit alternative. See [Identity backend](identity.md) for configuration and limits. The frontend never consumes provider tokens or assumes a provider button click has authenticated the customer.
 
 Google requires OAuth credentials and a registered redirect URI, and its documented server flow validates the returned identity before authentication. See [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect).
-
-Apple web sign-in requires configured Services ID and website/return URL registration. See [Apple web sign-in configuration](https://developer.apple.com/help/account/capabilities/configure-sign-in-with-apple-for-the-web/).

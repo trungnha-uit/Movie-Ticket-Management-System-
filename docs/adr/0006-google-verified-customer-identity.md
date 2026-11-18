@@ -2,11 +2,14 @@
 
 Status: approved by the project owner on 2026-10-17.
 
+Scope update approved by the project owner on 2026-11-18: supported registration
+and sign-in methods are email/password and configured Google authentication only.
+
 Spring Boot validates Google's OpenID Connect response before Identity accepts its
 claims. A Google identity with `email_verified=true` satisfies initial registration
 verification, so a new Customer is ACTIVE without a six-digit email challenge.
 Missing/false verification rejects Google activation; email/password registration
-retains the existing code workflow. Apple ID and email changes retain their rules.
+retains the existing code workflow. Email changes retain their verification rules.
 
 Google identities are keyed by provider and stable subject, not email. An email
 collision does not merge accounts. An active Customer may explicitly link Google

@@ -4,7 +4,7 @@ Identity implements ID-01, ID-02, ID-04 and the backend password-reset flow in I
 It uses the existing `movie_app.users`, `user_identities`, `email_verifications`
 and `password_reset_tokens` tables. No schema migration is applied by startup.
 Profile name/phone read/update endpoints are described in [Customer account](customer-account.md).
-Verified email-change endpoints and Apple login remain outside this implementation.
+Verified email-change endpoints remain outside this implementation.
 
 ## Google activation and linking
 

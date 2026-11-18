@@ -3,6 +3,7 @@
 | Nội dung | Tài liệu hiện hành |
 |---|---|
 | Đặc tả gốc | [SRS](reports/Software_Requirements_Specification.docx), [Use Case](reports/Use_Case.docx) |
+| Spec tổng hợp và dependency | [Project spec](requirements/project-spec.md), [thư viện/dịch vụ và thứ tự triển khai](setup/dependencies.md) |
 | Quy tắc và thuật ngữ | [AGENTS](../AGENTS.md), [nghiệp vụ chi tiết](requirements/business-rules.md), [CONTEXT](../CONTEXT.md) |
 | Chênh lệch SRS/code, D01–D10 và G1–G11 | [Kế hoạch đồng bộ](planning/srs-alignment-plan.md) |
 | Kiến trúc và quyết định | [Software structure](design/software-structure.md), [ADRs](adr/) |

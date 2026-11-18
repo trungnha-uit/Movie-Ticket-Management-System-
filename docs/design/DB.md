@@ -18,7 +18,7 @@ Phần bảng V1 bên dưới là baseline 22 bảng, không phải toàn bộ t
 
 **Quyết định đã chốt ngày 2026-10-08:** Không đưa bảng session vào thiết kế database hiện tại. Mỗi Booking đã xác nhận có một Ticket/QR cho toàn bộ ghế, hỗ trợ check-in nhiều đợt đến khi đủ số người tương ứng với số ghế đã mua; xem [ADR 0003](../adr/0003-booking-qr-group-check-in.md).
 
-**Bổ sung đã chốt:** `payment_reversals` và `password_reset_tokens` là bảng chính. Schema hiện có **22 bảng**, gồm thêm `user_identities` phục vụ yêu cầu Google/Apple. File SQL: [V1__movie_ticket_schema.sql](../../backend/src/main/resources/db/migration/V1__movie_ticket_schema.sql); cách chạy và ranh giới trách nhiệm: [migration README](../../backend/src/main/resources/db/migration/README.md).
+**Bổ sung đã chốt:** `payment_reversals` và `password_reset_tokens` là bảng chính. Schema hiện có **22 bảng**, gồm thêm `user_identities` phục vụ yêu cầu Google. File SQL: [V1__movie_ticket_schema.sql](../../backend/src/main/resources/db/migration/V1__movie_ticket_schema.sql); cách chạy và ranh giới trách nhiệm: [migration README](../../backend/src/main/resources/db/migration/README.md).
 
 **Provider và check-in đã chốt:** SePay cho chuyển khoản ngân hàng, PayPal Sandbox cho thử Visa/Mastercard. Admin nhập khoảng check-in riêng cho mỗi rạp: mở trước giờ bắt đầu và đóng sau giờ bắt đầu suất chiếu; xem [ADR 0005](../adr/0005-payment-providers-cinema-check-in.md).
 
@@ -119,7 +119,7 @@ Quy ước:
 | 19 | Ticket Validation | `ticket_validation_logs` | Lưu các lần check-in để kiểm toán và chống cộng trùng request | `ticket_id`, `staff_id`, `expected_showtime_id`, `request_id`, `requested_count`, `admitted_count`, `result`, `scanned_at` |
 | 20 | Payment | `payment_reversals` | Theo dõi yêu cầu hoàn tiền/hủy giao dịch và retry | `payment_attempt_id`, `operation_type`, `reason`, `amount`, `currency`, `status`, `provider_reference`, `idempotency_key`, `retry_count`, `last_error` |
 | 21 | Identity | `password_reset_tokens` | Lưu token reset mật khẩu; chức năng vẫn thuộc Release 2 | `user_id`, `verified_email_snapshot`, `token_hash`, `expires_at`, `consumed_at` |
-| 22 | Identity | `user_identities` | Liên kết cùng Customer với Google/Apple | `user_id`, `provider`, `provider_subject` |
+| 22 | Identity | `user_identities` | Liên kết cùng Customer với Google | `user_id`, `provider`, `provider_subject` |
 
 `ticket_validation_logs.ticket_id` có thể rỗng khi QR không tham chiếu đến vé tồn tại. `payment_reversals` lưu kết quả xử lý với provider; không coi bản ghi hoàn tiền trong DB là bằng chứng provider đã hoàn tiền.
 

@@ -78,7 +78,7 @@ Luồng tích hợp chính: Identity/Catalog/Venue → Scheduling → Booking �
 ### 3.2. Giới hạn phạm vi
 
 - ID-03 và CAT-03 vẫn là R2 theo backlog. ID-03 đã có code nên thuộc hồi quy hiện tại; CAT-03 chạy đầy đủ khi chức năng sẵn sàng, đồng thời kiểm tra các ràng buộc bảo toàn lịch sử có thể kiểm chứng ngay.
-- Đổi email có xác minh và Apple ID được lập kịch bản theo yêu cầu; chỉ chạy tích hợp khi có workflow/cấu hình tương ứng. Form hồ sơ hiện tại chỉ sửa tên/điện thoại, email chỉ đọc.
+- Đổi email có xác minh được lập kịch bản theo yêu cầu; chỉ chạy tích hợp khi có workflow/cấu hình tương ứng. Form hồ sơ hiện tại chỉ sửa tên/điện thoại, email chỉ đọc.
 - Không kiểm thử như chức năng hiện có: hủy Booking bởi Admin và email hủy, Staff dashboard đang hoãn, khách tự hủy vé đã mua, PayPal thẻ LIVE, phân phòng động, xử lý tiền trực tiếp, nghiệp vụ concession/phụ phí/khuyến mãi hoàn chỉnh.
 - Checkout demo và QR có payload demo chỉ chứng minh hành vi giao diện. Chúng không chứng minh đã tạo Seat Hold, Payment Attempt, giao dịch tiền thật hoặc Ticket.
 

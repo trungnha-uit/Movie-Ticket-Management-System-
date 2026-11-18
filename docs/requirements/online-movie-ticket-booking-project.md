@@ -281,7 +281,7 @@ Story-point estimates are relative: 1, 2, 3, 5, 8.
 - Given required information is missing or invalid, when the form is submitted, then validation errors are shown and no account is created.
 - Given email registration succeeds, the system sends a six-digit numeric code and displays six input boxes; the account becomes active only after successful server verification.
 - Given a code is invalid or expired, verification is rejected; the customer can request a new code and try again.
-- Given Google or Apple ID registration is configured, the customer may use that provider; account activation and role provisioning follow the Identity rules in `AGENTS.md`.
+- Given Google registration is configured, the customer may use Google; account activation and role provisioning follow the Identity rules in `AGENTS.md`.
 - Given a server-validated Google identity has `email_verified=true`, registration creates an active Customer without a six-digit code. A false/missing claim rejects Google activation. Existing accounts require authenticated explicit linking; an email match alone does not link accounts.
 
 ### ID-02 — Login and logout
@@ -289,7 +289,7 @@ Story-point estimates are relative: 1, 2, 3, 5, 8.
 - Given invalid credentials are submitted, when login is attempted, then authentication is rejected.
 - Given an authenticated user selects Logout, when logout succeeds, then the session is terminated.
 - Given a seeded Admin or Cinema Staff account enters valid credentials, when login succeeds, then the user receives the correct role.
-- Given Google or Apple ID sign-in is configured, provider authentication is validated by the backend before an application session is created.
+- Given Google sign-in is configured, provider authentication is validated by the backend before an application session is created.
 
 ### ID-03 — Password reset
 - Owner decision (2026-11-17, D04) replaces the 2026-10-25 Admin exception: only ACTIVE Customers with their current verified email may request and redeem password-reset tokens. Admin and Cinema Staff are ineligible, including ACTIVE verified accounts; check role at both request and redemption, so old Admin tokens cannot change passwords under the new policy. Customer tokens expire after 30 minutes, are single-use, and successful password changes revoke existing sessions. See [ADR 0011](../adr/0011-customer-profile-and-password-reset-roles.md); G2 code/test alignment remains pending.
