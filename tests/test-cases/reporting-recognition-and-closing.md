@@ -26,3 +26,8 @@ Baseline: owner decision 2026-11-17, [ADR 0015](../../docs/adr/0015-reporting-re
 | REP-20 | Filter Cinemas/methods, archived Movie references, net loss, and export same report version. | Preserve source Cinema/method; CARD not relabeled cash/transfer. Historical Movie retained, losses not clamped; UI/export totals and source/version context match. | API + TestCafe |
 
 Existing [ADM cases](admin-dashboard.md) cover the current overview; [RPS cases](reporting-price-sources.md) cover D07 scope/input/pricing. Neither executable suite has been changed or run by this documentation update. G10 must implement Excel output and finalize its daily adjustment presentation contract before automation can establish readiness.
+
+Owner clarification 2026-11-18: REP-20 explicitly exercises all four BM22 method
+choices CASH/BANK_TRANSFER/CARD/ALL, with actual-source exclusions retained.
+Daily closed-period adjustments use the first day of the next open month as
+already clarified in ADR 0015/V5. These details are resolved; execution remains Not Run.

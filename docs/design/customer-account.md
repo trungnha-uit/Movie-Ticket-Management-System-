@@ -24,6 +24,12 @@ and responsive layout. Account and ticket errors are shown independently.
 
 ## Profile (ID-05)
 
+G0 policy update 2026-11-18: [ADR 0019](../adr/0019-email-change-verification-and-session-policy.md)
+and [target HTTP contract](g0-http-contracts.md) define separate verified email
+change (six digits/ten minutes/five attempts, sixty-second resend), preserving
+the refreshed initiating session and revoking other sessions/old reset tokens.
+This is G2's target; the current profile form described below still does not change email.
+
 Identity exposes authenticated `GET /api/v1/identity/profile` and CSRF-protected
 `POST /api/v1/identity/profile` with `{fullName, phone}`. Owner decision (2026-11-17,
 D04) replaces the 2026-10-25 editing rule: only authenticated active Customers

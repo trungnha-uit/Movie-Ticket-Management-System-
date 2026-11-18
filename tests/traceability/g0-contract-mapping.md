@@ -11,7 +11,7 @@ their specified API/UI/provider/concurrency scope is executed.
 | 02 | 03 | 05–07 | 04–06,08 | Identity sign-in/link/logout | [Identity](../test-cases/identity.md); Google link G2 |
 | 03 | 04 | 10–12 | 07 | Identity recovery | [IAR](../test-cases/identity-role-boundaries.md), ID-T22; deny old Admin token |
 | 04 | 03,09–12,18 | 08–09 | Protected UCs | Server actor/role contracts | IAR, CFG-03, CTR-02/03; security/CSRF/ownership |
-| 05 | 05–06 | 13–15 | 09–10 | Identity profile/email change | IAR, [ACC](../test-cases/customer-account.md); G2 email cases to add |
+| 05 | 05–06 | 13–15 | 09–10 | Identity profile/email change | IAR, [ACC](../test-cases/customer-account.md), [ECH-01–12](../test-cases/email-change.md); G2 implementation pending |
 | 06 | 07 | 16–18 | 19 | Catalog management + ShowtimeContext | [CAT-A](../test-cases/admin-movies.md); G3 edit/archive cases to add |
 | 07 | 08 | 19–20 | 11 | Catalog query + ShowtimeContext | G3 public catalog cases to add; [page recovery](../test-cases/page-recovery.md) |
 | 08 | 09 | 21–22 | 20 | VenueContext | G3 hierarchy cases to add; CTR-03/05, VAL windows |

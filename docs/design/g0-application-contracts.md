@@ -109,7 +109,8 @@ D10 → cross-module retention export through the source contracts. All ten have
 accepted owner decisions; no new refund/counter permission follows from placement.
 
 Provider refund/query/cancellation capabilities remain G6/G9 evidence gates.
-Email-change challenge/session details remain G2 design gates; infrastructure
+Email-change challenge/session details are resolved by [ADR 0019](../adr/0019-email-change-verification-and-session-policy.md);
+G2 implementation remains pending. Infrastructure
 operator/storage/schedule/key recovery remain G11 owner configuration gates.
 G0 OpenAPI must identify any such unresolved operation rather than invent policy.
 See [requirement mapping](../../tests/traceability/g0-contract-mapping.md).

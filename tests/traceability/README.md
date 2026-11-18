@@ -4,6 +4,11 @@ G0 design baseline 2026-11-18: [SRS → application contract → acceptance mapp
 covers the 23 functional IDs and identifies planned case/automation gaps. It does
 not change execution results or complete G1–G11.
 
+Owner policy 2026-11-18: [ECH-01–12](../test-cases/email-change.md) maps
+SRS ID-05/BM06/QD15/UC-10 to ADR 0019 and the G0 email-change OpenAPI operations.
+All Not Run; G2 implementation remains pending. REP-20 now explicitly covers
+CASH/BANK_TRANSFER/CARD/ALL under the clarified BM22 filter decision.
+
 Live deployment 2026-11-17: [deployment report](../../docs/database/supabase-deployment-2026-11-17.md)
 records native PostgreSQL read/guard verification after migration 20261117152331:
 42 RLS-enabled application tables, original-column fingerprints preserved for 22

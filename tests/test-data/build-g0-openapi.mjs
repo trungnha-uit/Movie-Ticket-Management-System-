@@ -1,0 +1,177 @@
+import {mkdir, readFile, writeFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+
+// Source of the G0 design artifact, not a runtime controller generator.
+const ref = name => ({$ref: `#/components/schemas/${name}`});
+const str = {type: 'string'};
+const uuid = {type: 'string', format: 'uuid'};
+const instant = {type: 'string', format: 'date-time'};
+const date = {type: 'string', format: 'date'};
+const integer = {type: 'integer', format: 'int32', minimum: 0};
+const positive = {...integer, minimum: 1, maximum: 2147483647};
+const money = {type: 'string', pattern: '^-?[0-9]+(\\.[0-9]{1,2})?$', description: 'Exact decimal; VND original purchase/report value. No floating point repricing.'};
+const ids = {type: 'array', minItems: 1, uniqueItems: true, items: uuid};
+const text = {type: 'string', minLength: 1};
+const object = (properties, required = Object.keys(properties)) => ({type: 'object', additionalProperties: false, ...(required.length ? {required} : {}), properties});
+const list = name => object({items: {type: 'array', items: ref(name)}, nextCursor: {type: 'string', nullable: true}, observedAt: instant});
+const schemas = {
+  Error: object({code: str, message: str, requestId: uuid, fieldErrors: {type: 'array', items: object({field: str, code: str})}}, ['code', 'message', 'requestId']),
+  SettingsInput: object({expectedVersion: positive, maxSeats: positive, holdMinutes: positive, bufferMinutes: positive, refundMinutes: positive}),
+  Settings: object({version: positive, maxSeats: positive, holdMinutes: positive, bufferMinutes: positive, refundMinutes: positive, changedAt: instant, changedBy: uuid}),
+  EmailChangeInput: object({newEmail:{type:'string',format:'email',maxLength:254}}),
+  EmailChangeChallenge: object({challengeId:uuid,targetEmail:{type:'string',format:'email'},expiresAt:instant,resendAvailableAt:instant,remainingAttempts:{...integer,maximum:5}}),
+  EmailChangeConfirm: object({challengeId:uuid,code:{type:'string',pattern:'^[0-9]{6}$'}}),
+  EmailChangeResend: object({challengeId:uuid}),
+  EmailChanged: object({customerId:uuid,email:{type:'string',format:'email'},changedAt:instant}),
+  MovieInput: object({title: text, description: text, durationMinutes: positive, posterUrl: {type:'string',format:'uri'}, ageRating: text, releaseDate: date}),
+  Movie: object({id: uuid, title: str, description: str, durationMinutes: positive, posterUrl: str, ageRating: str, releaseDate: date, archived: {type:'boolean'}, version: positive}),
+  MovieUpdate: object({expectedVersion: positive, movie: ref('MovieInput')}),
+  VersionInput: object({expectedVersion: positive}),
+  LocationInput: object({name: text,code:text}),
+  Location: object({id:uuid, name:str, version:positive}),
+  CinemaInput: object({locationId:uuid, name:text, address:text, openedOn:date, checkInOpensBeforeMinutes:integer, checkInClosesAfterMinutes:integer}),
+  Cinema: object({id:uuid, locationId:uuid, name:str, openedOn:date, checkInOpensBeforeMinutes:integer, checkInClosesAfterMinutes:integer, version:positive}),
+  CinemaUpdate: object({expectedVersion:positive, cinema:ref('CinemaInput')}),
+  HallInput: object({cinemaId:uuid, name:text, layoutId:uuid}),
+  Hall: object({id:uuid, cinemaId:uuid, name:str, layoutId:uuid, layoutLocked:{type:'boolean'}, version:positive}),
+  LayoutAssignment: object({expectedVersion:positive, layoutId:uuid}),
+  Layout: object({id:uuid, name:str, positions:{type:'array',items:object({code:str,row:str,column:positive,x:integer,y:integer})}}),
+  ShowtimeInput: object({movieId:uuid, hallId:uuid, startsAt:instant, basePrice:money, status:{type:'string',enum:['DRAFT','PUBLISHED']}}),
+  ShowtimeUpdate: object({expectedVersion:positive, showtime:ref('ShowtimeInput')}),
+  Showtime: object({id:uuid,movieId:uuid,cinemaId:uuid,hallId:uuid,startsAt:instant,endsAt:instant,status:{type:'string',enum:['DRAFT','PUBLISHED','REMOVED']},basePrice:money,currency:{type:'string',enum:['VND']},capturedBufferMinutes:positive,settingsVersion:positive,version:positive}),
+  Availability: object({showtimeId:uuid, observedAt:instant, maxSeats:positive, settingsVersion:positive, soldOut:{type:'boolean'}, seats:{type:'array',items:object({id:uuid,code:str,x:integer,y:integer,state:{type:'string',enum:['AVAILABLE','HELD','BOOKED']},price:money,heldByMe:{type:'boolean'}})}}),
+  HoldInput: object({showtimeId:uuid,seatIds:ids}),
+  Buyer: object({name:text,phone:text}),
+  CounterInput: object({showtimeId:uuid,seatIds:ids,buyer:ref('Buyer'),method:{type:'string',enum:['CASH','BANK_TRANSFER']}}),
+  Booking: object({id:uuid,showtimeId:uuid,channel:{type:'string',enum:['ONLINE','COUNTER']},status:{type:'string',enum:['HELD','CONFIRMED','EXPIRED','CANCELLED','REVERSAL_PENDING','REVERSED']},seatIds:ids,totalAmount:money,currency:{type:'string',enum:['VND']},holdStartedAt:instant,holdExpiresAt:instant,settingsVersion:positive,capturedMaxSeats:positive,capturedHoldMinutes:positive,capturedRefundMinutes:positive,observedAt:instant}),
+  AttemptInput: object({method:{type:'string',enum:['BANK_TRANSFER','CARD']}}),
+  Attempt: object({id:uuid,bookingId:uuid,status:{type:'string',enum:['PENDING','UNKNOWN','SUCCESS','FAILED','CANCELLED']},active:{type:'boolean'},provider:{type:'string',enum:['SEPAY','PAYPAL','FAKE']},environment:{type:'string',enum:['LIVE','SANDBOX','TEST']},amount:money,currency:str,providerAmount:money,providerCurrency:str,quoteSource:str,quotedAt:instant,exchangeRate:{type:'string'},observedAt:instant,nextAction:object({kind:{type:'string',enum:['TRANSFER_INSTRUCTIONS','PROVIDER_HOSTED','WAIT','NONE']},url:{type:'string',format:'uri',nullable:true}},['kind'])}),
+  Receipt: object({id:uuid,bookingId:uuid,staffId:uuid,amount:money,currency:{type:'string',enum:['VND']},collectedAt:instant,ticketId:uuid}),
+  AssignmentInput: object({cinemaId:uuid,expectedVersion:integer}),
+  Assignment: object({staffId:uuid,cinemaId:uuid,version:positive,changedAt:instant}),
+  RefundInput: object({seatIds:ids,reason:text}),
+  DecisionInput: object({decision:{type:'string',enum:['APPROVE','REJECT']},reason:text,expectedVersion:positive}),
+  Refund: object({id:uuid,bookingId:uuid,seatIds:ids,reason:str,amount:money,currency:str,status:{type:'string',enum:['PENDING_REVIEW','APPROVED','PROCESSING','UNCERTAIN','COMPLETED','REJECTED','CLOSED_FAILED']},version:positive,createdAt:instant,observedAt:instant}),
+  Rights: object({purchased:integer,admitted:integer,refunded:integer,blocked:integer,remaining:integer,status:{type:'string',enum:['VALID','PARTIALLY_USED','USED','AWAITING_REFUND','REFUNDED','EXPIRED']}}),
+  Ticket: object({id:uuid,bookingId:uuid,movieTitle:str,cinemaName:str,showtimeStartsAt:instant,seatLabels:{type:'array',items:str},buyerName:str,totalAmount:money,currency:str,qrToken:{type:'string',writeOnly:false,description:'Sensitive authenticated response only; never log/cache.'},rights:ref('Rights'),observedAt:instant}),
+  PreviewInput: object({qrToken:text,showtimeId:uuid}),
+  CheckInInput: object({qrToken:text,showtimeId:uuid,count:positive}),
+  Preview: object({ticketId:uuid,showtimeId:uuid,rights:ref('Rights'),opensAt:instant,closesAt:instant,observedAt:instant}),
+  CheckIn: object({requestId:uuid,ticketId:uuid,result:{type:'string',enum:['ACCEPTED','REJECTED']},admittedCount:integer,remainingAdmissions:integer,processedAt:instant}),
+  Input: object({cinemaId:uuid,month:{type:'string',pattern:'^[0-9]{4}-(0[1-9]|1[0-2])$'},component:{type:'string',enum:['B','D','E','G1','G2','G3','G4']},amount:money,sourceReference:text,occurredOn:date,expectedVersion:integer}),
+  InputRecord: object({id:uuid,input:ref('Input'),version:positive,recordedBy:uuid,recordedAt:instant}),
+  CloseInput: object({cinemaId:uuid,month:{type:'string',pattern:'^[0-9]{4}-(0[1-9]|1[0-2])$'},expectedVersion:positive}),
+  Report: object({id:uuid,kind:{type:'string',enum:['BM22','BM23']},version:positive,state:{type:'string',enum:['DRAFT','CLOSED']},cutoff:instant,from:date,to:date,cinemaId:{...uuid,nullable:true},method:{type:'string',enum:['CASH','BANK_TRANSFER','CARD','ALL']},complete:{type:'boolean'},missingInputs:{type:'array',items:str},unresolvedOperations:{type:'array',items:uuid},sourceIds:{type:'array',items:uuid},totals:object({gross:money,refunds:money,net:money,paidBookingCount:integer,average:money,A:money,B:money,C:money,D:money,E:money,F:money,G:money,I:money},[]),adjustments:{type:'array',items:object({sourceId:uuid,originalOn:date,effectiveOn:date,amount:money,reason:str})}}),
+  ArchiveRequest: object({id:uuid,bookingId:uuid,requestedAt:instant,retrievalDueAt:instant,status:str}),
+};
+for(const name of ['Movie','Location','Cinema','Hall','Layout','Showtime','Booking','Refund','Ticket','InputRecord']) schemas[`${name}Page`]=list(name);
+
+const parameters={
+  RequestId:{name:'X-Request-ID',in:'header',required:false,schema:uuid,description:'Correlation only. Server generates UUID if omitted; not a business idempotency key.'},
+  Idempotency:{name:'Idempotency-Key',in:'header',required:true,schema:uuid,description:'Persist with authenticated actor, operation/resource and canonical payload. Identical replay returns original; changed payload 409. Check replay before fresh cutoff/window eligibility, after current authorization.'},
+  Cursor:{name:'cursor',in:'query',required:false,schema:str,description:'Opaque stable (sort key, UUID, filter/scope) cursor. Invalid/changed scope is 400; newest createdAt/id first unless documented otherwise.'},
+  Limit:{name:'limit',in:'query',required:false,schema:{...positive,maximum:100,default:20}},
+};
+const pRef=name=>({$ref:`#/components/parameters/${name}`});
+const query=(name,schema,required=false)=>({name,in:'query',required,schema});
+const errorCodes={400:['VALIDATION_ERROR','INVALID_CURSOR','TIME_OVERFLOW','CHALLENGE_INVALID','CHALLENGE_EXPIRED'],401:['AUTHENTICATION_REQUIRED','INVALID_PROVIDER_AUTH'],403:['FORBIDDEN','CSRF_INVALID','CINEMA_SCOPE_DENIED'],404:['NOT_FOUND'],409:['VERSION_CONFLICT','IDEMPOTENCY_CONFLICT','SEAT_UNAVAILABLE','ACTIVE_ATTEMPT_EXISTS','HOLD_EXPIRED','SCHEDULE_CONFLICT','LAYOUT_LOCKED','REFUND_INELIGIBLE','REFUND_BUDGET_EXCEEDED','CHECKIN_REJECTED','REPORT_INCOMPLETE','REPORT_CLOSED','UNRESOLVED_PAYMENT','EMAIL_UNAVAILABLE_OR_IN_USE'],429:['RATE_LIMITED','CHALLENGE_ATTEMPTS_EXHAUSTED','RESEND_COOLDOWN'],503:['PROVIDER_UNAVAILABLE','EMAIL_UNAVAILABLE']};
+const response=(schema,description='Success')=>({description,headers:{'X-Request-ID':{schema:uuid},'Cache-Control':{schema:{type:'string',example:'no-store'}}},...(schema?{content:{'application/json':{schema:ref(schema)}}}:{})});
+const sharedResponses=Object.fromEntries(Object.entries(errorCodes).map(([code,codes])=>[`Error${code}`,{
+ ...response('Error',codes.join(', ')), 'x-error-codes':codes,
+ ...(code==='429'?{headers:{...response().headers,'Retry-After':{schema:positive,description:'Seconds before retry; not permission to repeat an uncertain money operation.'}}}:{})
+}]));
+const trace={
+ BookingSettings:{srs:['ID-22'],cases:['CFG-01–16','SRH-01–09','SRH-17–18']},
+ Identity:{srs:['ID-05'],cases:['IAR-01–12','ECH-01–12']},
+ Catalog:{srs:['ID-06','ID-07'],cases:['CAT-A01–12','G3 edit/archive/public cases pending']},
+ VenueContext:{srs:['ID-08','ID-09'],cases:['CTR-03/05','NFR-08; G3 dedicated cases pending']},
+ ShowtimeContext:{srs:['ID-10','ID-11'],cases:['CFG-11–15','G4 mutation/Sold Out cases pending']},
+ BookingPurchases:{srs:['ID-12','ID-13','ID-14'],cases:['CFG-05–10/14','CTR-06','BTR-01–20 for archive retrieval']},
+ PaymentOperations:{srs:['ID-15','ID-16'],cases:['CFG-06','G6 outcome/quote/security/replay cases pending']},
+ TicketRights:{srs:['ID-17','ID-18'],cases:['ACC-01–14','SRH-11–14','RAD-01–16']},
+ StaffAssignments:{srs:['ID-20'],cases:['CTR-02/03/12/16']},
+ CounterSales:{srs:['ID-20','ID-17'],cases:['CTR-01–16']},
+ TicketValidation:{srs:['ID-19'],cases:['VAL; see ticket-validation.md','RAD-01–16','CTR-13–15']},
+ CustomerRefunds:{srs:['ID-21'],cases:['REF-01–12','RSL-01–12','RAD-01–16','SRH-06–10']},
+ BookingReports:{srs:['ID-23'],cases:['RPS-01–12','REP-01–20']},
+};
+const paths={};
+function operation(path,method,id,owner,role,input,output,description,{page=false,queryParams=[],key=false,gate=null,revision=false,status=200}={}) {
+  const auth=role==='PUBLIC'?[]:role==='PROVIDER'?[{providerAuthentication:[]}]:[{sessionCookie:[],...(method==='get'?{}:{csrfToken:[]})}];
+  const params=[pRef('RequestId'),...Array.from(path.matchAll(/\{(\w+)\}/g),m=>({name:m[1],in:'path',required:true,schema:m[1]==='provider'?{type:'string',enum:['sepay','paypal']}:uuid})),...(page?[pRef('Cursor'),pRef('Limit')]:[]),...queryParams,...(key?[pRef('Idempotency')]:[])];
+  const responses={[status]:response(output)};
+  for(const code of Object.keys(errorCodes)) responses[code]={$ref:`#/components/responses/Error${code}`};
+  (paths[path]??={})[method]={operationId:id,tags:[owner],summary:id,description,security:auth,parameters:params,
+    ...(input?{requestBody:{required:true,content:{'application/json':{schema:ref(input)}}}}:{}),responses,
+    'x-owner':owner,'x-srs-ids':[...trace[owner].srs,...(role==='PUBLIC'||role==='PROVIDER'?[]:['ID-04'])],
+    'x-acceptance-cases':trace[owner].cases,'x-role':role,'x-implementation-status':revision?'target-revision':'not-implemented',
+    'x-policy-gate':gate,'x-clock':'Server/database authoritative time after locks; injectable clock in isolated tests only.'};
+}
+const op=operation;
+op('/api/v1/admin/settings','get','readSettings','BookingSettings','ADMIN',null,'Settings','Current system-wide version; Cinema windows are separate.');
+op('/api/v1/admin/settings','put','changeSettings','BookingSettings','ADMIN','SettingsInput','Settings','Atomic expected-version update. Technical int32 range, no business ceiling. Existing snapshots/deadlines never change.');
+op('/api/v1/identity/email-change','post','requestEmailChange','Identity','CUSTOMER','EmailChangeInput','EmailChangeChallenge','Active verified Customer only. Six-digit code to unique new target email, hashed purpose/principal/target-bound evidence, 10-minute lifetime and maximum five wrong attempts. Current verified email stays active until commit. Mail failure cannot claim sent or invalidate an earlier usable challenge.',{key:true,status:201});
+op('/api/v1/identity/email-change/confirm','post','confirmEmailChange','Identity','CUSTOMER','EmailChangeConfirm','EmailChanged','One-time code, server expiry and attempts; atomically recheck target uniqueness and replace email. Preserve Customer/provider/Booking/Ticket IDs, refresh current session, revoke other sessions and all old reset tokens. No automatic provider-email relinking.',{key:true});
+op('/api/v1/identity/email-change/resend','post','resendEmailChange','Identity','CUSTOMER','EmailChangeResend','EmailChangeChallenge','Resend after 60 seconds; new six-digit code and 10-minute expiry, up to five wrong attempts; supersede old code only after successful dispatch. Purpose-bound to same principal/new email; no registration/reset challenge substitution.',{key:true});
+op('/api/v1/movies','get','findMovies','Catalog','PUBLIC',null,'MoviePage','Active catalog; availability by Location is derived from Showtimes.',{page:true,queryParams:[query('search',str),query('locationId',uuid),query('genre',str)]});
+op('/api/v1/movies/{movieId}','get','movieDetails','Catalog','PUBLIC',null,'Movie','Normal active Movie details; unknown Movie 404. Archived historical references use authenticated purchase contracts.');
+op('/api/v1/admin/movies/{movieId}','patch','editMovie','Catalog','ADMIN','MovieUpdate','Movie','Preserve historical purchase snapshots; existing Movie list/create/poster endpoints remain unchanged.');
+op('/api/v1/admin/movies/{movieId}/archive','post','archiveMovie','Catalog','ADMIN','VersionInput','Movie','Reject any future Showtime, retain history.',{key:true});
+for(const [name,singular,input] of [['locations','Location','LocationInput'],['cinemas','Cinema','CinemaInput']]) {
+ op(`/api/v1/${name}`,'get',`list${singular}s`,'VenueContext','PUBLIC',null,`${singular}Page`,'Configured venue hierarchy.',{page:true,queryParams:name==='cinemas'?[query('locationId',uuid)]:[]});
+ op(`/api/v1/admin/${name}`,'post',`create${singular}`,'VenueContext','ADMIN',input,singular,'Manage configured venue hierarchy; no dynamic Hall assignment.',{key:true,status:201});
+}
+op('/api/v1/admin/cinemas/{cinemaId}','put','editCinema','VenueContext','ADMIN','CinemaUpdate','Cinema','Required per-Cinema nonnegative opening/closing offsets; no universal defaults.');
+op('/api/v1/cinemas/{cinemaId}/halls','get','listHalls','VenueContext','PUBLIC',null,'HallPage','Physical halls and assigned predefined layouts.',{page:true});
+op('/api/v1/admin/halls','post','createHall','VenueContext','ADMIN','HallInput','Hall','Assign a predefined layout before Showtime creation.',{key:true,status:201});
+op('/api/v1/admin/layouts','get','listLayouts','VenueContext','ADMIN',null,'LayoutPage','Predefined templates; no arbitrary dynamic seat generation.',{page:true});
+op('/api/v1/admin/halls/{hallId}/layout','put','assignHallLayout','VenueContext','ADMIN','LayoutAssignment','Hall','Reject forever after any Showtime use, including removed/draft.');
+op('/api/v1/movies/{movieId}/showtimes','get','movieShowtimes','ShowtimeContext','PUBLIC',null,'ShowtimePage','Published Showtimes, visible Sold Out; held seats are temporarily unavailable.',{page:true,queryParams:[query('cinemaId',uuid),query('on',date)]});
+op('/api/v1/admin/showtimes','get','manageShowtimes','ShowtimeContext','ADMIN',null,'ShowtimePage','Admin schedule including drafts/removed.',{page:true,queryParams:[query('cinemaId',uuid),query('on',date)]});
+op('/api/v1/admin/showtimes','post','createShowtime','ShowtimeContext','ADMIN','ShowtimeInput','Showtime','Capture buffer/version, validate archived Movie, hierarchy, preceding captured buffer and overlap; materialize all physical seats.',{key:true,status:201});
+op('/api/v1/admin/showtimes/{showtimeId}','put','editShowtime','ShowtimeContext','ADMIN','ShowtimeUpdate','Showtime','Retain captured buffer; reject prohibited HELD/PENDING/confirmed changes and overlap.');
+op('/api/v1/admin/showtimes/{showtimeId}/remove','post','removeShowtime','ShowtimeContext','ADMIN','VersionInput','Showtime','Logical removal only; reject confirmed/HELD/PENDING guards. Never unlock Hall layout.',{key:true});
+op('/api/v1/showtimes/{showtimeId}/seats','get','seatAvailability','BookingPurchases','CUSTOMER',null,'Availability','Authenticated verified Customer; live observation does not reserve seats. No disclosure of other owners.');
+op('/api/v1/bookings','post','createHold','BookingPurchases','CUSTOMER','HoldInput','Booking','Verified active Customer; server priced atomic all-seat hold with coherent settings/version/deadline.',{key:true,status:201});
+op('/api/v1/bookings/{bookingId}','get','ownedBooking','BookingPurchases','CUSTOMER',null,'Booking','Principal-owned Booking; snapshots/deadline retained on reload.');
+op('/api/v1/bookings/{bookingId}/release','post','releaseHold','BookingPurchases','CUSTOMER',null,'Booking','Explicit owned unconfirmed hold termination. Reconcile active payment uncertainty; cannot cancel a confirmed purchase.',{key:true});
+op('/api/v1/bookings/{bookingId}/payment-attempts','post','startPaymentAttempt','PaymentOperations','BUYER_OR_ASSIGNED_STAFF','AttemptInput','Attempt','Verified Customer owns online Booking; current assigned Staff uses counter BANK_TRANSFER only. One active attempt. Backend chooses provider/environment and immutable quote; no client amount/rate. Same key replays same Attempt, new retry only after failure within original hold.',{key:true,status:201});
+op('/api/v1/payment-attempts/{attemptId}','get','paymentStatus','PaymentOperations','BUYER_OR_ASSIGNED_STAFF',null,'Attempt','Ownership/Cinema scope enforced; browser return never establishes SUCCESS.');
+op('/api/v1/payments/webhooks/{provider}','post','providerWebhook','PaymentOperations','PROVIDER',null,null,'Provider-specific raw bytes; no browser cookie/CSRF. Adapter verifies actual signature/auth, environment, reference/attempt, expected quoted amount/currency/state and stable event identity before recording VERIFIED. Persist receipt before acknowledgement; provider-specific acknowledgement/retry mapping required.',{gate:'G6 adapter capability/security/acknowledgement contracts; raw request schema is provider-specific and intentionally not a trusted generic success body.'});
+op('/api/v1/tickets/mine','get','myTicketsTarget','TicketRights','CUSTOMER',null,'TicketPage','TARGET REVISION of existing endpoint; G7 must coordinate frontend migration. Principal-owned upcoming/open-window Tickets always retained; recent history through Showtime.start + 720 hours inclusive. Authoritative refund-aware rights; never delete old transactions.',{page:true,revision:true});
+op('/api/v1/admin/staff/{staffId}/cinema','put','assignStaffCinema','StaffAssignments','ADMIN','AssignmentInput','Assignment','Admin provisioning assigns one Cinema; expectedVersion=0 for absent assignment. Staff cannot self-assign. Existing sale actor/scope audit unchanged.');
+op('/api/v1/staff/bookings','get','counterBookings','CounterSales','CINEMA_STAFF',null,'BookingPage','Current assigned Cinema only. Read-only payment fulfilment anomalies expose no provider credentials.',{page:true});
+op('/api/v1/staff/bookings','post','createCounterHold','CounterSales','CINEMA_STAFF','CounterInput','Booking','Buyer is separate from Staff, no Customer account. Inclusive Cinema window at server creation time, published Showtime; all seats atomic. Group present; separate Bookings above limit.',{key:true,status:201});
+op('/api/v1/staff/bookings/{bookingId}/cash-receipt','post','confirmCounterCash','CounterSales','CINEMA_STAFF',null,'Receipt','Current assignment and original hold checked; Staff confirms actual server-derived full cash total. Idempotent cash receipt, Booking/seats/Ticket commit together. No synthetic provider event.',{key:true,status:201});
+op('/api/v1/staff/bookings/{bookingId}/ticket','get','counterTicketPrint','CounterSales','CINEMA_STAFF',null,'Ticket','Current Cinema assignment, COUNTER channel and paid Booking required. Print/reprint uses same Ticket/QR and consumes no admissions.');
+op('/api/v1/staff/check-ins/preview','post','previewTicket','TicketValidation','CINEMA_STAFF','PreviewInput','Preview','Sensitive QR stays out of URL. Preview consumes no rights; authoritative window/rights checked again at confirm.');
+op('/api/v1/staff/check-ins','post','confirmCheckIn','TicketValidation','CINEMA_STAFF','CheckInInput','CheckIn','Atomic audited count using E=N-A-R-B and inclusive Cinema window. No universal max 10. Identical replay returns original result; new group uses new key. Counter group uses full present group count.',{key:true,status:201});
+op('/api/v1/bookings/{bookingId}/refund-requests','post','requestRefund','CustomerRefunds','CUSTOMER','RefundInput','Refund','Own online paid purchase only; A=0, strict captured cutoff, distinct eligible seats and budget checked/reserved atomically. Amount server-derived; one-seat purchase only full. Retry recognized before fresh eligibility. Counter/cash refunds are not authorized.',{key:true,status:201});
+op('/api/v1/refund-requests','get','myRefundRequests','CustomerRefunds','CUSTOMER',null,'RefundPage','Own requests, including continuing requests after cutoff or entry.',{page:true});
+op('/api/v1/admin/refund-requests','get','reviewRefundRequests','CustomerRefunds','ADMIN',null,'RefundPage','Customer-originated requests only; no arbitrary confirmed cancellation.',{page:true});
+op('/api/v1/admin/refund-requests/{refundId}/decision','post','decideRefund','CustomerRefunds','ADMIN','DecisionInput','Refund','Approve/reject with reason/version. Approval persists intent, not completion. Original accepted request continues after cutoff/entry. Completion/safe closure are internal verified contracts, never public success flags.',{key:true});
+const reportFilters=[query('from',date,true),query('to',date,true),query('cinemaId',uuid),query('method',{type:'string',enum:['CASH','BANK_TRANSFER','CARD','ALL'],default:'ALL'})];
+op('/api/v1/admin/reports/revenue','get','revenueReport','BookingReports','ADMIN',null,'Report','BM22 trusted occurrence-date VND, Vietnam inclusive date filters/end next midnight exclusive. No future/pre-first-Cinema-opening dates. Source facts exclude TEST/SANDBOX/FAKE/demo, even under CARD/ALL. Adjustment effective first day of next open month.',{queryParams:reportFilters});
+op('/api/v1/admin/reports/profit','get','profitReport','BookingReports','ADMIN',null,'Report','BM23 ended month: A by Showtime month, net external B/costs by occurrence/incurred month, explicit completeness and source trace. No loss clamping.',{queryParams:[query('month',{type:'string',pattern:'^[0-9]{4}-(0[1-9]|1[0-2])$'},true),query('cinemaId',uuid)]});
+op('/api/v1/admin/reports/inputs','get','reportInputHistory','BookingReports','ADMIN',null,'InputRecordPage','Documented external input versions, including explicit zero versus missing.',{page:true,queryParams:[query('cinemaId',uuid),query('month',str)]});
+op('/api/v1/admin/reports/inputs','post','recordReportInput','BookingReports','ADMIN','Input','InputRecord','VND, source/date/actor required; nonnegative costs; revision replaces contribution with history, never duplicates revenue. No fake Booking.',{key:true,status:201});
+op('/api/v1/admin/reports/close','post','closeReportMonth','BookingReports','ADMIN','CloseInput','Report','One Cinema/month close matches V5 storage. Consistent ended complete/reconciled month; immutable version/source/cutoff. All-Cinema UI composes fixed snapshots through contract, never partially closes them silently.',{key:true,status:201});
+op('/api/v1/admin/reports/{reportId}','get','reportVersion','BookingReports','ADMIN',null,'Report','Stable materialized draft/saved snapshot ID; retains filter/version/source context. Report GET does not rewrite source money or create adjustments.');
+op('/api/v1/admin/reports/{reportId}/excel','get','exportReportExcel','BookingReports','ADMIN',null,null,'Same saved report ID/version/filters/cutoff as UI. Real XLSX, defend against formula injection. Closed exports never recompute.',{});
+paths['/api/v1/admin/reports/{reportId}/excel'].get.responses['200'].content={'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':{schema:{type:'string',format:'binary'}}};
+op('/api/v1/admin/bookings/{bookingId}/archive-retrieval','post','requestArchiveRetrieval','BookingPurchases','ADMIN',null,'ArchiveRequest','Read-only historical detail request with 24h deadline/actor audit. App role grants no storage/restore access or revived Ticket rights.',{key:true,status:201,gate:'G11 operator/storage/key configuration and verified archive transfer/retrieval required.'});
+const spec={openapi:'3.0.3',info:{title:'Movie Ticket G0 target contracts',version:'0.1.0-design',description:'DESIGN ONLY. New operations are not implemented. x-policy-gate marks blocked detail. Existing endpoints are not redefined except explicitly marked target revisions. See docs/design/g0-http-contracts.md and tests/traceability/g0-contract-mapping.md.'},servers:[{url:'/'}],paths,components:{securitySchemes:{sessionCookie:{type:'apiKey',in:'cookie',name:'JSESSIONID',description:'Spring HTTP-only secure session. Active role/verification/ownership and Staff assignment enforced server-side.'},csrfToken:{type:'apiKey',in:'header',name:'X-CSRF-TOKEN',description:'Obtain via existing GET /api/v1/identity/csrf; required for browser session mutations.'},providerAuthentication:{type:'apiKey',in:'header',name:'Authorization',description:'Placeholder transport only; each provider adapter must define and verify actual headers/signatures/raw bytes. Not a shared browser API key.'}},parameters,schemas,responses:sharedResponses},'x-mapping':'../../tests/traceability/g0-contract-mapping.md'};
+// Detect invalid internal references/duplicate operations and incomplete authorization.
+const operationIds=new Set();
+function visit(value){if(!value||typeof value!=='object')return;if(value.$ref){assert(value.$ref.startsWith('#/'));let target=spec;for(const part of value.$ref.slice(2).split('/'))target=target?.[part];assert(target,`Missing ${value.$ref}`);}for(const child of Object.values(value))visit(child);}
+visit(spec);
+for(const [path,item] of Object.entries(paths))for(const [method,entry] of Object.entries(item)){
+ assert(path.startsWith('/api/v1/'));assert(!operationIds.has(entry.operationId));operationIds.add(entry.operationId);
+ assert(entry['x-owner']&&entry['x-implementation-status']);
+ if(method!=='get'&&entry['x-role']!=='PROVIDER')assert(entry.security[0].csrfToken);
+}
+const target='docs/api/g0-openapi.json';
+const content=JSON.stringify(spec,null,2)+'\n';
+if(process.argv.includes('--check'))assert.equal(await readFile(target,'utf8'),content,'Regenerate G0 OpenAPI');
+else {await mkdir('docs/api',{recursive:true});await writeFile(target,content);}
+console.log(`${operationIds.size} G0 operations: references, unique IDs, versioned paths and mutation CSRF checked.`);

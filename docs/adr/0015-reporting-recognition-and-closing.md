@@ -4,6 +4,11 @@ Status: accepted by the project owner on 2026-11-17, resolving D08 in the [SRS a
 
 ## Recognition and sources
 
+Owner clarification 2026-11-18 during G0: BM22 method filter options are
+`CASH / BANK_TRANSFER / CARD / ALL`. This resolves the SRS cash/transfer/all list
+without relabeling CARD. Actual-report environment exclusions and the Sandbox-only
+card scope remain unchanged.
+
 BM22 recognizes verified collections and completed refunds by their own trusted provider transaction occurrence times, converted to Vietnam calendar periods (`Asia/Ho_Chi_Minh`). Receipt/verification time is recorded separately and is not substituted for occurrence time. For counter cash, use the server-recorded time of authorized Staff collection confirmation. Missing/untrusted provider dates require reconciliation; do not invent a date to finalize a report. Evidence must be verified before inclusion, even if the transaction date is earlier.
 
 BM22 gross is verified money collected; refunds are verified completed returns, not requests, approvals or uncertain commands. Net = gross − completed refunds. A November collection refunded in December contributes positive gross in November and a refund in December; a refund-only period may have negative net. Preserve original receipts independently of the Booking's later status. Failed/pending attempts and pre-capture cancellations are not collections. Repeated evidence for one operation is counted once. Paid-order count counts distinct paid Bookings in the period, not attempts/callbacks; average collected order value uses gross collections divided by that count, or zero if the count is zero. Refund-only activity must not be displayed as an empty period.

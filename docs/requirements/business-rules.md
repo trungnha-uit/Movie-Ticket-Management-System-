@@ -57,6 +57,16 @@ Email verification is required both during initial customer registration and whe
 - The server must validate the registration verification code; an invalid or expired code must not activate the account.
 
 ### Email Change
+
+Owner decision (2026-11-18, G0/G2): use a six-digit code sent to the new email,
+valid ten minutes with at most five wrong attempts. Resend after sixty seconds
+issues a fresh code/expiry/attempt allowance and supersedes the old code only after
+successful dispatch. Keep the current verified email until atomic verification
+and uniqueness commit. After success refresh/preserve the initiating session,
+revoke other sessions and invalidate old reset tokens; preserve Customer identity,
+Google link and Booking/Ticket ownership. Hash purpose/principal/target-bound
+evidence. See [ADR 0019](../adr/0019-email-change-verification-and-session-policy.md).
+G2 implementation and ECH-01–12 execution remain pending.
 - An authenticated customer may request a change to their email address.
 - The new email must be unique among customer accounts.
 - The new email must be verified before it replaces the current active/verified email.
@@ -140,6 +150,11 @@ The application:
 The application is NOT a bank, card network, or direct money-processing institution.
 
 ---
+
+Owner clarification (2026-11-18, G0/G10): BM22 revenue reports offer the explicit
+payment-method filters `CASH`, `BANK_TRANSFER`, `CARD` and `ALL`. Preserve actual
+method labels; all choices still exclude Sandbox/Test/fake/demo sources from actual
+reports. This filter decision does not authorize live card processing.
 
 ## 3. Domain Glossary
 
