@@ -1,5 +1,10 @@
 # Database alignment with SRS and D01–D10
 
+G0 readiness 2026-11-18: [read-only installed-baseline inspection and migration/recovery protocol](g0-migration-readiness.md)
+records the unchanged bundled V3–V5 installation, six isolated backup/backfill/rollback
+checks and a fresh 53-check alignment pass. No live migration was performed; native
+restore/concurrency and G11 operational evidence remain required before rollout.
+
 **Live deployment 2026-11-17:** project `leucrucxpewlycahddvt` now has 42 application tables after atomic migration `20261117152331`. All original-column fingerprints matched the private 22-table recovery point. See [deployment evidence and remaining integration](supabase-deployment-2026-11-17.md). Do not rerun V3–V5/current_db.sql on this already-upgraded project; the installation paths below apply to other baseline states.
 
 Updated 2026-11-17. The supplied [original export](current_db.before-alignment.sql) is preserved byte-for-byte. It contains split/duplicate composite-FK declarations and omits functions/indexes/triggers; it is not an executable migration or proof of the live schema.
