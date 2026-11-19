@@ -9,6 +9,14 @@ CFG-01–16 and SRH-01–18; database guide/deployment record; test plan/setup.
    Verification: `BookingSettingsTests` and `BookingSettingsSecurityTests` passed
    on Java 21, including role/CSRF, malformed numeric values and stale publication.
 
+2. Captured settings: V3's authoritative creation/immutability triggers retained;
+   added native PostgreSQL integration tests for old/new Booking snapshots,
+   predecessor buffer boundaries, Showtime edits, rollback and publication/creation
+   blocking observed through `pg_blocking_pids`. `capture()` retains its lock in
+   the outer transaction; creation never reads a mixture of settings values.
+   Verification: all 4 `BookingSettingsPersistenceTests` passed against isolated
+   native PostgreSQL 17 on loopback port 15433, including the two-session race.
+
 No live schema deployment is implied. V1–V5 and the installed bundled migration
 must not be replayed. End-to-end purchase/payment and Staff admission APIs remain
 the responsibility of G4–G8; G1 verifies their settings persistence seams.
