@@ -1,5 +1,13 @@
 # Database alignment with SRS and D01–D10
 
+G1 application update 2026-11-19: [settings contract](../design/booking-settings.md)
+uses the installed V3 version/audit/snapshot functions. New **V6** adds finite-time
+constraints without rewriting any data. The generated empty-database target now
+includes V1–V6. An installed V3–V5 bundle receives **V6 only**, following the
+[G0 migration protocol](g0-migration-readiness.md); V6 has not been deployed live.
+PGlite regression: 56 checks passed, including populated legacy upgrade, unchanged
+deadline/refund provenance, replay refusal and timestamp overflow rollback.
+
 G0 readiness 2026-11-18: [read-only installed-baseline inspection and migration/recovery protocol](g0-migration-readiness.md)
 records the unchanged bundled V3–V5 installation, six isolated backup/backfill/rollback
 checks and a fresh 53-check alignment pass. No live migration was performed; native

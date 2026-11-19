@@ -9,7 +9,8 @@ const engineRoot=resolve(process.env.SCHEMA_TEST_ENGINE_ROOT ?? 'artifacts/schem
 const {PGlite}=await import(pathToFileURL(resolve(engineRoot,'dist/index.js')));
 const {btree_gist}=await import(pathToFileURL(resolve(engineRoot,'dist/contrib/btree_gist.js')));
 const migrationNames=['V1__movie_ticket_schema.sql','V2__account_suspense_status.sql',
-  'V3__versioned_settings_and_counter_sales.sql','V4__refunds_and_admission_rights.sql','V5__reporting_and_retention_evidence.sql'];
+  'V3__versioned_settings_and_counter_sales.sql','V4__refunds_and_admission_rights.sql','V5__reporting_and_retention_evidence.sql',
+  'V6__finite_settings_timestamps.sql'];
 let db=new PGlite({extensions:{btree_gist}});
 const results=[];
 const one=async(sql,args=[]) => (await db.query(sql,args)).rows[0];
@@ -86,6 +87,15 @@ try {
     assert.equal((await one(`SELECT cardinality(conkey) n FROM pg_constraint WHERE conname='showtime_seats_booking_selection'`)).n,3);
   });
   const b=await hold(f,f.seats.slice(0,5));
+  await check('G1 time overflow rolls back the entire Showtime creation',async()=>{
+    const before=await one('SELECT count(*)::int n FROM movie_app.showtimes');
+    await rejects(`INSERT INTO movie_app.showtimes(movie_id,hall_id,starts_at,base_price)
+      VALUES($1,$2,'294276-12-31 23:59:59+00',100)`,[f.movie,f.hall],/out of range/);
+    assert.deepEqual(await one('SELECT count(*)::int n FROM movie_app.showtimes'),before);
+  });
+  await check('G1 settings timestamp rejects infinity',()=>rejects(`INSERT INTO movie_app.system_setting_versions
+    (max_seats,m_seat_holds,m_movie_gap,m_refund,source,effective_at)
+    VALUES(10,10,15,180,'INITIAL_OWNER_POLICY','infinity')`,[],/settings_finite_effective_at/));
   const paid=await confirm(f,b);
   await check('captured purchase and Ticket are consistent',async()=>assert.equal((await one('SELECT remaining_admissions FROM movie_app.ticket_admission_rights WHERE booking_id=$1',[b.id])).remaining_admissions,5));
   const key=(await one('SELECT gen_random_uuid() id')).id;
@@ -292,6 +302,12 @@ try {
       assert.equal(+new Date(after.hold_expires_at),+new Date(original.hold_expires_at));
       assert.notEqual((await one("SELECT revoked_at FROM movie_app.password_reset_tokens WHERE token_hash='old-admin-token'")).revoked_at,null);
       assert.equal((await one("SELECT count(*)::int n FROM movie_app.eligible_transaction_archives")).n,0);
+      const captured=await one('SELECT * FROM movie_app.bookings WHERE id=$1',[original.id]);
+      await db.query('SELECT movie_app.change_system_settings($1,1,12,5,7,60)',[legacy.admin]);
+      // Replaying an applied migration is rejected, not treated as a new backfill.
+      await assert.rejects(async()=>db.exec(await readSql(migrationNames[2])));
+      await db.exec('ROLLBACK');
+      assert.deepEqual(await one('SELECT * FROM movie_app.bookings WHERE id=$1',[original.id]),captured);
     } finally {await db.close();db=primary;}
   });
   console.log('All',results.length,'checks passed. No live database/provider was contacted.');

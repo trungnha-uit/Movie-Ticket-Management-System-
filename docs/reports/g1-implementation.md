@@ -20,3 +20,11 @@ CFG-01–16 and SRH-01–18; database guide/deployment record; test plan/setup.
 No live schema deployment is implied. V1–V5 and the installed bundled migration
 must not be replayed. End-to-end purchase/payment and Staff admission APIs remain
 the responsibility of G4–G8; G1 verifies their settings persistence seams.
+
+3. Migration: V6 enforces finite API-representable timestamps. Existing native
+   overflow already aborts creation atomically. V3/V4's checks/triggers/backfill are
+   reused, never edited or replayed. Generated empty-DB target includes V6.
+   PGlite: 56 PASS, including populated V1/V2 upgrade, original deadline and legacy
+   180 transition provenance, rejected replay after changing global configuration,
+   12-seat purchase/admission, finite publication and schedule overflow rollback.
+   Native tests also verify V6 preserves a genuine captured 60-minute refund policy.

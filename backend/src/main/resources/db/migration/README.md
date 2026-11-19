@@ -66,3 +66,20 @@ The migration does not configure scheduled workers, deliver verification email, 
 ## Validation status
 
 The SQL has been reviewed for table ownership, foreign keys, state checks and transaction boundaries. Execution and concurrency tests are still required on an isolated PostgreSQL/Supabase test database before applying it to the project database. No live database was changed while producing this file.
+# G1 incremental delivery (2026-11-19)
+
+V6 adds finite timestamp checks for settings publication, Booking holds and
+Showtime schedules. V1–V5 are preserved byte-for-byte. For the installed bundled
+V3–V5 deployment, rehearse and apply V6 only after the recovery/inspection protocol
+in `docs/database/g0-migration-readiness.md`. V6 changes no snapshot, deadline,
+version reference, provenance or historical relationship. It fails atomically if
+existing infinite timestamps require explicit investigation.
+
+V3 already replaced the fixed seat/hold/buffer checks, creation guards and legacy
+backfill; V4 replaced the old consistency/check-in functions. Current count checks
+follow captured max seats and purchased usable rights. The original V1 error text
+`1-10` remains solely in the preserved migration, superseded by V4 at installation.
+Do not edit or rerun V3 to perform a new backfill. Its one-time legacy refund policy
+is 180 with `LEGACY_10_10_REFUND_TRANSITION_180` provenance, independent of later
+global values. An attempted replay fails and leaves all captured values unchanged.
+

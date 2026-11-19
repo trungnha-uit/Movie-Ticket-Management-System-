@@ -24,6 +24,7 @@ class BookingSettingsPersistenceTests {
     static TransactionTemplate tx;
     static BookingSettingsRepository repository;
     static UUID admin, customer;
+    static Map<String,Object> beforeV6;
     static final List<String> MIGRATIONS = List.of("V1__movie_ticket_schema.sql", "V2__account_suspense_status.sql",
         "V3__versioned_settings_and_counter_sales.sql", "V4__refunds_and_admission_rights.sql", "V5__reporting_and_retention_evidence.sql");
 
@@ -36,6 +37,10 @@ class BookingSettingsPersistenceTests {
         jdbc.execute("drop schema if exists movie_app cascade");
         for (String name : MIGRATIONS) jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration", name)));
         admin = actor("ADMIN"); customer = actor("CUSTOMER");
+        change(12, 5, 7, 60);
+        var prior = fixture();
+        beforeV6 = hold(prior, prior.seats().subList(0,1));
+        jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V6__finite_settings_timestamps.sql")));
     }
 
     static UUID actor(String role) {
@@ -121,6 +126,17 @@ class BookingSettingsPersistenceTests {
         assertThrows(Exception.class, () -> jdbc.queryForObject("select movie_app.change_system_settings(?,?,12,0,7,60)", Long.class, admin, current));
         assertEquals(count, jdbc.queryForObject("select count(*) from movie_app.system_setting_versions", Long.class));
         assertEquals(current, repository.current(false).version());
+    }
+
+    @Test void incrementalMigrationPreservesGenuineSnapshotAndRejectsInfiniteTimes() {
+        assertEquals(beforeV6, jdbc.queryForMap("select * from movie_app.bookings where id=?", beforeV6.get("id")));
+        assertEquals(60, ((Number)beforeV6.get("captured_refund_minutes")).intValue());
+        assertEquals("CAPTURED", beforeV6.get("settings_provenance"));
+        assertThrows(Exception.class, () -> jdbc.update("insert into movie_app.system_setting_versions(max_seats,m_seat_holds,m_movie_gap,m_refund,source,effective_at) values (10,10,15,180,'INITIAL_OWNER_POLICY','infinity')"));
+        var f = fixture();
+        long count = jdbc.queryForObject("select count(*) from movie_app.showtimes", Long.class);
+        assertThrows(Exception.class, () -> jdbc.update("insert into movie_app.showtimes(movie_id,hall_id,starts_at,base_price) values (?,?,'294276-12-31 23:59:59+00',100)", f.movie(), f.hall()));
+        assertEquals(count, jdbc.queryForObject("select count(*) from movie_app.showtimes", Long.class));
     }
 
     static void awaitBlocked(int pid) {
