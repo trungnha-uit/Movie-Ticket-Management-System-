@@ -211,10 +211,15 @@ try {
   await check('closed report period cannot reopen',()=>rejects('UPDATE movie_app.report_periods SET closed_at=NULL WHERE closed_at IS NOT NULL',[],/cannot be rewritten/));
   const larger=await fixture();const largeBooking=await hold(larger,larger.seats);const largePaid=await confirm(larger,largeBooking);
   await check('configured 12-seat purchase and 12-person admission pass',async()=>{
+    const version=(await one('SELECT version_id FROM movie_app.current_system_settings')).version_id;
+    await db.query('SELECT movie_app.change_system_settings($1,$2,4,5,7,60)',[larger.admin,version]);
     const row=await one('SELECT (movie_app.check_in_ticket($1,$2,$3,$4,12)).result AS result',
       [crypto.randomUUID(),largePaid.ticket.qr_token_hash,larger.staff,larger.showtime]);
     assert.equal(row.result,'ACCEPTED');
     assert.equal((await one('SELECT rights_status FROM movie_app.ticket_admission_rights WHERE booking_id=$1',[largeBooking.id])).rights_status,'USED');
+    const capped=await fixture();
+    await assert.rejects(()=>hold(capped,capped.seats.slice(0,5)),/check constraint/);
+    assert.equal((await one("SELECT count(*)::int n FROM movie_app.showtime_seats WHERE showtime_id=$1 AND state<>'AVAILABLE'",[capped.showtime])).n,0);
   });
   const beforeCutoff=await fixture({start:"clock_timestamp()+interval '45 minutes'"});
   const lateBooking=await hold(beforeCutoff,[beforeCutoff.seats[0]]);await confirm(beforeCutoff,lateBooking);

@@ -1,11 +1,10 @@
 import { demoSeatLayout, readDemoScreening } from "../../demo-movie-data";
-import { maxSeatsPerBooking } from "./booking-limits";
 
 // Validates demo navigation data; live availability and holds belong to the server.
-export function readDemoSeatSelection(params: URLSearchParams) {
+export function readDemoSeatSelection(params: URLSearchParams, maxSeats?: number) {
 	const screening = readDemoScreening(params);
 	const seats = params.get("seats")?.split(",") ?? [];
-	if (!screening || !seats.length || seats.length > maxSeatsPerBooking || new Set(seats).size !== seats.length) return null;
+	if (!screening || !seats.length || (maxSeats !== undefined && seats.length > maxSeats) || new Set(seats).size !== seats.length) return null;
 	const valid = seats.every((seat) => demoSeatLayout.rows.some((row) =>
 		Array.from({ length: demoSeatLayout.columns }, (_, index) => `${row}${index + 1}`).includes(seat),
 	) && !demoSeatLayout.bookedSeats.includes(seat));

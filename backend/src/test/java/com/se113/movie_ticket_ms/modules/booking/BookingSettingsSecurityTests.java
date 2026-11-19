@@ -1,6 +1,7 @@
 package com.se113.movie_ticket_ms.modules.booking;
 
 import com.se113.movie_ticket_ms.modules.booking.api.BookingSettingsController;
+import com.se113.movie_ticket_ms.modules.booking.api.BookingPolicyController;
 import com.se113.movie_ticket_ms.modules.booking.application.BookingSettings;
 import com.se113.movie_ticket_ms.modules.identity.application.AccountIdentity;
 import com.se113.movie_ticket_ms.modules.identity.application.IdentityService;
@@ -27,7 +28,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(BookingSettingsController.class)
+@WebMvcTest({BookingSettingsController.class, BookingPolicyController.class})
 @Import(IdentitySecurity.class)
 class BookingSettingsSecurityTests {
     @Autowired MockMvc mvc;
@@ -85,5 +86,13 @@ class BookingSettingsSecurityTests {
         when(settings.current()).thenReturn(new BookingSettings.Version(1, 10, 10, 15, 180, Instant.EPOCH, null));
         mvc.perform(get("/api/v1/admin/settings").with(admin())).andExpect(status().isOk())
             .andExpect(header().string("Cache-Control", "no-store")).andExpect(jsonPath("$.refundMinutes").value(180));
+    }
+    @Test void anonymousSelectionReadExposesNoAdminAuditOrMutation() throws Exception {
+        when(settings.current()).thenReturn(new BookingSettings.Version(2, 12, 5, 7, 60, Instant.EPOCH, adminId));
+        mvc.perform(get("/api/v1/booking/settings")).andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.maxSeats").value(12)).andExpect(jsonPath("$.changedBy").doesNotExist());
+        mvc.perform(put("/api/v1/booking/settings").with(csrf()).contentType("application/json").content(valid)).andExpect(status().isUnauthorized());
+        verify(settings, never()).change(any(), anyLong(), any());
     }
 }

@@ -7,6 +7,8 @@ const background = ClientFunction(() => getComputedStyle(document.querySelector(
 // This UI-only suite has no backend: the account header sees an anonymous visitor.
 // Real session behavior is exercised separately by identity.test.js.
 const anonymousSession = RequestMock()
+    .onRequestTo(/\/api\/v1\/booking\/settings$/)
+    .respond({ version: 1, maxSeats: 10 }, 200, { 'content-type': 'application/json' })
     .onRequestTo({ url: /\/api\/v1\/identity\/me(?:\?.*)?$/, method: 'get' })
     .respond({ code: 'UNAUTHENTICATED', message: 'Sign in to continue.' }, 401, { 'content-type': 'application/json' });
 

@@ -6,7 +6,7 @@ import {
 } from "../../demo-movie-data";
 import SiteHeader from "../../site-header";
 import BookingRecovery from "../../shared/booking-recovery";
-import { maxSeatsPerBooking } from "./booking-limits";
+import { useBookingPolicy } from "./booking-limits";
 import { readDemoSeatSelection, ticketCheckoutPath } from "./selection";
 
 const formatPrice = (amount: number) => new Intl.NumberFormat("vi-VN", {
@@ -18,6 +18,8 @@ export default function SeatSelection() {
 	const screening = readDemoScreening(params);
 	const [selectedSeats, setSelectedSeats] = useState<string[]>(() => readDemoSeatSelection(params)?.seats ?? []);
 	const [scrolled, setScrolled] = useState(false);
+	const { policy, error, refresh } = useBookingPolicy(!!screening);
+	const maxSeatsPerBooking = policy?.maxSeats ?? 0;
 	const columns = Array.from({ length: demoSeatLayout.columns }, (_, index) => index + 1);
 
 	if (!screening) {
@@ -108,8 +110,9 @@ export default function SeatSelection() {
 					</div>
 					<p className="seat-selection-limit m-[14px_0_0] text-[#77716a] text-[12px] leading-[1.5] text-center
 						[@media(min-width:_1001px)_and_(max-height:_800px)]:mt-[10px]" id="seat-selection-limit" role="status">
-						{selectedSeats.length}/{maxSeatsPerBooking} seats selected.
-						{atSeatLimit ? " Deselect a seat to choose another." : ` Maximum ${maxSeatsPerBooking} seats per booking.`}
+						{policy ? <>{selectedSeats.length}/{maxSeatsPerBooking} seats selected.
+						{atSeatLimit ? " Deselect a seat to choose another." : ` Maximum ${maxSeatsPerBooking} seats per booking.`}</> : error || "Loading booking limits…"}
+						{error && <button type="button" onClick={refresh}>Try again</button>}
 					</p>
 				</section>
 				<aside className="seat-selection-summary [border:1px_solid_#e8e3db] rounded-[12px] bg-white min-w-0

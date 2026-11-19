@@ -28,3 +28,12 @@ the responsibility of G4–G8; G1 verifies their settings persistence seams.
    180 transition provenance, rejected replay after changing global configuration,
    12-seat purchase/admission, finite publication and schedule overflow rollback.
    Native tests also verify V6 preserves a genuine captured 60-minute refund policy.
+
+4. Limits and admissions: removed the fixed frontend 10-seat limit and recovery
+   message. Public no-audit selection policy read, failure/retry state, refresh on
+   focus and deselection above a lowered limit. Reviewed installed V3/V4 constraints
+   and count-based check-in. PGlite regression now lowers global maximum to 4 after
+   issuing a 12-seat Ticket, accepts all 12 original admissions, and rolls back a
+   new 5-seat hold completely. TestCafe: 3 selection cases and 6 page-recovery cases
+   passed (Chrome headless, mocked HTTP; no real hold/payment claim). Frontend lint
+   and production build passed; updated API security tests passed.

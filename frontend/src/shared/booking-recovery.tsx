@@ -47,7 +47,7 @@ export default function BookingRecovery({
 	const descriptions = [
 		"Choose a movie you'd love to see, then pick a cinema and showtime. We'll guide you to your seat from there.",
 		"Select a date, cinema and showtime before choosing your seats.",
-		"Choose between 1 and 10 available seats before continuing to payment.",
+		"Choose available seats within the current booking limit before continuing to payment.",
 	];
 	return (
 		<main className="booking-recovery flex-1 min-h-0 h-dvh overflow-y-auto p-[38px_clamp(24px,_6vw,_96px)_24px] text-[#28231f]

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { demoConcessions, demoSeatLayout } from "../../demo-movie-data";
 import { readDemoSeatSelection } from "../booking/selection";
+import { useBookingPolicy } from "../booking/booking-limits";
 import SiteHeader from "../../site-header";
 import BookingRecovery from "../../shared/booking-recovery";
 import CardPaymentFields from "./card-payment-fields";
@@ -50,7 +51,9 @@ function ConcessionImage({ item }: { item: (typeof demoConcessions)[number] }) {
 
 export default function TicketCheckout() {
 	const params = new URLSearchParams(window.location.search);
-	const selection = readDemoSeatSelection(params);
+	const structuralSelection = readDemoSeatSelection(params);
+	const { policy, error, refresh } = useBookingPolicy(!!structuralSelection);
+	const selection = readDemoSeatSelection(params, policy?.maxSeats);
 	const [extras, setExtras] = useState<string[]>([]);
 	const [paymentMethod, setPaymentMethod] = useState("");
 	const [cardValid, setCardValid] = useState(false);
@@ -63,6 +66,9 @@ export default function TicketCheckout() {
 	if (!selection) {
 		return <BookingRecovery params={params} checkout />;
 	}
+	if (!policy) return <main className="p-8" role={error ? "alert" : "status"}>
+		<p>{error || "Loading booking limits…"}</p>{error && <button type="button" onClick={refresh}>Try again</button>}
+	</main>;
 
 	const { movie, cinema, date, time, seats } = selection;
 	const seatSelectionHref = `/seat-selection?${params}`;

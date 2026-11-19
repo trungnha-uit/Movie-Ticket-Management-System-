@@ -27,4 +27,16 @@ finite resulting times from -4712-01-01 inclusive to +294277-01-01 exclusive.
 SQL remains authoritative for its timestamp microsecond precision. Never clamp or
 round. Cinema admission offsets remain Venue data.
 
+Public GET `/api/v1/booking/settings` supplies only `version` and `maxSeats`, with
+no Admin audit identity. The demo seat-selection/checkout UI uses this guidance,
+refreshes on window focus and blocks continuation when loading fails or selection
+exceeds the refreshed maximum. Deselection is always possible. It creates no real
+hold; G5 must revalidate the current version atomically at acquisition and use
+persisted Booking snapshots for all subsequent reads/retries.
+
+G1 reviewed `admitted_count`, `requested_count`, consistency functions and fixed
+`1-10` messages: installed V3/V4 already replace the fixed constraints/function.
+Check-in follows Ticket purchased usable rights, independently of current settings.
+Preserved V1 text is historical source, not an active function after upgrade.
+
 Delivery and verification are tracked in [G1 report](../reports/g1-implementation.md).
