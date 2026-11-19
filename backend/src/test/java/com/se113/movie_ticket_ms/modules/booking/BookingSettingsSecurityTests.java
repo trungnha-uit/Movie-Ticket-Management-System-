@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest({BookingSettingsController.class, BookingPolicyController.class})
-@Import(IdentitySecurity.class)
+@Import({IdentitySecurity.class, com.se113.movie_ticket_ms.shared.api.RequestCorrelation.class})
 class BookingSettingsSecurityTests {
     @Autowired MockMvc mvc;
     @MockitoBean BookingSettings settings;
@@ -46,7 +46,8 @@ class BookingSettingsSecurityTests {
             null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
     }
     @Test void anonymousDenied() throws Exception {
-        mvc.perform(get("/api/v1/admin/settings")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/admin/settings")).andExpect(status().isUnauthorized())
+            .andExpect(header().exists("X-Request-ID")).andExpect(jsonPath("$.requestId").isString());
         mvc.perform(put("/api/v1/admin/settings").with(csrf()).contentType("application/json").content(valid)).andExpect(status().isUnauthorized());
         verifyNoInteractions(settings);
     }
@@ -84,8 +85,10 @@ class BookingSettingsSecurityTests {
     }
     @Test void readIsUncached() throws Exception {
         when(settings.current()).thenReturn(new BookingSettings.Version(1, 10, 10, 15, 180, Instant.EPOCH, null));
-        mvc.perform(get("/api/v1/admin/settings").with(admin())).andExpect(status().isOk())
-            .andExpect(header().string("Cache-Control", "no-store")).andExpect(jsonPath("$.refundMinutes").value(180));
+        String correlation = UUID.randomUUID().toString();
+        mvc.perform(get("/api/v1/admin/settings").with(admin()).header("X-Request-ID", correlation)).andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", "no-store")).andExpect(header().string("X-Request-ID", correlation))
+            .andExpect(jsonPath("$.refundMinutes").value(180));
     }
     @Test void anonymousSelectionReadExposesNoAdminAuditOrMutation() throws Exception {
         when(settings.current()).thenReturn(new BookingSettings.Version(2, 12, 5, 7, 60, Instant.EPOCH, adminId));
@@ -94,5 +97,12 @@ class BookingSettingsSecurityTests {
             .andExpect(jsonPath("$.maxSeats").value(12)).andExpect(jsonPath("$.changedBy").doesNotExist());
         mvc.perform(put("/api/v1/booking/settings").with(csrf()).contentType("application/json").content(valid)).andExpect(status().isUnauthorized());
         verify(settings, never()).change(any(), anyLong(), any());
+    }
+    @Test void temporaryDatabaseFailureReturnsSanitizedRetryGuidance() throws Exception {
+        when(settings.current()).thenThrow(new org.springframework.dao.DataAccessResourceFailureException("private-connection-details"));
+        mvc.perform(get("/api/v1/admin/settings").with(admin())).andExpect(status().isServiceUnavailable())
+            .andExpect(jsonPath("$.code").value("SETTINGS_UNAVAILABLE"))
+            .andExpect(jsonPath("$.requestId").isString())
+            .andExpect(jsonPath("$.message").value("Settings are temporarily unavailable. Reload the current settings before trying again."));
     }
 }

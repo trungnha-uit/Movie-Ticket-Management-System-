@@ -11,6 +11,7 @@ import AdminRoute from "../features/identity/admin-route";
 import { AdminOverviewPanel } from "../features/admin/admin-dashboard";
 import { AdminUsersPanel, AdminBookingsPanel } from "../features/admin/admin-workspace";
 import AdminMoviesPanel from "../features/admin/admin-movies";
+import AdminSettings from "../features/admin/admin-settings";
 import ErrorPage from "../shared/error-page";
 import PageErrorBoundary from "../shared/page-error-boundary";
 
@@ -31,6 +32,7 @@ export default function AppRoutes() {
 				<Route path="users" element={<AdminUsersPanel />} />
 				<Route path="bookings" element={<AdminBookingsPanel />} />
 				<Route path="movies" element={<AdminMoviesPanel />} />
+				<Route path="settings" element={<AdminSettings />} />
 			</Route>
 			<Route element={<AuthLayout />}>
 				<Route path="login" element={<AuthPage key="login" mode="login" />} />

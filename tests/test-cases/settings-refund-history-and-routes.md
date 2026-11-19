@@ -1,5 +1,9 @@
 # Settings, refund cutoff, history and workspace acceptance cases
 
+G1 execution update 2026-11-19: [settings evidence](../traceability/g1-settings.md)
+records settings and Admin-route results. Refund/history/Staff workflow cases are
+not declared executed by this delivery; baseline Not Run labels below are historical.
+
 Baseline: accepted D09 owner decisions 2026-11-17 in [ADR 0016](../../docs/adr/0016-settings-refund-cutoff-history-and-routes.md). SRS ID-18/21/22, BM17/20/21, QD45/54–59, §5.1 and UC-16/17/18/23. All 18 cases are **Not Run** specifications for G1/G7/G8/G9. Use isolated data, controlled server time and deterministic synchronization; no executable tests or database are changed here.
 
 | Case | Scenario | Expected result | Planned verification |

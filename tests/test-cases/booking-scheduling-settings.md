@@ -1,5 +1,9 @@
 # Booking and Scheduling settings acceptance cases
 
+G1 execution update 2026-11-19: see [per-layer evidence](../traceability/g1-settings.md)
+and [run report](../../docs/reports/g1-implementation.md). Historical Not Run labels
+below describe specification creation; dependent workflow gaps remain explicit.
+
 Baseline: owner decision 2026-11-16, [ADR 0008](../../docs/adr/0008-versioned-booking-scheduling-settings.md), SRS ID-22/BM21/QD58–59 and the configurable rules of SRS ID-10/12/13/19. Legacy backlog references: SCH-01, BKG-02/03 and TCK-03. These are test specifications for G1 and dependent workflows, not executed tests or evidence that configuration API/UI/database already exists.
 
 Use an isolated database, server-controlled time and deterministic synchronization for concurrent requests. Values below are fixtures, not newly approved upper bounds. Initial configuration is system-wide: 10 seats, 10 hold minutes, 15 buffer minutes. Each scenario restores its own fixtures. Accepted D09 [ADR 0016](../../docs/adr/0016-settings-refund-cutoff-history-and-routes.md) requires positive integers without business ceilings, with initial refund duration 180 minutes and one-time legacy transition. [SRH-01-18](settings-refund-history-and-routes.md) adds the exact policy/boundary/migration cases; all Not Run.

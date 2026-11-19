@@ -70,7 +70,8 @@ test.requestHooks(session(), revokedWarmData, cachedRequests)('A denied refresh 
 
 test.requestHooks(session(), data, writes, changes)('User tab suspends and restores access, with verification and self guards', async t => {
   await t.resizeWindow(1440, 1000).navigateTo(base + '/admin/users')
-    .expect(Selector('h1').innerText).eql('User management').expect(Selector('nav[aria-label="Workspace sections"] a').count).eql(4)
+    .expect(Selector('h1').innerText).eql('User management').expect(Selector('nav[aria-label="Workspace sections"] a').count).eql(5)
+    .expect(Selector('nav a[href="/admin/settings"]').innerText).eql('Settings')
     .expect(Selector('aside a[href^="#"]').exists).notOk().expect(Selector('aside').innerText).contains('Overview')
     .expect(Selector('button[aria-label="Update admin@example.test"]').hasAttribute('disabled')).ok()
     .expect(Selector('button[aria-label="Update pending@example.test"]').hasAttribute('disabled')).ok()

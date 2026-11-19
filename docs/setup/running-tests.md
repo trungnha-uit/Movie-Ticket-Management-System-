@@ -149,3 +149,40 @@ Prefer the commands above over invoking `testcafe.cmd` directly. They do not clo
 personal Chrome windows or delete existing browser profiles. If startup still
 fails, run `npm.cmd run test:e2e:browser` first to isolate the browser problem from
 backend/database setup.
+# G1 settings test environment
+
+Create a dedicated disposable PostgreSQL 17 container, separate from Identity and
+development databases:
+
+```powershell
+docker run --name movie-ticket-g1-tests -e POSTGRES_USER=g1_tests -e POSTGRES_PASSWORD=g1_tests_local_only -e POSTGRES_DB=g1_tests -p 127.0.0.1:15433:5432 -d postgres:17-alpine
+$env:G1_TEST_DB_URL = 'jdbc:postgresql://127.0.0.1:15433/g1_tests'
+Push-Location backend
+.\mvnw.cmd '-Dtest=BookingSettings*Tests' test
+Pop-Location
+$env:PAGE_TEST_SUITES = 'booking-settings,admin-settings,page-recovery'
+npm.cmd run test:e2e:pages
+node tests/test-data/check-database-alignment.mjs
+node tests/test-data/build-database-schema.mjs --check
+```
+
+For a browser test against the real backend, build the JAR, then run the dedicated
+runner (same PostgreSQL container, separate `g1_browser_tests` database):
+
+```powershell
+Push-Location backend
+.\mvnw.cmd -DskipTests package
+Pop-Location
+node tests/test-data/run-g1-settings-e2e.mjs
+```
+
+The runner installs the generated target only into an empty disposable database,
+requires V6 on reuse, seeds one synthetic Admin, starts/cleans up loopback Java/Vite
+processes and runs Chrome headless. It sends no mail and calls no payment provider.
+It does not modify a development/deployed database or the native `g1_tests` schema.
+
+The credentials above are for local synthetic test data only. Native settings test
+classes run only with the exact loopback URL and recreate only that test schema.
+Without it they are skipped; a skip is not a pass. The UI suite mocks HTTP; the
+native HTTP integration test uses real Spring Security/services/JDBC. Logs and
+screenshots remain ignored. See `tests/traceability/g1-settings.md` for scope.

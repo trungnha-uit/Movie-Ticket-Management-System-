@@ -32,7 +32,8 @@ final class ActiveAccountFilter extends OncePerRequestFilter {
                 if (session != null) session.invalidate();
                 response.setStatus(401);
                 response.setContentType("application/json");
-                response.getWriter().write("{\"code\":\"SESSION_EXPIRED\",\"message\":\"Sign in again.\"}");
+                response.getWriter().write("{\"code\":\"SESSION_EXPIRED\",\"message\":\"Sign in again.\",\"requestId\":\""
+                    + com.se113.movie_ticket_ms.shared.api.RequestCorrelation.id(request) + "\"}");
                 return;
             }
         }

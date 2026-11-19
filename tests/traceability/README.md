@@ -152,3 +152,9 @@ ID-T22 now maps the 2026-11-17 D04 Customer-only recovery decision. Existing
 still reflect the superseded 2026-10-25 permission and need G2 migration to
 Admin/Staff denial, including old Admin tokens. Customer recovery and shared
 Resend template coverage remain relevant; no new run result is claimed here.
+# G1 execution update
+
+[G1 settings mapping](g1-settings.md) records actual unit/security, PostgreSQL,
+PGlite and TestCafe evidence, separating implemented settings seams from remaining
+G4–G9 workflows. It supersedes specification-time Not Run labels only for the
+explicitly executed scope.

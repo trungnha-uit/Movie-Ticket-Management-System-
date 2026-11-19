@@ -75,7 +75,7 @@ export class AdminDataStore {
 		if (section === "users") void this.users(0, "").load();
 		else if (section === "bookings") void this.bookings(0).load();
 		else if (section === "movies") void this.movies(0, "").load();
-		else void this.overview(30).load();
+		else if (section === "overview") void this.overview(30).load();
 	}
 	userUpdated(id: string, status: "ACTIVE" | "SUSPENSE") {
 		// Cancel older reads before patching every cached search/page, so late results cannot undo the write.

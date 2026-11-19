@@ -17,14 +17,15 @@ restore/concurrency and G11 operational evidence remain required before rollout.
 
 Updated 2026-11-17. The supplied [original export](current_db.before-alignment.sql) is preserved byte-for-byte. It contains split/duplicate composite-FK declarations and omits functions/indexes/triggers; it is not an executable migration or proof of the live schema.
 
-[current_db.sql](current_db.sql) is now a **generated executable target for an empty database**, assembled from V1–V5, with 42 application tables. It is not a fresh Supabase export. V1/V2 remain unchanged.
+[current_db.sql](current_db.sql) is now a **generated executable target for an empty database**, assembled from V1–V6, with 42 application tables. It is not a fresh Supabase export. Applied V1–V5 remain unchanged.
 
 ## Installation
 
 | Database state | Path |
 |---|---|
-| New empty application database | current_db.sql once, OR V1 → V2 → V3 → V4 → V5. Choose one. |
-| Installed complete V1+V2 | Inspect actual schema/history, back up and rehearse on a copy; then V3 → V4 → V5. Never run current_db.sql over it. |
+| New empty application database | current_db.sql once, OR V1 → V2 → V3 → V4 → V5 → V6. Choose one. |
+| Installed complete V1+V2 | Inspect actual schema/history, back up and rehearse on a copy; then V3 → V4 → V5 → V6. Never run current_db.sql over it. |
+| Installed V3–V5 bundle | Inspect/backup/rehearse through the G0 protocol; apply V6 only. Preserve captured snapshots and history. |
 | Unknown/drifted schema | Inspect actual composite keys, types, constraints, functions, indexes, triggers and data first. V3 fails its baseline preflight rather than inventing missing live objects. |
 
 Each migration is transactional and runs once. A real rollback needs a recoverable backup and deployment-specific plan; no destructive down-migration is provided. The application still does not run Flyway automatically.
@@ -49,7 +50,7 @@ The owner confirmed the remaining D08 daily rule: adjustments for a closed sourc
 
 ## Integration still pending
 
-- Existing backend Admin/Staff edit/reset behavior must align with D04. Existing MyTickets Java still uses N−A and issuance age; use the new rights/history contracts before serving refund-aware Tickets. No frontend or Java behavior was changed here.
+- Existing backend Admin/Staff edit/reset behavior must align with D04. Existing MyTickets Java still uses N−A and issuance age; use the new rights/history contracts before serving refund-aware Tickets. These remaining G2/G7 behaviors are separate from the implemented G1 settings API/UI.
 - Booking/Payment services still need atomic workflows, actual QR encryption, provider authentication, idempotent dispatch/reconciliation and coherent confirmation/financial-fact writes. Unknown historic provider dates are not fabricated; old successful reversals lacking verified evidence may be enriched once after reconciliation.
 - Reporting writes source facts/explicit zero inputs and uses `close_report_month`; API/Excel filters and consistent all-Cinema composition over fixed per-Cinema source scope remain G10. Application role/ownership/CSRF remain server responsibilities.
 - D10 tables do not upload/encrypt storage objects, schedule backup, restore keys, alert operators or purge history. Existing FK/history protections remain; G11 must implement verified dependency-safe removal and measured restore before cleanup. App Admin gains no infrastructure permissions.
@@ -63,6 +64,6 @@ node tests/test-data/build-database-schema.mjs --check
 node tests/test-data/check-database-alignment.mjs
 ```
 
-The isolated [PGlite PostgreSQL engine](https://pglite.dev/docs/about) uses [btree_gist](https://pglite.dev/extensions/). The current run passed **53 checks**, including empty creation and populated V1+V2 upgrade, original snapshots/reset revocation, composite keys, 12-seat admission, counter cash, partial/full refunds, safe closure/replay after resale, source dates, missing report inputs, immutable snapshots and retention/RLS. It does not prove native concurrency or live integration. Evidence: `artifacts/schema-validation/results.json`.
+The isolated [PGlite PostgreSQL engine](https://pglite.dev/docs/about) uses [btree_gist](https://pglite.dev/extensions/). The 2026-11-19 run passed **56 checks**, including empty creation and populated V1+V2 upgrade, original snapshots/reset revocation, composite keys, 12-seat admission after lowering the global maximum, counter cash, partial/full refunds, safe closure/replay after resale, source dates, missing report inputs, immutable snapshots, retention/RLS and finite-time overflow. PGlite does not prove native concurrency or live integration; G1 separately ran native two-session and real backend/browser settings tests. Evidence: `artifacts/schema-validation/results.json` and [G1 report](../reports/g1-implementation.md).
 
 After changing migration sources, regenerate with `node tests/test-data/build-database-schema.mjs`, then verify. Do not independently hand-edit the generated schema. Regeneration never overwrites the original export.

@@ -54,12 +54,14 @@ public class IdentitySecurity {
                 .authenticationEntryPoint((request, response, ex) -> {
                     response.setStatus(401);
                     response.setContentType("application/json");
-                    response.getWriter().write("{\"code\":\"UNAUTHENTICATED\",\"message\":\"Sign in to continue.\"}");
+                    response.getWriter().write("{\"code\":\"UNAUTHENTICATED\",\"message\":\"Sign in to continue.\",\"requestId\":\""
+                        + com.se113.movie_ticket_ms.shared.api.RequestCorrelation.id(request) + "\"}");
                 })
                 .accessDeniedHandler((request, response, ex) -> {
                     response.setStatus(403);
                     response.setContentType("application/json");
-                    response.getWriter().write("{\"code\":\"ACCESS_DENIED\",\"message\":\"This request is not allowed.\"}");
+                    response.getWriter().write("{\"code\":\"ACCESS_DENIED\",\"message\":\"This request is not allowed.\",\"requestId\":\""
+                        + com.se113.movie_ticket_ms.shared.api.RequestCorrelation.id(request) + "\"}");
                 }))
             .logout(logout -> logout.logoutUrl("/api/v1/identity/logout")
                 .invalidateHttpSession(true).deleteCookies("JSESSIONID")

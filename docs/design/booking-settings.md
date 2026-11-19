@@ -39,4 +39,12 @@ G1 reviewed `admitted_count`, `requested_count`, consistency functions and fixed
 Check-in follows Ticket purchased usable rights, independently of current settings.
 Preserved V1 text is historical source, not an active function after upgrade.
 
+The Admin settings form uses the same layout and session scope as other Admin
+pages, with no root `/setting` alias. It loads directly rather than caching a draft
+in the list/report store. A successful save shows the returned version/audit;
+409 keeps the draft, disables further saving and offers explicit reload. A lost
+response is not automatically retried. Both frontend and Google return-path
+validation recognize the canonical settings route; external/unapproved return URLs
+remain rejected. Shared request correlation satisfies the G0 HTTP contract.
+
 Delivery and verification are tracked in [G1 report](../reports/g1-implementation.md).

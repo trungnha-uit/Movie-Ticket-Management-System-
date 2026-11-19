@@ -7,6 +7,13 @@ and `/admin/dashboard`; Movie, User and Booking are child routes at `/admin/movi
 `/admin/users` and `/admin/bookings`. The earlier Movie/Revenue section anchors
 are replaced by real section navigation. See [Movie creation](admin-movies.md).
 
+G1 delivery 2026-11-19 adds a fifth WORKSPACE item, Settings, at `/admin/settings`
+in this same layout. It loads the current configuration directly, uses optimistic
+PUT with CSRF, and requires explicit reload on version conflict. Settings are not
+stored in the list/report prefetch cache. See [settings design](booking-settings.md)
+and [G1 verification](../reports/g1-implementation.md). Earlier planned-settings
+notes below describe the ADR decision date.
+
 The authorized parent route owns the sidebar and header; children use `<Outlet />`.
 React Router links replace content without reloading the document, remounting the
 sidebar or checking the session again. Pagination fetches the next data page inside

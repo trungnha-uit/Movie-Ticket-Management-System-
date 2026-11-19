@@ -112,6 +112,10 @@ _Avoid_: live dashboard query, editable historical report
 The refund advance-notice duration agreed for a Booking when its seat hold is created, retained when system settings later change.
 _Avoid_: latest global refund setting, seat-hold deadline
 
+**Settings version**:
+A single immutable publication of the four system-wide Booking and Scheduling settings, identified by its version, effective time and publishing Admin. A Booking or Showtime retains its applicable version and captured values after subsequent publications.
+_Avoid_: current value applied retroactively, per-Cinema booking policy
+
 **Last intentional access**:
 The most recent authorized, deliberate retrieval of a transaction's details or export, distinct from automated backup, scheduled maintenance or aggregate reads.
 _Avoid_: last backup time, last aggregate query

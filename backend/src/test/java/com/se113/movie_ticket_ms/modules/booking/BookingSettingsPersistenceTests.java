@@ -112,6 +112,9 @@ class BookingSettingsPersistenceTests {
         assertThrows(Exception.class, () -> screening(f.hall(), f.movie(), end.plusSeconds(14*60)));
         UUID next = screening(f.hall(), f.movie(), end.plusSeconds(15*60));
         assertEquals(7, jdbc.queryForObject("select captured_movie_gap::int from movie_app.showtimes where id=?", Integer.class, next));
+        Instant nextEnd = jdbc.queryForObject("select ends_at from movie_app.showtimes where id=?", java.sql.Timestamp.class, next).toInstant();
+        assertThrows(Exception.class, () -> screening(f.hall(), f.movie(), nextEnd.plusSeconds(6*60)));
+        assertDoesNotThrow(() -> screening(f.hall(), f.movie(), nextEnd.plusSeconds(7*60)));
         jdbc.update("update movie_app.showtimes set base_price=200 where id=?", f.showtime());
         assertEquals(15, jdbc.queryForObject("select captured_movie_gap::int from movie_app.showtimes where id=?", Integer.class, f.showtime()));
         assertThrows(Exception.class, () -> jdbc.update("update movie_app.showtimes set captured_movie_gap=7 where id=?", f.showtime()));
@@ -143,6 +146,34 @@ class BookingSettingsPersistenceTests {
         assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
             while (!Boolean.TRUE.equals(jdbc.queryForObject("select cardinality(pg_blocking_pids(?))>0", Boolean.class, pid))) Thread.yield();
         });
+    }
+    @Test void publicationWaitsForCapturedCreationAndNewCinemaUsesNewVersion() throws Exception {
+        long original = repository.current(false).version();
+        var locked = new CountDownLatch(1); var release = new CountDownLatch(1);
+        var pid = new CompletableFuture<Integer>();
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var creator = pool.submit(() -> tx.execute(s -> {
+                assertEquals(original, repository.current(true).version());
+                Fixture f = fixture();
+                locked.countDown();
+                try { if (!release.await(12, TimeUnit.SECONDS)) throw new IllegalStateException("test gate timeout"); }
+                catch (InterruptedException ex) { throw new RuntimeException(ex); }
+                return f;
+            }));
+            assertTrue(locked.await(10, TimeUnit.SECONDS));
+            var writer = pool.submit(() -> tx.execute(s -> {
+                pid.complete(jdbc.queryForObject("select pg_backend_pid()", Integer.class));
+                return repository.change(admin, original, new BookingSettings.Values(12,5,7,60));
+            }));
+            try { awaitBlocked(pid.get(10, TimeUnit.SECONDS)); } finally { release.countDown(); }
+            var old = creator.get(15, TimeUnit.SECONDS);
+            var published = writer.get(15, TimeUnit.SECONDS);
+            assertEquals(original, jdbc.queryForObject("select settings_version_id from movie_app.showtimes where id=?", Long.class, old.showtime()));
+            assertEquals(15, jdbc.queryForObject("select captured_movie_gap::int from movie_app.showtimes where id=?", Integer.class, old.showtime()));
+            var newer = fixture();
+            assertEquals(published.version(), jdbc.queryForObject("select settings_version_id from movie_app.showtimes where id=?", Long.class, newer.showtime()));
+            assertEquals(7, jdbc.queryForObject("select captured_movie_gap::int from movie_app.showtimes where id=?", Integer.class, newer.showtime()));
+        } finally { release.countDown(); }
     }
     @Test void creationWaitsForConcurrentPublicationThenCapturesWholeVersion() throws Exception {
         Fixture f = fixture();

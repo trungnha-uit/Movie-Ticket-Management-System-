@@ -9,6 +9,7 @@ const instant = {type: 'string', format: 'date-time'};
 const date = {type: 'string', format: 'date'};
 const integer = {type: 'integer', format: 'int32', minimum: 0};
 const positive = {...integer, minimum: 1, maximum: 2147483647};
+const settingsVersion = {type:'integer',format:'int64',minimum:1,description:'Database bigint version; distinct from int32 setting values. Clients reject versions they cannot represent exactly.'};
 const money = {type: 'string', pattern: '^-?[0-9]+(\\.[0-9]{1,2})?$', description: 'Exact decimal; VND original purchase/report value. No floating point repricing.'};
 const ids = {type: 'array', minItems: 1, uniqueItems: true, items: uuid};
 const text = {type: 'string', minLength: 1};
@@ -16,8 +17,9 @@ const object = (properties, required = Object.keys(properties)) => ({type: 'obje
 const list = name => object({items: {type: 'array', items: ref(name)}, nextCursor: {type: 'string', nullable: true}, observedAt: instant});
 const schemas = {
   Error: object({code: str, message: str, requestId: uuid, fieldErrors: {type: 'array', items: object({field: str, code: str})}}, ['code', 'message', 'requestId']),
-  SettingsInput: object({expectedVersion: positive, maxSeats: positive, holdMinutes: positive, bufferMinutes: positive, refundMinutes: positive}),
-  Settings: object({version: positive, maxSeats: positive, holdMinutes: positive, bufferMinutes: positive, refundMinutes: positive, changedAt: instant, changedBy: uuid}),
+  SettingsInput: object({expectedVersion: settingsVersion, maxSeats: positive, holdMinutes: positive, bufferMinutes: positive, refundMinutes: positive}),
+  Settings: object({version: settingsVersion, maxSeats: positive, holdMinutes: positive, bufferMinutes: positive, refundMinutes: positive, changedAt: instant, changedBy: {...uuid,nullable:true}}),
+  SelectionPolicy: object({version:settingsVersion,maxSeats:positive}),
   EmailChangeInput: object({newEmail:{type:'string',format:'email',maxLength:254}}),
   EmailChangeChallenge: object({challengeId:uuid,targetEmail:{type:'string',format:'email'},expiresAt:instant,resendAvailableAt:instant,remainingAttempts:{...integer,maximum:5}}),
   EmailChangeConfirm: object({challengeId:uuid,code:{type:'string',pattern:'^[0-9]{6}$'}}),
@@ -110,6 +112,10 @@ function operation(path,method,id,owner,role,input,output,description,{page=fals
 const op=operation;
 op('/api/v1/admin/settings','get','readSettings','BookingSettings','ADMIN',null,'Settings','Current system-wide version; Cinema windows are separate.');
 op('/api/v1/admin/settings','put','changeSettings','BookingSettings','ADMIN','SettingsInput','Settings','Atomic expected-version update. Technical int32 range, no business ceiling. Existing snapshots/deadlines never change.');
+op('/api/v1/booking/settings','get','readSelectionPolicy','BookingSettings','PUBLIC',null,'SelectionPolicy','Public selection guidance without Admin audit identity. Not an acquired hold or a captured Booking policy.');
+for (const path of ['/api/v1/admin/settings','/api/v1/booking/settings']) {
+  for (const entry of Object.values(paths[path])) entry['x-implementation-status']='implemented-g1';
+}
 op('/api/v1/identity/email-change','post','requestEmailChange','Identity','CUSTOMER','EmailChangeInput','EmailChangeChallenge','Active verified Customer only. Six-digit code to unique new target email, hashed purpose/principal/target-bound evidence, 10-minute lifetime and maximum five wrong attempts. Current verified email stays active until commit. Mail failure cannot claim sent or invalidate an earlier usable challenge.',{key:true,status:201});
 op('/api/v1/identity/email-change/confirm','post','confirmEmailChange','Identity','CUSTOMER','EmailChangeConfirm','EmailChanged','One-time code, server expiry and attempts; atomically recheck target uniqueness and replace email. Preserve Customer/provider/Booking/Ticket IDs, refresh current session, revoke other sessions and all old reset tokens. No automatic provider-email relinking.',{key:true});
 op('/api/v1/identity/email-change/resend','post','resendEmailChange','Identity','CUSTOMER','EmailChangeResend','EmailChangeChallenge','Resend after 60 seconds; new six-digit code and 10-minute expiry, up to five wrong attempts; supersede old code only after successful dispatch. Purpose-bound to same principal/new email; no registration/reset challenge substitution.',{key:true});
@@ -162,6 +168,8 @@ paths['/api/v1/admin/reports/{reportId}/excel'].get.responses['200'].content={'a
 op('/api/v1/admin/bookings/{bookingId}/archive-retrieval','post','requestArchiveRetrieval','BookingPurchases','ADMIN',null,'ArchiveRequest','Read-only historical detail request with 24h deadline/actor audit. App role grants no storage/restore access or revived Ticket rights.',{key:true,status:201,gate:'G11 operator/storage/key configuration and verified archive transfer/retrieval required.'});
 const spec={openapi:'3.0.3',info:{title:'Movie Ticket G0 target contracts',version:'0.1.0-design',description:'DESIGN ONLY. New operations are not implemented. x-policy-gate marks blocked detail. Existing endpoints are not redefined except explicitly marked target revisions. See docs/design/g0-http-contracts.md and tests/traceability/g0-contract-mapping.md.'},servers:[{url:'/'}],paths,components:{securitySchemes:{sessionCookie:{type:'apiKey',in:'cookie',name:'JSESSIONID',description:'Spring HTTP-only secure session. Active role/verification/ownership and Staff assignment enforced server-side.'},csrfToken:{type:'apiKey',in:'header',name:'X-CSRF-TOKEN',description:'Obtain via existing GET /api/v1/identity/csrf; required for browser session mutations.'},providerAuthentication:{type:'apiKey',in:'header',name:'Authorization',description:'Placeholder transport only; each provider adapter must define and verify actual headers/signatures/raw bytes. Not a shared browser API key.'}},parameters,schemas,responses:sharedResponses},'x-mapping':'../../tests/traceability/g0-contract-mapping.md'};
 // Detect invalid internal references/duplicate operations and incomplete authorization.
+spec.info.version='0.2.0-g1';
+spec.info.description='G0 target contracts with G1 settings operations implemented. Other operations retain their declared implementation status. x-policy-gate marks blocked detail. See docs/design/g0-http-contracts.md and tests/traceability/g1-settings.md.';
 const operationIds=new Set();
 function visit(value){if(!value||typeof value!=='object')return;if(value.$ref){assert(value.$ref.startsWith('#/'));let target=spec;for(const part of value.$ref.slice(2).split('/'))target=target?.[part];assert(target,`Missing ${value.$ref}`);}for(const child of Object.values(value))visit(child);}
 visit(spec);

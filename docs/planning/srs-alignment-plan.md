@@ -116,13 +116,13 @@ Nghiệm thu: mỗi D có quyết định hoặc phạm vi còn blocked rõ ràn
 
 ### G1 — Cấu hình có phiên bản và gỡ hằng số ở DB/UI — P0
 
-Phụ thuộc: D01/D09 đã chốt tại ADR 0008/0016. Chỉ xử lý tài liệu trước, chưa triển khai G1. Ảnh hưởng Settings ownership, Booking, Scheduling, Tickets, Validation. Đặc tả nghiệm thu: CFG-01–16 và SRH-01–18, tất cả Not Run.
+Phụ thuộc: D01/D09 đã chốt tại ADR 0008/0016. Triển khai G1 ngày 19/11/2026 theo yêu cầu chủ dự án, gồm API/UI cấu hình, hợp đồng BookingSettings, tích hợp SQL đã cài và V6 bổ sung. Xem [thiết kế](../design/booking-settings.md), [báo cáo](../reports/g1-implementation.md) và [traceability](../../tests/traceability/g1-settings.md). CFG/SRH có bằng chứng theo từng lớp; các hành trình tạo suất/hold/payment/check-in/refund đầy đủ còn phụ thuộc G4–G9, không coi cả hai bộ case đã Pass.
 
-- [ ] Lưu phiên bản cấu hình `max_seats`, `m_seat_holds`, `m_movie_gap`, `m_refund`, effective time, Admin, thời điểm sửa. Số nguyên dương, không trần nghiệp vụ; khởi tạo 10/10/15/180. Chốt miền biểu diễn kỹ thuật thống nhất API/UI/DB và phép tính thời gian có kiểm tra overflow; không làm tròn/cắt/clamp hoặc ghi một phần.
-- [ ] Chốt phiên bản và giá trị áp dụng trên Booking/Showtime lúc tạo. Cập nhật sau đó không đổi giới hạn/deadline/buffer/quyền refund đã chốt của bản ghi cũ. Đọc config và tạo nghiệp vụ phải nhất quán khi Admin sửa đồng thời.
-- [ ] Migration cho CHECK, trigger và hàm liên quan, không chỉ thay `booking-limits.ts`. Backfill 10 ghế/10 phút/15 phút theo quy tắc lịch sử. Booking thiếu refund snapshot nhận policy chuyển tiếp 180 phút một lần, có version/nguồn migration, không giả là chính sách lịch sử và không ghi đè snapshot đã có; rerun không lấy global mới áp ngược.
-- [ ] Soát các giới hạn admitted_count, requested_count, thông báo lỗi `1-10`, consistency trigger và UI validation. Giới hạn check-in dựa quyền mua còn lại của Ticket, không dựa config toàn cục mới.
-- [ ] Form /admin/settings hiển thị bốn cấu hình hiện tại, lưu có CSRF, audit và xử lý cập nhật đồng thời; giữ layout Admin và không alias /setting.
+- [x] Lưu phiên bản cấu hình `max_seats`, `m_seat_holds`, `m_movie_gap`, `m_refund`, effective time, Admin, thời điểm sửa. Số nguyên dương, không trần nghiệp vụ; khởi tạo 10/10/15/180. Chốt miền biểu diễn kỹ thuật thống nhất API/UI/DB và phép tính thời gian có kiểm tra overflow; không làm tròn/cắt/clamp hoặc ghi một phần.
+- [x] Chốt phiên bản và giá trị áp dụng trên Booking/Showtime lúc tạo. Cập nhật sau đó không đổi giới hạn/deadline/buffer/quyền refund đã chốt của bản ghi cũ. Đọc config và tạo nghiệp vụ phải nhất quán khi Admin sửa đồng thời.
+- [x] Migration cho CHECK, trigger và hàm liên quan, không chỉ thay `booking-limits.ts`. Backfill 10 ghế/10 phút/15 phút theo quy tắc lịch sử. Booking thiếu refund snapshot nhận policy chuyển tiếp 180 phút một lần, có version/nguồn migration, không giả là chính sách lịch sử và không ghi đè snapshot đã có; rerun không lấy global mới áp ngược.
+- [x] Soát các giới hạn admitted_count, requested_count, thông báo lỗi `1-10`, consistency trigger và UI validation. Giới hạn check-in dựa quyền mua còn lại của Ticket, không dựa config toàn cục mới.
+- [x] Form /admin/settings hiển thị bốn cấu hình hiện tại, lưu có CSRF, audit và xử lý cập nhật đồng thời; giữ layout Admin và không alias /setting.
 
 Nghiệm thu: tạo Booking/Showtime trước và sau đổi config cho kết quả khác đúng phiên bản; refresh/retry không đổi deadline cũ; config sai không ghi một phần; Customer/Staff không sửa config. Cửa sổ check-in vẫn thuộc từng Cinema, không nhập chung vào config toàn cục.
 

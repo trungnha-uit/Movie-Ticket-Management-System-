@@ -2,6 +2,17 @@
 
 Status: approved
 
+G1 application delivery 2026-11-19: Booking owns the implemented `BookingSettings`
+contract and Admin GET/PUT `/api/v1/admin/settings`, with strict positive-int32
+values, CSRF, immutable version audit and optimistic conflict handling. The shared
+Admin layout now includes `/admin/settings`. Public GET `/api/v1/booking/settings`
+supplies selection guidance without audit identity; demo navigation still does not
+acquire real holds. V3/V4 snapshot/count functions are reused, V6 adds finite-time
+checks, and native two-session tests verify creation/publication ordering. See
+[settings design](booking-settings.md) and [delivery evidence](../reports/g1-implementation.md).
+Earlier G1 pending notes below are decision-time context; G4–G9 workflow integration
+and live V6 rollout remain separate.
+
 Live persistence update 2026-11-17: [deployment report](../database/supabase-deployment-2026-11-17.md)
 records atomic V3–V5 application as Supabase migration 20261117152331, 42 RLS-enabled
 tables and unchanged original-column fingerprints for all 22 baseline tables. Earlier

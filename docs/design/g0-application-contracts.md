@@ -5,6 +5,11 @@ Design baseline: 2026-11-18. SRS 2.0 / Use Case 2.0, owner decisions D01–D10,
 Names below are **new application interfaces to implement**, not existing Java APIs.
 No G1–G11 implementation or acceptance pass is implied.
 
+G1 update 2026-11-19: `BookingSettings` is implemented in Booking; its current,
+capture and change methods use the existing version/pointer persistence.
+[Settings design](booking-settings.md) records the runtime API/UI and evidence.
+Other interface names below retain their G0 target status.
+
 ## Ownership
 
 | Capability / public interface | Owner | Owned data / responsibility | Consumers |
