@@ -1,6 +1,12 @@
 # Identity backend
 
 Identity implements ID-01, ID-02, ID-04 and the backend password-reset flow in ID-03.
+
+Role-boundary update 2026-11-19: Google sign-in/linking and public registration
+verification are Customer-only. A Google email matching a provisioned Admin/Staff
+account is denied without inviting a link. Admin/Staff use provisioned password
+credentials and cannot use Customer recovery. See [correction evidence](../reports/identity-role-boundaries-2026-11-19.md)
+and G2 for remaining self-service UI/profile/email work.
 It uses the existing `movie_app.users`, `user_identities`, `email_verifications`
 and `password_reset_tokens` tables. No schema migration is applied by startup.
 Profile name/phone read/update endpoints are described in [Customer account](customer-account.md).
@@ -192,14 +198,17 @@ reset tokens. Admin and Cinema Staff are ineligible regardless of verified email
 No reset token/email is issued for those roles; an earlier Admin token must not
 pass current eligibility checks on redemption. A generic `REQUEST_ACCEPTED` does
 not prove that an ineligible account was sent a reset email; no new role-specific
-public error is mandated here. G2 must remove the current Admin eligibility from
-`canResetPassword` and update its request/redemption tests. Account role/status or
+public error is mandated here. The 2026-11-19 role-boundary fix restricts
+`canResetPassword` to Customer at request and redemption, including old tokens.
+Account role/status or
 email verification must not be changed simply to enable a reset.
 
-Under the D04 target an Admin reset acknowledgement without email delivery is not
-a mail failure to fix by restoring Admin eligibility. The current source still
-allows eligible Admin resets under the old rule; this documentation change does
-not alter the running application. Eligible Customer resets keep the configured
+An Admin reset acknowledgement without email delivery is not
+a mail failure to fix by restoring Admin eligibility. Public endpoints remain
+reachable before login, but the target account must meet Customer eligibility.
+Registration confirmation/resend also reject non-Customer challenges. The security
+allowlist names only the exact POST endpoints rather than an email-verification
+wildcard. Eligible Customer resets keep the configured
 Resend sender/template and the existing token/session protections. D04 adds no
 administrative recovery endpoint or alternative provisioning process.
 

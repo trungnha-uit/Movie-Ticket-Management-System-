@@ -1,5 +1,9 @@
 # Traceability
 
+2026-11-19: [Identity role-boundary correction](../../docs/reports/identity-role-boundaries-2026-11-19.md)
+records executed reset/verification/Google checks for IAR-05–11 and ADR 0006/0011.
+Profile/email-change and role-boundary browser cases are not declared complete.
+
 G0 design baseline 2026-11-18: [SRS → application contract → acceptance mapping](g0-contract-mapping.md)
 covers the 23 functional IDs and identifies planned case/automation gaps. It does
 not change execution results or complete G1–G11.

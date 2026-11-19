@@ -67,7 +67,7 @@ class IdentityPasswordResetTests {
     }
 
     @Test
-    void activeVerifiedAdminResetReachesMailProvider() {
+    void activeVerifiedAdminDoesNotReceiveResetTokenOrMail() {
         var account = new Account(UUID.randomUUID(), EMAIL, "existing-hash", "Admin", "ADMIN", "ACTIVE",
             Instant.EPOCH, Instant.EPOCH);
         when(accounts.byEmail(EMAIL)).thenReturn(Optional.of(account));
@@ -75,12 +75,11 @@ class IdentityPasswordResetTests {
 
         identity.requestPasswordReset(EMAIL);
 
-        verify(accounts).resetToken(eq(account.id()), eq(EMAIL), anyString(), eq(Instant.EPOCH));
-        verify(mail).passwordReset(eq(EMAIL), anyString(), eq(account.fullName()));
+        verifyNoReset();
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"CINEMA_STAFF", "UNKNOWN"})
+    @ValueSource(strings = {"ADMIN", "CINEMA_STAFF", "UNKNOWN"})
     void unsupportedRolesDoNotReceiveResetEmail(String role) {
         when(accounts.byEmail(EMAIL)).thenReturn(Optional.of(new Account(UUID.randomUUID(), EMAIL, "hash",
             "Account", role, "ACTIVE", Instant.EPOCH, Instant.EPOCH)));
@@ -97,7 +96,7 @@ class IdentityPasswordResetTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"CUSTOMER", "ADMIN"})
+    @ValueSource(strings = {"CUSTOMER"})
     void validResetChangesOnlyPasswordForTheSameVerifiedAccount(String role) {
         var account = new Account(UUID.randomUUID(), EMAIL, "old-hash", "Account", role, "ACTIVE",
             Instant.EPOCH, Instant.EPOCH);
@@ -112,7 +111,7 @@ class IdentityPasswordResetTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"CINEMA_STAFF", "UNKNOWN"})
+    @ValueSource(strings = {"ADMIN", "CINEMA_STAFF", "UNKNOWN"})
     void unsupportedRoleCannotRedeemEvenAnUnexpiredReset(String role) {
         prepareReset(new Account(UUID.randomUUID(), EMAIL, "hash", "Account", role, "ACTIVE",
             Instant.EPOCH, Instant.EPOCH), EMAIL, Instant.EPOCH.plusSeconds(1800), false);

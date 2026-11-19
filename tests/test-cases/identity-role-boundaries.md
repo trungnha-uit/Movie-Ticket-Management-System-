@@ -1,5 +1,10 @@
 # Customer self-service role boundary acceptance cases
 
+2026-11-19 reset/verification execution update: see the
+[role-boundary report](../../docs/reports/identity-role-boundaries-2026-11-19.md).
+IAR-07/08 now have service regression coverage and isolated HTTP/DB checks; this
+does not mark profile-editing/email-change scenarios as implemented or passed.
+
 Baseline: owner decision 2026-11-17, [ADR 0011](../../docs/adr/0011-customer-profile-and-password-reset-roles.md), SRS ID-05/BM05/QD13–14/UC-09 and ID-03/BM04/QD10–12/UC-07. D04 restricts both profile editing and Forgot password to Customer, replacing all-role profile editing and the 2026-10-25 Admin recovery exception. These are planned G2 cases, all **Not Run**; no executable test or application behavior changes in this documentation update.
 
 Use an isolated database, local email/OIDC fixtures and a controlled clock. Prepare ACTIVE verified Customer/Admin/Staff, suspended/unverified Customers, a Google Customer without password, and a reset token issued to an Admin under the previous policy. Never send actual recovery email or modify provisioned production accounts.

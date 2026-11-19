@@ -484,7 +484,7 @@ class IdentityIntegrationTests {
         mvc.perform(get("/api/v1/tickets/mine").session(session)).andExpect(status().isForbidden());
     }
 
-    @ParameterizedTest @ValueSource(strings = {"CUSTOMER", "ADMIN"})
+    @ParameterizedTest @ValueSource(strings = {"CUSTOMER"})
     void passwordResetIsOneTimeAndRevokesExistingSession(String role) throws Exception {
         passwordSession();
         jdbc.update("update movie_app.users set role=?", role);
@@ -500,6 +500,27 @@ class IdentityIntegrationTests {
         assertEquals(accountBeforeReset.id(), identity.authenticate(email, "ChangedPassword123").id());
         assertEquals(role, identity.authenticate(email, "ChangedPassword123").role());
         mvc.perform(get("/api/v1/identity/me").session(session)).andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"ADMIN", "CINEMA_STAFF"})
+    void provisionedRolesCannotRequestResetOrRedeemAnEarlierCustomerToken(String role) throws Exception {
+        passwordSession();
+        identity.requestPasswordReset(email);
+        String oldToken = sentReset;
+        var before = identity.authenticate(email, "Password123");
+        int tokens = jdbc.queryForObject("select count(*) from movie_app.password_reset_tokens", Integer.class);
+        jdbc.update("update movie_app.users set role=? where id=?", role, before.id());
+        reset(mail);
+        var response = postJson("password-reset", Map.of("email", email), null);
+        assertEquals(200, response.getResponse().getStatus());
+        assertEquals("REQUEST_ACCEPTED", body(response).get("status").asText());
+        assertEquals(tokens, jdbc.queryForObject("select count(*) from movie_app.password_reset_tokens", Integer.class));
+        verifyNoInteractions(mail);
+        var denied = postJson("password-reset/confirm", Map.of("token", oldToken, "password", "ChangedPassword123"), null);
+        assertEquals(400, denied.getResponse().getStatus());
+        assertEquals("INVALID_RESET_TOKEN", body(denied).get("code").asText());
+        assertEquals(before.id(), identity.authenticate(email, "Password123").id());
+        assertEquals(before.passwordHash(), identity.authenticate(email, "Password123").passwordHash());
     }
 
     @Test void googleCustomerCanCreateFirstPasswordWithoutLosingGoogleIdentity() throws Exception {

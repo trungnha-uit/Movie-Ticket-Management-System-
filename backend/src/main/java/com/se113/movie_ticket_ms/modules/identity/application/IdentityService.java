@@ -71,7 +71,8 @@ public class IdentityService {
         var challenge = accounts.challenge(id).orElseThrow(IdentityService::invalidChallenge);
         var account = accounts.byId(challenge.userId()).orElseThrow(IdentityService::invalidChallenge);
         challenge = accounts.challenge(id).orElseThrow(IdentityService::invalidChallenge);
-        if (challenge.closed() || !"PENDING_VERIFICATION".equals(account.status()) || !account.email().equals(challenge.email()))
+        if (challenge.closed() || !"CUSTOMER".equals(account.role())
+                || !"PENDING_VERIFICATION".equals(account.status()) || !account.email().equals(challenge.email()))
             throw invalidChallenge();
         var now = accounts.now();
         if (!now.isBefore(challenge.expiresAt())) throw new IdentityException(400, "EXPIRED_VERIFICATION_CODE", "The verification code has expired.");
@@ -88,7 +89,8 @@ public class IdentityService {
         var challenge = accounts.challenge(id).orElseThrow(IdentityService::invalidChallenge);
         var account = accounts.byId(challenge.userId()).orElseThrow(IdentityService::invalidChallenge);
         challenge = accounts.challenge(id).orElseThrow(IdentityService::invalidChallenge);
-        if (challenge.closed() || !"PENDING_VERIFICATION".equals(account.status())) throw invalidChallenge();
+        if (challenge.closed() || !"CUSTOMER".equals(account.role())
+                || !"PENDING_VERIFICATION".equals(account.status()) || !account.email().equals(challenge.email())) throw invalidChallenge();
         var now = accounts.now();
         if (now.isBefore(challenge.createdAt().plusSeconds(60)))
             throw new IdentityException(429, "TOO_MANY_ATTEMPTS", "Wait a minute before requesting another code.");
@@ -123,7 +125,10 @@ public class IdentityService {
             accounts.linkGoogle(account.id(), subject);
             return account;
         }
-        if (accounts.byEmail(email).isPresent())
+        var matchingEmail = accounts.byEmail(email);
+        if (matchingEmail.isPresent() && !"CUSTOMER".equals(matchingEmail.get().role()))
+            throw new IdentityException(403, "ACCOUNT_UNAVAILABLE", "This account cannot sign in using Google.");
+        if (matchingEmail.isPresent())
             throw new IdentityException(409, "ACCOUNT_LINK_REQUIRED", "Sign in with your existing account before linking Google.");
         var account = accounts.create(email, null, name == null || name.isBlank() ? email : name.strip(), true, accounts.now());
         accounts.linkGoogle(account.id(), subject);
@@ -195,7 +200,7 @@ public class IdentityService {
 
     private static boolean canResetPassword(Account account) {
         return account.active() && account.emailVerifiedAt() != null
-            && Set.of("CUSTOMER", "ADMIN").contains(account.role());
+            && "CUSTOMER".equals(account.role());
     }
 
     private static String tokenHash(String token) {

@@ -44,8 +44,13 @@ public class IdentitySecurity {
             .requestCache(cache -> cache.disable())
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/v1/health", "/login", "/error", "/oauth2/authorization/google", "/login/oauth2/code/google").permitAll()
-                .requestMatchers("/api/v1/identity/csrf", "/api/v1/identity/register", "/api/v1/identity/login",
-                    "/api/v1/identity/email-verification/**", "/api/v1/identity/password-reset", "/api/v1/identity/password-reset/confirm").permitAll()
+                .requestMatchers("/api/v1/identity/csrf").permitAll()
+                // These flows start before sign-in. IdentityService validates the
+                // target account/challenge/token and restricts recovery/verification to Customers.
+                .requestMatchers(org.springframework.http.HttpMethod.POST,
+                    "/api/v1/identity/register", "/api/v1/identity/login",
+                    "/api/v1/identity/email-verification/confirm", "/api/v1/identity/email-verification/resend",
+                    "/api/v1/identity/password-reset", "/api/v1/identity/password-reset/confirm").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/booking/settings").permitAll()
                 .requestMatchers("/api/v1/ticket-validation/**").hasRole("CINEMA_STAFF")
