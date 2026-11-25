@@ -1,3 +1,8 @@
+G2 2026-11-25: V7 follows V6 and adds the RLS-protected Identity email-change
+operation results table. New empty databases use V1-V7; an installed V3-V5 bundle
+receives V6 then V7, an installed V6 receives V7 only after the documented migration
+protocol. Applied sources remain unchanged; V7 has not been applied live.
+
 # Supabase application schema
 
 Live deployment 2026-11-17: project `leucrucxpewlycahddvt` applied V3–V5 in one atomic Supabase migration, **20261117152331**, with private recovery schema and unchanged original-column fingerprints. [Deployment report](../../../../../../docs/database/supabase-deployment-2026-11-17.md) records source hashes, verification and pending integration. V1/V2 were installed manually; do not replay them or V3–V5 on this project simply because they are not individual Supabase history rows. Use new migrations for subsequent changes.

@@ -347,7 +347,7 @@
           "ECH-01–12"
         ],
         "x-role": "CUSTOMER",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g2",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -441,7 +441,7 @@
           "ECH-01–12"
         ],
         "x-role": "CUSTOMER",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g2",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -535,7 +535,7 @@
           "ECH-01–12"
         ],
         "x-role": "CUSTOMER",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g2",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }

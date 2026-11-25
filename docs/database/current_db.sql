@@ -1,6 +1,6 @@
--- Generated target schema from V1..V6; NOT an observation of the live database.
--- Run ONLY on a new empty application database. Existing V1+V2: apply V3, V4, V5, V6 in order.
--- Existing installed V3-V5 bundle: rehearse and apply V6 only; preserve existing snapshots.
+-- Generated target schema from V1..V7; NOT an observation of the live database.
+-- Run ONLY on a new empty application database. Existing V1+V2: apply V3, V4, V5, V6, V7 in order.
+-- Existing installed V3-V5 bundle: rehearse and apply V6 then V7; preserve existing snapshots.
 -- Original context-only export is preserved in current_db.before-alignment.sql.
 -- Source of truth: backend/src/main/resources/db/migration/*.sql.
 -- Regenerate: node tests/test-data/build-database-schema.mjs
@@ -1979,4 +1979,21 @@ ALTER TABLE showtimes ADD CONSTRAINT showtime_finite_schedule_times
 -- Existing numeric-domain checks reject nonintegral/unrepresentable settings.
 -- Existing trigger arithmetic raises timestamp-out-of-range and aborts the
 -- complete creation transaction. Do not suppress, truncate or clamp that error.
+COMMIT;
+
+-- ===== V7__email_change_operations.sql =====
+-- G2 durable Customer email-change retry results. Apply once after V6.
+BEGIN;
+CREATE TABLE movie_app.email_change_operations (
+    user_id uuid NOT NULL REFERENCES movie_app.users(id),
+    operation_key uuid NOT NULL,
+    operation text NOT NULL CHECK (operation IN ('REQUEST', 'CONFIRM', 'RESEND')),
+    payload_hash text NOT NULL CHECK (btrim(payload_hash) <> ''),
+    result jsonb NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY (user_id, operation_key)
+);
+ALTER TABLE movie_app.email_change_operations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON movie_app.email_change_operations FROM PUBLIC;
+-- No browser grants/policies: only the configured trusted backend database role.
 COMMIT;

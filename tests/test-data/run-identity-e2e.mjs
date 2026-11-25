@@ -31,12 +31,14 @@ try {
   console.log('Preparing isolated browser database and local Identity fixtures...');
   // Separate from identity_tests: backend integration tests may reset that database.
   const psql = ['exec', 'movie-ticket-identity-tests', 'psql', '-U', 'identity_tests'];
-  const exists = execFileSync('docker', [...psql, '-d', 'identity_tests', '-tAc', "select 1 from pg_database where datname='identity_browser_tests'"], { encoding: 'utf8', windowsHide: true }).trim();
-  if (!exists) execFileSync('docker', [...psql, '-d', 'identity_tests', '-c', 'create database identity_browser_tests'], { windowsHide: true });
-  const schema = execFileSync('docker', [...psql, '-d', 'identity_browser_tests', '-tAc', "select 1 from pg_namespace where nspname='movie_app'"], { encoding: 'utf8', windowsHide: true }).trim();
-  if (!schema) execFileSync('docker', ['exec', '-i', 'movie-ticket-identity-tests', 'psql', '-U', 'identity_tests', '-d', 'identity_browser_tests', '-v', 'ON_ERROR_STOP=1'], {
-    input: await readFile(join(root, 'backend/src/main/resources/db/migration/V1__movie_ticket_schema.sql')), windowsHide: true,
+  const exists = execFileSync('docker', [...psql, '-d', 'identity_tests', '-tAc', "select 1 from pg_database where datname='g2_identity_browser_tests'"], { encoding: 'utf8', windowsHide: true }).trim();
+  if (!exists) execFileSync('docker', [...psql, '-d', 'identity_tests', '-c', 'create database g2_identity_browser_tests'], { windowsHide: true });
+  const schema = execFileSync('docker', [...psql, '-d', 'g2_identity_browser_tests', '-tAc', "select 1 from pg_namespace where nspname='movie_app'"], { encoding: 'utf8', windowsHide: true }).trim();
+  if (!schema) execFileSync('docker', ['exec', '-i', 'movie-ticket-identity-tests', 'psql', '-U', 'identity_tests', '-d', 'g2_identity_browser_tests', '-v', 'ON_ERROR_STOP=1'], {
+    input: await readFile(join(root, 'docs/database/current_db.sql')), windowsHide: true,
   });
+  const installed = execFileSync('docker', [...psql, '-d', 'g2_identity_browser_tests', '-tAc', "select to_regclass('movie_app.email_change_operations')"], { encoding: 'utf8', windowsHide: true }).trim();
+  if (!installed) throw new Error('G2 browser test database must contain V7; rehearse an upgrade separately.');
   closeFixture = await startIdentityFixture();
   const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', process.platform === 'win32' ? 'java.exe' : 'java') : 'java';
   const backend = await launch(java, ['-Duser.timezone=UTC', '-jar', 'target/demo-0.0.1-SNAPSHOT.jar',
@@ -55,7 +57,7 @@ try {
     '--spring.security.oauth2.client.provider.google.jwk-set-uri=http://127.0.0.1:19090/jwks',
     '--spring.security.oauth2.client.provider.google.user-info-uri=http://127.0.0.1:19090/userinfo'], {
       cwd: join(root, 'backend'), env: { ...process.env,
-        TEST_DB_URL: 'jdbc:postgresql://127.0.0.1:15432/identity_browser_tests', TEST_DB_USER: 'identity_tests', TEST_DB_PASSWORD: 'identity_tests_local_only' },
+        TEST_DB_URL: 'jdbc:postgresql://127.0.0.1:15432/g2_identity_browser_tests', TEST_DB_USER: 'identity_tests', TEST_DB_PASSWORD: 'identity_tests_local_only' },
     }, 'backend.log');
   await ready('http://127.0.0.1:18080/api/v1/health', backend);
   console.log('Identity backend is ready. Starting Vite...');

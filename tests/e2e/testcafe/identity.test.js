@@ -164,3 +164,33 @@ test('Email collision requires password sign-in and explicit Google link', async
   await approveGoogle(t, email);
   await t.expect(location()).eql(`${base}/`).expect((await sessionUser()).status).eql(200);
 });
+
+
+test('Profile links Google then verifies a new email while keeping Customer identity', async t => {
+  const email = uniqueEmail(), target = uniqueEmail();
+  await register(t, email);
+  await t.navigateTo(`${base}/login`).typeText('#auth-email', email).typeText('#auth-password', 'Password123').click(submit)
+    .expect(location()).eql(`${base}/`);
+  const before = await sessionUser();
+  await t.navigateTo(`${base}/account`).click(Selector('button').withText('Link Google'));
+  await approveGoogle(t, email);
+  await t.expect(location()).eql(`${base}/account?googleLink=success`)
+    .expect(Selector('[role="status"]').withText('Google linked successfully').exists).ok()
+    .typeText('#new-email', target).click(Selector('button').withText('Send email change code'))
+    .expect(Selector('[role="status"]').withText('current email remains active').exists).ok()
+    .expect(Selector('#profile-email').value).eql(email);
+  const inbox = await t.request(`http://127.0.0.1:19090/mail?email=${encodeURIComponent(target)}`);
+  await t.expect(inbox.body.code).match(/^[0-9]{6}$/);
+  for (let i = 0; i < 6; i++) await t.typeText(`#verification-digit-${i + 1}`, inbox.body.code[i], { replace: true });
+  await t.click(Selector('button').withText('Verify new email'))
+    .expect(Selector('[role="status"]').withText('verified email has been changed').exists).ok()
+    .expect(Selector('#profile-email').value).eql(target);
+  const changed = await sessionUser();
+  await t.expect(changed.body.user.id).eql(before.body.user.id).expect(changed.body.user.email).eql(target)
+    .click(Selector('button').withText('Sign out'));
+  await t.navigateTo(`${base}/login`).click(googleButton);
+  await approveGoogle(t, email);
+  await t.expect(location()).eql(`${base}/`);
+  const restored = await sessionUser();
+  await t.expect(restored.body.user.id).eql(before.body.user.id).expect(restored.body.user.email).eql(target);
+});

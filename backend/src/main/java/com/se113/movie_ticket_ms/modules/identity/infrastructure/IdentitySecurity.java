@@ -52,6 +52,7 @@ public class IdentitySecurity {
                     "/api/v1/identity/email-verification/confirm", "/api/v1/identity/email-verification/resend",
                     "/api/v1/identity/password-reset", "/api/v1/identity/password-reset/confirm").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                .requestMatchers("/api/v1/identity/email-change", "/api/v1/identity/email-change/**").hasRole("CUSTOMER")
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/booking/settings").permitAll()
                 .requestMatchers("/api/v1/ticket-validation/**").hasRole("CINEMA_STAFF")
                 .anyRequest().authenticated())
@@ -101,7 +102,7 @@ public class IdentitySecurity {
                 .userInfoEndpoint(info -> info.oidcUserService(google))
                 .successHandler((request, response, auth) -> {
                     String path = GoogleAuthorizationRequests.safeReturnTo((String) request.getAttribute(GoogleAuthorizationRequests.RETURN_TO));
-                    response.sendRedirect(publicOrigin + (request.getAttribute(GoogleAuthorizationRequests.LINK_ACCOUNT) != null
+                    response.sendRedirect(publicOrigin + (request.getAttribute(GoogleAuthorizationRequests.LINK_ACCOUNT) != null && "/account".equals(path)
                         ? "/account?googleLink=success" : path));
                 })
                 .failureHandler((request, response, ex) -> {

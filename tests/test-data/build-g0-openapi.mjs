@@ -119,6 +119,10 @@ for (const path of ['/api/v1/admin/settings','/api/v1/booking/settings']) {
 op('/api/v1/identity/email-change','post','requestEmailChange','Identity','CUSTOMER','EmailChangeInput','EmailChangeChallenge','Active verified Customer only. Six-digit code to unique new target email, hashed purpose/principal/target-bound evidence, 10-minute lifetime and maximum five wrong attempts. Current verified email stays active until commit. Mail failure cannot claim sent or invalidate an earlier usable challenge.',{key:true,status:201});
 op('/api/v1/identity/email-change/confirm','post','confirmEmailChange','Identity','CUSTOMER','EmailChangeConfirm','EmailChanged','One-time code, server expiry and attempts; atomically recheck target uniqueness and replace email. Preserve Customer/provider/Booking/Ticket IDs, refresh current session, revoke other sessions and all old reset tokens. No automatic provider-email relinking.',{key:true});
 op('/api/v1/identity/email-change/resend','post','resendEmailChange','Identity','CUSTOMER','EmailChangeResend','EmailChangeChallenge','Resend after 60 seconds; new six-digit code and 10-minute expiry, up to five wrong attempts; supersede old code only after successful dispatch. Purpose-bound to same principal/new email; no registration/reset challenge substitution.',{key:true});
+for (const path of ['/api/v1/identity/email-change','/api/v1/identity/email-change/confirm','/api/v1/identity/email-change/resend']) {
+  paths[path].post['x-implementation-status']='implemented-g2';
+}
+
 op('/api/v1/movies','get','findMovies','Catalog','PUBLIC',null,'MoviePage','Active catalog; availability by Location is derived from Showtimes.',{page:true,queryParams:[query('search',str),query('locationId',uuid),query('genre',str)]});
 op('/api/v1/movies/{movieId}','get','movieDetails','Catalog','PUBLIC',null,'Movie','Normal active Movie details; unknown Movie 404. Archived historical references use authenticated purchase contracts.');
 op('/api/v1/admin/movies/{movieId}','patch','editMovie','Catalog','ADMIN','MovieUpdate','Movie','Preserve historical purchase snapshots; existing Movie list/create/poster endpoints remain unchanged.');

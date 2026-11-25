@@ -1,3 +1,7 @@
+G2 delivery 2026-11-25: Customer-only profile editing, Profile Google link and
+verified email change are implemented. V7 adds durable actor/key retry results;
+the backend requires the V3 reset-revocation column. See [G2 evidence](../reports/g2-implementation.md).
+
 # Identity backend
 
 Identity implements ID-01, ID-02, ID-04 and the backend password-reset flow in ID-03.
@@ -10,7 +14,7 @@ and G2 for remaining self-service UI/profile/email work.
 It uses the existing `movie_app.users`, `user_identities`, `email_verifications`
 and `password_reset_tokens` tables. No schema migration is applied by startup.
 Profile name/phone read/update endpoints are described in [Customer account](customer-account.md).
-Verified email-change endpoints remain outside this implementation.
+Verified email-change endpoints are implemented by G2; see [email change](email-change.md).
 
 ## Google activation and linking
 

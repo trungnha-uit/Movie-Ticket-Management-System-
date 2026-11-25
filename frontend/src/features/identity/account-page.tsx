@@ -17,6 +17,7 @@ import {
 	UserRound,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import EmailChange from "./email-change";
 import GoogleLink from "./google-link";
 import SiteHeader from "../../site-header";
 import {
@@ -472,6 +473,7 @@ export default function AccountPage() {
 									)}
 								</form>
 							)}
+							{customer && <EmailChange onChanged={email => setProfile(value => value ? { ...value, email } : value)} />}
 							{customer && <GoogleLink />}
 						</section>
 						{customer && (

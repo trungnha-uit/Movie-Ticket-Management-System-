@@ -106,23 +106,23 @@ public class IdentityRepository {
     }
 
     public void resetToken(UUID userId, String email, String hash, Instant now) {
-        jdbc.update("update movie_app.password_reset_tokens set consumed_at = ? where user_id = ? and consumed_at is null",
+        jdbc.update("update movie_app.password_reset_tokens set revoked_at = ? where user_id = ? and consumed_at is null and revoked_at is null",
             java.sql.Timestamp.from(now), userId);
         jdbc.update("""
-            insert into movie_app.password_reset_tokens(user_id, verified_email_snapshot, token_hash, expires_at)
-            values (?, ?, ?, ?)
-            """, userId, email, hash, java.sql.Timestamp.from(now.plusSeconds(1800)));
+            insert into movie_app.password_reset_tokens(user_id, verified_email_snapshot, token_hash, expires_at, created_at)
+            values (?, ?, ?, ?, ?)
+            """, userId, email, hash, java.sql.Timestamp.from(now.plusSeconds(1800)), java.sql.Timestamp.from(now));
     }
 
     public Optional<Reset> reset(String hash) {
-        return jdbc.query("select * from movie_app.password_reset_tokens where token_hash = ?", (rs, n) ->
+        return jdbc.query("select * from movie_app.password_reset_tokens where token_hash = ? and revoked_at is null", (rs, n) ->
             new Reset(rs.getObject("user_id", UUID.class), rs.getString("verified_email_snapshot"),
                 instant(rs, "expires_at"), rs.getTimestamp("consumed_at") != null), hash).stream().findFirst();
     }
 
     public void changePassword(UUID id, String password, Instant now) {
         jdbc.update("update movie_app.users set password_hash = ? where id = ?", password, id);
-        jdbc.update("update movie_app.password_reset_tokens set consumed_at = ? where user_id = ? and consumed_at is null",
+        jdbc.update("update movie_app.password_reset_tokens set consumed_at = ? where user_id = ? and consumed_at is null and revoked_at is null and expires_at > clock_timestamp()",
             java.sql.Timestamp.from(now), id);
     }
 

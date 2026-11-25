@@ -1,3 +1,10 @@
+G2 update 2026-11-25: **V7** adds Identity-owned `email_change_operations` with
+actor/key uniqueness and RLS. The generated empty target includes V1-V7, 43 tables.
+Installed V3-V5 bundles require V6 then V7 after inspection/backup/rehearsal; installed
+V6 requires V7 only. Neither V6 nor V7 is deployed live by G2. No applied migration
+is changed. [Email-change design](../design/email-change.md) documents the runtime contract.
+Earlier V6/42-table counts below describe that delivery's baseline.
+
 # Database alignment with SRS and D01–D10
 
 G1 application update 2026-11-19: [settings contract](../design/booking-settings.md)

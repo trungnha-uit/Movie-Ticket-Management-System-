@@ -138,6 +138,9 @@ class IdentityIntegrationTests {
         var constraint = jdbc.queryForObject("select pg_get_constraintdef(oid) from pg_constraint where conrelid = 'movie_app.users'::regclass and conname = 'users_status_check'", String.class);
         if (!constraint.contains("SUSPENSE"))
             jdbc.execute(new ClassPathResource("db/migration/V2__account_suspense_status.sql").getContentAsString(StandardCharsets.UTF_8));
+        // These legacy Identity scenarios run on V1/V2; include reset revocation storage
+        // used by the current repository. Full G2 migration tests use their own database.
+        jdbc.execute("alter table movie_app.password_reset_tokens add column if not exists revoked_at timestamptz");
     }
 
     @BeforeEach
@@ -359,7 +362,7 @@ class IdentityIntegrationTests {
         assertTrue(collision.getResponse().getRedirectedUrl().contains("ACCOUNT_LINK_REQUIRED"));
         assertEquals(0, jdbc.queryForObject("select count(*) from movie_app.user_identities", Integer.class));
         var linked = callback(startGoogle(session, "link", "/movie-list"));
-        assertEquals("http://localhost:5173/account?googleLink=success", linked.getResponse().getRedirectedUrl());
+        assertEquals("http://localhost:5173/movie-list", linked.getResponse().getRedirectedUrl());
         assertEquals(id, jdbc.queryForObject("select user_id from movie_app.user_identities", UUID.class));
         assertEquals(1, jdbc.queryForObject("select count(*) from movie_app.users", Integer.class));
     }
