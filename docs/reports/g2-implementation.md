@@ -23,3 +23,10 @@ Existing backend guards reject provisioned-role email collisions, new links and
 legacy provider links. Added explicit-link replay coverage for legacy Admin/Staff
 subjects and browser assertions that neither role has a Google action. Retained
 password workspace and Customer provider-subject identity regressions.
+
+## Requirement 4: Registration verification target authorization
+
+Existing POST-only public allowlist remains limited to registration confirm/resend;
+email change stays authenticated. Extended service coverage to both ACTIVE and
+PENDING_VERIFICATION provisioned-role challenges: neither resend nor confirmation
+sends mail or activates an account. Public routing never replaces target-role checks.
