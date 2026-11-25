@@ -265,4 +265,46 @@ class EmailChangesIntegrationTests {
         identity.resetPassword(resetToken, "ChangedPassword123");
         assertNotEquals(identity.current(actor).updatedAt(), completion.account().updatedAt());
     }
+
+    @ParameterizedTest @ValueSource(strings = {"ADMIN", "CINEMA_STAFF"})
+    void fullSchemaDeniesProvisionedRecoveryAndLegacyTokenWithoutMutatingSession(String role) throws Exception {
+        UUID actor = customer("provisioned@example.test");
+        identity.requestPasswordReset(email(actor));
+        String legacy = resetToken;
+        jdbc.update("update movie_app.users set role=? where id=?", role, actor);
+        var before = identity.current(actor);
+        var session = login(email(actor));
+        int tokens = jdbc.queryForObject("select count(*) from movie_app.password_reset_tokens", Integer.class);
+        clearInvocations(mail);
+        assertEquals(200, post("password-reset", Map.of("email", email(actor)), null, null).getResponse().getStatus());
+        var denied = post("password-reset/confirm", Map.of("token", legacy, "password", "ChangedPassword123"), null, null);
+        assertEquals(400, denied.getResponse().getStatus());
+        assertEquals("INVALID_RESET_TOKEN", body(denied).get("code").asText());
+        assertEquals(tokens, jdbc.queryForObject("select count(*) from movie_app.password_reset_tokens", Integer.class));
+        verifyNoInteractions(mail);
+        assertEquals(before, identity.current(actor));
+        mvc.perform(get("/api/v1/identity/me").session(session)).andExpect(status().isOk());
+        for (String path : new String[]{"email-change", "email-change/confirm", "email-change/resend"}) {
+            assertEquals(403, post(path, Map.of("newEmail", "new@example.test", "challengeId", UUID.randomUUID(), "code", "123456"), session, UUID.randomUUID()).getResponse().getStatus());
+        }
+        assertEquals(403, post("profile", Map.of("fullName", "Forbidden", "phone", ""), session, null).getResponse().getStatus());
+    }
+
+    @Test void replacementCustomerRecoveryRevokesPreviousTokenAndUsesExactThirtyMinutes() throws Exception {
+        UUID actor = customer("customer@example.test");
+        var session = login(email(actor));
+        identity.requestPasswordReset(email(actor));
+        String first = resetToken;
+        identity.requestPasswordReset(email(actor));
+        String second = resetToken;
+        assertNotEquals(first, second);
+        assertThrows(IdentityException.class, () -> identity.resetPassword(first, "ChangedPassword123"));
+        assertEquals(2, jdbc.queryForObject("select count(*) from movie_app.password_reset_tokens where expires_at=created_at+interval '30 minutes'", Integer.class));
+        identity.resetPassword(second, "ChangedPassword123");
+        assertThrows(IdentityException.class, () -> identity.resetPassword(second, "AnotherPassword123"));
+        assertEquals(actor, identity.authenticate(email(actor), "ChangedPassword123").id());
+        assertTrue(identity.current(actor).passwordHash().startsWith("$2"));
+        mvc.perform(get("/api/v1/identity/me").session(session)).andExpect(status().isUnauthorized());
+    }
+
 }

@@ -62,3 +62,12 @@ purchase and historical ticket/QR snapshots remain byte-for-byte equivalent
 across email verification. Existing HTTP coverage checks the old email before
 confirmation, refreshed initiating session, rejected other session and old reset
 link, and unchanged Google-subject identity after the change.
+
+## Requirement 7: Customer-only password recovery
+
+Retained existing Customer-only `canResetPassword` checks at request/redemption.
+Added full V1-V7 HTTP/DB regressions for Admin/Staff requests and earlier Customer
+tokens after trusted fixture role changes: no new mail/token/password/account/session
+mutation. Added replacement-token revocation, exact 30-minute timestamp, one-time
+redemption, BCrypt and old-session denial against current constraints. The prior
+G2.5 persistence fix makes these flows compatible with the installed V3 guard.
