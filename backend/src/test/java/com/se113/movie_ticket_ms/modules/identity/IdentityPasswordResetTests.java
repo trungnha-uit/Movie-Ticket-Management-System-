@@ -110,6 +110,19 @@ class IdentityPasswordResetTests {
         verifyNoInteractions(mail);
     }
 
+    @ParameterizedTest @ValueSource(longs = {1799, 1800, 1801})
+    void customerResetUsesStrictThirtyMinuteExpiry(long elapsedSeconds) {
+        var customer = account("ACTIVE");
+        prepareReset(customer, EMAIL, Instant.EPOCH.plusSeconds(1800), false);
+        when(accounts.now()).thenReturn(Instant.EPOCH.plusSeconds(elapsedSeconds));
+        if (elapsedSeconds < 1800) {
+            identity.resetPassword("opaque-test-token", "ChangedPassword123");
+            verify(accounts).changePassword(eq(customer.id()), any(), eq(Instant.EPOCH.plusSeconds(elapsedSeconds)));
+        } else {
+            assertInvalidReset();
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"ADMIN", "CINEMA_STAFF", "UNKNOWN"})
     void unsupportedRoleCannotRedeemEvenAnUnexpiredReset(String role) {

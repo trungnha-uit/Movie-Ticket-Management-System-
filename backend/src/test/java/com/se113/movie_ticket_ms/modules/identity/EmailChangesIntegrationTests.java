@@ -307,4 +307,54 @@ class EmailChangesIntegrationTests {
         mvc.perform(get("/api/v1/identity/me").session(session)).andExpect(status().isUnauthorized());
     }
 
+    @Test void concurrentResendAndConfirmLeaveOneCoherentChallengeAndEmail() throws Exception {
+        UUID actor = customer("old@example.test");
+        var challenge = changes.request(actor, UUID.randomUUID(), "new@example.test");
+        String originalCode = codes.get(challenge.targetEmail());
+        age(challenge.challengeId());
+        var barrier = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var confirm = pool.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                try { changes.confirm(actor, UUID.randomUUID(), challenge.challengeId(), originalCode); return true; }
+                catch (IdentityException closed) { assertEquals("INVALID_VERIFICATION_CODE", closed.code()); return false; }
+            });
+            var resend = pool.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                try { return changes.resend(actor, UUID.randomUUID(), challenge.challengeId()); }
+                catch (IdentityException closed) { assertEquals("INVALID_VERIFICATION_CODE", closed.code()); return null; }
+            });
+            boolean confirmed = confirm.get(15, TimeUnit.SECONDS);
+            var replacement = resend.get(15, TimeUnit.SECONDS);
+            assertEquals(confirmed, replacement == null);
+            if (confirmed) assertEquals("new@example.test", email(actor));
+            else {
+                assertEquals("old@example.test", email(actor));
+                changes.confirm(actor, UUID.randomUUID(), replacement.challengeId(), codes.get(replacement.targetEmail()));
+            }
+        }
+        assertEquals(1, jdbc.queryForObject("select count(*) from movie_app.email_verifications where purpose='EMAIL_CHANGE' and consumed_at is not null", Integer.class));
+        assertEquals(0, jdbc.queryForObject("select count(*) from movie_app.email_verifications where purpose='EMAIL_CHANGE' and consumed_at is null and superseded_at is null", Integer.class));
+    }
+
+    @Test void duplicateConcurrentRequestSendsOneMailAndStoresNoPlaintextCode() throws Exception {
+        UUID actor = customer("old@example.test"), key = UUID.randomUUID();
+        var barrier = new CyclicBarrier(2);
+        clearInvocations(mail);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<EmailChanges.Challenge> action = () -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return changes.request(actor, key, "new@example.test");
+            };
+            var first = pool.submit(action); var second = pool.submit(action);
+            assertEquals(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS));
+        }
+        verify(mail, times(1)).verification(eq("new@example.test"), anyString());
+        String evidence = jdbc.queryForObject("select token_hash from movie_app.email_verifications where user_id=? and purpose='EMAIL_CHANGE'", String.class, actor);
+        String fingerprint = jdbc.queryForObject("select payload_hash from movie_app.email_change_operations where user_id=?", String.class, actor);
+        assertTrue(evidence.startsWith("$2")); assertTrue(fingerprint.startsWith("$2"));
+        assertNotEquals(codes.get("new@example.test"), evidence);
+        String result = jdbc.queryForObject("select result::text from movie_app.email_change_operations where user_id=?", String.class, actor);
+        assertFalse(result.contains("\"code\""));
+    }
 }

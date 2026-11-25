@@ -57,7 +57,7 @@ application or using a database:
 npm.cmd run test:e2e:browser
 ```
 
-### Identity: five workflows
+### Identity workflows
 
 Start Docker Desktop and prepare the test PostgreSQL container and backend JAR
 as described in [Identity setup](../design/identity.md). If the container already
@@ -72,9 +72,11 @@ npm.cmd run test:e2e:identity
 ```
 
 The runner starts its own backend, Vite and fake Google/Resend services. It uses a
-separate browser-test database, never live Google or email credentials. The five
-workflows cover email registration/verification/session/logout, invalid login,
-verified Google registration, unverified Google rejection and explicit Google linking.
+separate browser-test database, never live Google or email credentials. The workflows cover registration/verification/session/logout, password recovery,
+Google registration/linking, verified email change, callback failure recovery and
+provisioned-role boundaries. The runner uses `g2_identity_browser_tests`, installs
+the V1-V7 generated target only if empty, requires V7 on reuse, and seeds two
+synthetic provisioned users with local-only test passwords.
 
 Default browser: `chrome:headless`. To see the browser, set this before running
 the browser check or Identity runner:
@@ -186,3 +188,33 @@ classes run only with the exact loopback URL and recreate only that test schema.
 Without it they are skipped; a skip is not a pass. The UI suite mocks HTTP; the
 native HTTP integration test uses real Spring Security/services/JDBC. Logs and
 screenshots remain ignored. See `tests/traceability/g1-settings.md` for scope.
+
+## G2 Identity native and UI regression
+
+Use only the isolated `movie-ticket-identity-tests` PostgreSQL container. Create
+`g2_tests` once alongside the existing `identity_tests` database:
+
+```powershell
+docker start movie-ticket-identity-tests
+docker exec movie-ticket-identity-tests psql -U identity_tests -d identity_tests -c "create database g2_tests"
+$env:G2_TEST_DB_URL = 'jdbc:postgresql://127.0.0.1:15432/g2_tests'
+$env:TEST_DB_URL = 'jdbc:postgresql://127.0.0.1:15432/identity_tests'
+$env:TEST_DB_USER = 'identity_tests'
+$env:TEST_DB_PASSWORD = 'identity_tests_local_only'
+Push-Location backend
+.\mvnw.cmd '-DargLine=-Duser.timezone=UTC' '-Dtest=EmailChanges*Tests,Identity*Tests,GoogleReturnNavigationTests,ResendIdentityMailTests' package
+Pop-Location
+$env:PAGE_TEST_SUITES = 'account,email-change,account-session'
+npm.cmd run test:e2e:pages
+npm.cmd run test:e2e:identity
+Remove-Item Env:PAGE_TEST_SUITES
+```
+
+Skip `create database` on reuse. EmailChangesIntegrationTests initializes V1-V7 only
+when `g2_tests` has no application schema, and requires the V7 table on reuse. It
+truncates synthetic data only in that exact guarded test database. Legacy Identity
+integration uses its separate V1/V2 fixture plus reset-revocation storage. Browser
+integration uses a third database, so native fixture resets cannot affect it.
+UTC avoids the unsupported Java `Asia/Saigon` alias in the Alpine test server;
+business deadlines remain authoritative server instants. [G2 mapping](../../tests/traceability/g2-identity.md)
+separates native/clock checks, mocked UI, local provider fixtures and live Not Run.

@@ -39,6 +39,13 @@ try {
   });
   const installed = execFileSync('docker', [...psql, '-d', 'g2_identity_browser_tests', '-tAc', "select to_regclass('movie_app.email_change_operations')"], { encoding: 'utf8', windowsHide: true }).trim();
   if (!installed) throw new Error('G2 browser test database must contain V7; rehearse an upgrade separately.');
+  execFileSync('docker', [...psql, '-d', 'g2_identity_browser_tests', '-v', 'ON_ERROR_STOP=1', '-c', `
+    create extension if not exists pgcrypto with schema extensions;
+    insert into movie_app.users(email,password_hash,full_name,role,status,email_verified_at)
+      values ('g2-admin@example.test',extensions.crypt('G2BrowserTests2026!',extensions.gen_salt('bf')),'G2 Admin','ADMIN','ACTIVE',now()),
+             ('g2-staff@example.test',extensions.crypt('G2BrowserTests2026!',extensions.gen_salt('bf')),'G2 Staff','CINEMA_STAFF','ACTIVE',now())
+      on conflict(email) do update set password_hash=excluded.password_hash,status='ACTIVE',email_verified_at=now();
+  `], { windowsHide: true, stdio: ['ignore','ignore','pipe'] });
   closeFixture = await startIdentityFixture();
   const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', process.platform === 'win32' ? 'java.exe' : 'java') : 'java';
   const backend = await launch(java, ['-Duser.timezone=UTC', '-jar', 'target/demo-0.0.1-SNAPSHOT.jar',

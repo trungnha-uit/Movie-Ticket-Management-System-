@@ -5,7 +5,7 @@
 IAR-07/08 now have service regression coverage and isolated HTTP/DB checks; this
 does not mark profile-editing/email-change scenarios as implemented or passed.
 
-Baseline: owner decision 2026-11-17, [ADR 0011](../../docs/adr/0011-customer-profile-and-password-reset-roles.md), SRS ID-05/BM05/QD13–14/UC-09 and ID-03/BM04/QD10–12/UC-07. D04 restricts both profile editing and Forgot password to Customer, replacing all-role profile editing and the 2026-10-25 Admin recovery exception. These are planned G2 cases, all **Not Run**; no executable test or application behavior changes in this documentation update.
+Baseline: owner decision 2026-11-17, [ADR 0011](../../docs/adr/0011-customer-profile-and-password-reset-roles.md), SRS ID-05/BM05/QD13–14/UC-09 and ID-03/BM04/QD10–12/UC-07. D04 restricts both profile editing and Forgot password to Customer, replacing all-role profile editing and the 2026-10-25 Admin recovery exception. Current G2 implementation/execution is recorded by layer in [G2 traceability](../traceability/g2-identity.md); the original case specifications below remain stable. Do not infer every variant passed from a case-family mapping.
 
 Use an isolated database, local email/OIDC fixtures and a controlled clock. Prepare ACTIVE verified Customer/Admin/Staff, suspended/unverified Customers, a Google Customer without password, and a reset token issued to an Admin under the previous policy. Never send actual recovery email or modify provisioned production accounts.
 

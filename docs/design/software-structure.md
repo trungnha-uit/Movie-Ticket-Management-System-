@@ -2,6 +2,13 @@
 
 Status: approved
 
+G2 application delivery 2026-11-25: Identity enforces Customer-only profile/recovery
+and exposes the three verified-email-change operations with V7 retry results.
+Customer Profile includes explicit Google linking and email verification; provisioned
+roles retain password workspace access. [G2 delivery](../reports/g2-implementation.md)
+and [case/layer mapping](../../tests/traceability/g2-identity.md) record isolated
+verification and live rollout/provider limits. No module ownership changes.
+
 G1 application delivery 2026-11-19: Booking owns the implemented `BookingSettings`
 contract and Admin GET/PUT `/api/v1/admin/settings`, with strict positive-int32
 values, CSRF, immutable version audit and optimistic conflict handling. The shared

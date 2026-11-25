@@ -51,8 +51,9 @@ only eligible ACTIVE verified Customers may use Forgot password; Admin/Staff can
 receive or redeem reset tokens. A generic request acknowledgement is not evidence
 of email delivery or role eligibility. Only Customer has self-service name/phone
 editing; remove Admin/Staff Edit profile actions/forms and reject their profile
-mutations server-side. Current application/test sources still require G2 alignment;
-this target does not change request/response fields or add role-specific error codes.
+mutations server-side. G2 now implements these boundaries;
+[G2 execution](../reports/g2-implementation.md) records the tested layers.
+This policy does not add role-specific recovery error codes.
 
 Registration UI validates email, nonblank name, password confirmation, acceptance of terms, and password guidance (at least eight characters including a number). The backend validates these rules independently. Login does not apply new-password rules to existing credentials. Legal-policy panels are placeholders until the project publishes its policies.
 

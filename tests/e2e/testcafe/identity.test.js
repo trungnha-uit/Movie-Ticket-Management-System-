@@ -8,6 +8,26 @@ const googleButton = Selector('.auth-providers button').withText('Google');
 const submit = Selector('button[type="submit"]');
 const error = Selector('.auth-error');
 const uniqueEmail = () => `browser-${Date.now()}-${Math.floor(Math.random() * 100000)}@example.test`;
+// ClientFunction must return a browser Promise directly; async transpilation
+// introduces module-scoped helpers that cannot be serialized into the browser.
+const provisionedMutations = ClientFunction(function (accountEmail) {
+  return fetch('/api/v1/identity/csrf').then(function (response) { return response.json(); }).then(function (csrf) {
+    function call(path, body, key) {
+      var headers = {'Content-Type':'application/json','X-CSRF-TOKEN':csrf.token};
+      if (key) headers['Idempotency-Key'] = key;
+      return fetch('/api/v1/identity/' + path, {method:'POST',headers:headers,body:JSON.stringify(body)});
+    }
+    return call('password-reset', {email:accountEmail}).then(function (recovery) {
+      return call('email-change', {newEmail:'forbidden@example.test'}, crypto.randomUUID()).then(function (change) {
+        return call('profile', {fullName:'Forbidden',phone:''}).then(function (profile) {
+          return call('logout', {}).then(function () {
+            return {profile:profile.status,change:change.status,recovery:recovery.status};
+          });
+        });
+      });
+    });
+  });
+});
 
 fixture('Identity backend and Google login').page(`${base}/login`);
 
@@ -194,3 +214,44 @@ test('Profile links Google then verifies a new email while keeping Customer iden
   const restored = await sessionUser();
   await t.expect(restored.body.user.id).eql(before.body.user.id).expect(restored.body.user.email).eql(target);
 });
+
+
+test('Profile recovers Google email mismatch, cancellation and invalid state', async t => {
+  const email = uniqueEmail();
+  await register(t, email);
+  await t.navigateTo(`${base}/login`).typeText('#auth-email', email).typeText('#auth-password', 'Password123').click(submit)
+    .expect(location()).eql(`${base}/`);
+  const before = await sessionUser();
+  await t.navigateTo(`${base}/account`).click(Selector('button').withText('Link Google'));
+  await approveGoogle(t, uniqueEmail());
+  await t.expect(location()).eql(`${base}/account?googleLinkError=GOOGLE_EMAIL_MISMATCH`)
+    .expect(Selector('[role="alert"]').withText('current verified email').exists).ok()
+    .click(Selector('button').withText('Link Google'))
+    .click('#fixture-cancel')
+    .expect(Selector('[role="alert"]').withText('cancelled, expired').exists).ok()
+    .click(Selector('button').withText('Link Google'));
+  await t.expect(Selector('#fixture-email').exists).ok();
+  await t.navigateTo(`${base}/login/oauth2/code/google?code=invalid&state=expired`)
+    .expect(Selector('[role="alert"]').withText('cancelled, expired').exists).ok();
+  await t.expect((await sessionUser()).body.user.id).eql(before.body.user.id);
+});
+
+for (const [role, email] of [['ADMIN','g2-admin@example.test'], ['CINEMA_STAFF','g2-staff@example.test']]) {
+  test(`${role} password workspace works while profile, email change, recovery and Google remain denied`, async t => {
+    await t.typeText('#auth-email', email).typeText('#auth-password', 'G2BrowserTests2026!').click(submit);
+    await t.expect(location()).eql(role === 'ADMIN' ? `${base}/admin` : `${base}/`);
+    await t.expect((await sessionUser()).body.user.role).eql(role);
+    await t.navigateTo(`${base}/account`)
+      .expect(Selector('#profile-name').exists).notOk()
+      .expect(Selector('section[aria-label="Change email"]').exists).notOk()
+      .expect(Selector('button').withText('Link Google').exists).notOk();
+    const denied = await provisionedMutations(email);
+    await t.expect(denied).eql({profile:403,change:403,recovery:200}).navigateTo(`${base}/login`).click(googleButton);
+    await approveGoogle(t, email);
+    await t.expect(error.innerText).contains('cannot sign in using Google')
+      .expect(submit.innerText).notContains('LINK GOOGLE')
+      .expect((await sessionUser()).status).eql(401);
+    const inbox = await t.request(`http://127.0.0.1:19090/mail?email=${encodeURIComponent(email)}`);
+    await t.expect(inbox.body.code).eql(null).expect(inbox.body.resetLink).eql(null);
+  });
+}

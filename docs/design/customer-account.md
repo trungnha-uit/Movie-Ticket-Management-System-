@@ -12,8 +12,8 @@ with their current page preserved as the return destination. Target decision
 Admin and Cinema Staff menus have no Edit profile action, and direct navigation
 must not provide them an editable profile form. Session identity may still support
 their role display and workspace navigation; Admin retains its dashboard link
-(`/admin`). The current code still exposes Admin/Staff edits and must be aligned
-in G2. Historical decision (2026-10-25): defer the Staff
+(`/admin`). G2 enforces these boundaries in the service and UI.
+Historical decision (2026-10-25): defer the Staff
 dashboard; its dropdown entry is disabled and labelled Coming soon, without linking
 to an unimplemented route. The dropdown closes on navigation, outside click,
 focus leaving it, or Escape; Escape returns focus to the account icon.
@@ -32,7 +32,8 @@ G0 policy update 2026-11-18: [ADR 0019](../adr/0019-email-change-verification-an
 and [target HTTP contract](g0-http-contracts.md) define separate verified email
 change (six digits/ten minutes/five attempts, sixty-second resend), preserving
 the refreshed initiating session and revoking other sessions/old reset tokens.
-This is G2's target; the current profile form described below still does not change email.
+G2 implements this as a separate form under Customer Profile; see
+[email-change contract](email-change.md).
 
 Identity exposes authenticated `GET /api/v1/identity/profile` and CSRF-protected
 `POST /api/v1/identity/profile` with `{fullName, phone}`. Owner decision (2026-11-17,
@@ -45,13 +46,13 @@ required, and limited to 150 characters; phone is optional and validated server-
 The current session is refreshed to the updated account version after saving;
 other sessions follow the existing account-version invalidation rule.
 
-Email is displayed read-only. Verified email change remains a separate ID-05
-workflow and is not implemented by this form. Updates preserve identity, provider
+Email is displayed read-only in the name/phone form. A separate ID-05 email-change
+form requests/verifies the new address. Updates preserve identity, provider
 links and historical Booking/Ticket snapshots. Admin and Staff must have no editable
 profile form; Customer ticket content and requests remain omitted for those roles.
 Their Forgot password eligibility is also removed under ADR 0011: only eligible
-Customers can request/redeem recovery tokens. Existing code and executable tests
-still exercise the old permissions; this document does not implement the G2 change.
+Customers can request/redeem recovery tokens. G2 migrated executable coverage to
+the Customer-only policy; [execution](../reports/g2-implementation.md) records results.
 
 ## Tickets (TCK-01/02)
 
@@ -115,12 +116,13 @@ show an empty state rather than fabricated purchased tickets.
 Backend: `IdentityProfileTests`, `MyTicketsTests`, `TicketQrTokensTests`; opt-in
 `IdentityIntegrationTests` covers persistence, CSRF and session refresh. TestCafe
 `account.test.js` uses deterministic mocked API responses for profile editing,
-QR states, filters, mobile width and anonymous redirects. The current source also
-covers Admin/Staff profile-save success under the superseded design; those
-expectations are stale for D04. G2 must replace them with denied writes/no edit UI
-while retaining dropdown/workspace/session regressions and Customer editing.
-`IdentityProfileTests` and the integration role-update cases likewise require
-Customer-only success and Admin/Staff denial under [IAR-01–12](../../tests/test-cases/identity-role-boundaries.md).
+QR states, filters, mobile width and anonymous redirects. Admin/Staff cases now
+assert denied writes/no edit UI while retaining menu/workspace/session checks.
+`IdentityProfileTests` and integration role cases enforce Customer-only success
+under [IAR-01–12](../../tests/test-cases/identity-role-boundaries.md).
+`email-change.test.js` checks dispatch/code/expiry/resend failures and retry keys
+with mocked HTTP; `identity.test.js` covers the successful email/Google journey
+against the real backend with local provider fixtures.
 `account-session.test.js` holds Identity responses until after
 the profile click to reproduce the pending-session redirect regression, and checks
 error/malformed-response retry, confirmed anonymous access and logout. Run the UI suite with

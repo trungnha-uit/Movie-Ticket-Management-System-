@@ -282,7 +282,7 @@ still held by an earlier Chrome process. To check browser startup independently
 of Identity/database setup, run `npm.cmd run test:e2e:browser`.
 
 The runner requires that named test container and the packaged JAR. It creates a
-separate `identity_browser_tests` database/schema in that container if absent, so
+separate `g2_identity_browser_tests` database/schema in that container if absent, so
 backend integration resets cannot affect browser tests. It starts
 the backend on 18080, Vite on 15173 and fake OIDC/Resend on 19090, all
 on loopback, then runs TestCafe in headless Chrome. Set `IDENTITY_TEST_BROWSER` to use

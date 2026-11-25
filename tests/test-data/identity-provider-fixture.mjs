@@ -48,7 +48,15 @@ export async function startIdentityFixture() {
           ${['state', 'nonce', 'redirect_uri'].map(key => `<input type="hidden" name="${key}" value="${html(url.searchParams.get(key))}">`).join('')}
           <label>Email <input id="fixture-email" name="email" value="google-fixture@example.test"></label>
           <label><input id="fixture-verified" name="verified" type="checkbox" checked>Verified</label>
-          <button id="fixture-approve">Continue</button></form>`);
+          <button id="fixture-approve">Continue</button><button id="fixture-cancel" formaction="/cancel">Cancel</button></form>`);
+      }
+      if (url.pathname === '/cancel') {
+        const callback = url.searchParams.get('redirect_uri');
+        if (callback !== 'http://127.0.0.1:15173/login/oauth2/code/google') { res.writeHead(400); return res.end(); }
+        const destination = new URL(callback);
+        destination.searchParams.set('state', url.searchParams.get('state'));
+        destination.searchParams.set('error', 'access_denied');
+        res.writeHead(302, { Location: destination.href }); return res.end();
       }
       if (url.pathname === '/approve') {
         const callback = url.searchParams.get('redirect_uri');

@@ -1,8 +1,9 @@
 # Customer email-change acceptance cases
 
 Baseline: owner decision 2026-11-18, [ADR 0019](../../docs/adr/0019-email-change-verification-and-session-policy.md),
-SRS ID-05/BM06/QD15/UC-10. All **Not Run**; G2 API/UI/security/DB/TestCafe
-implementation remains pending. Use isolated accounts/mail fixtures, server clock
+SRS ID-05/BM06/QD15/UC-10. G2 implementation and isolated execution are recorded
+in [G2 traceability](../traceability/g2-identity.md); consult it for each executed
+layer and remaining variants rather than treating every case/layer as Pass. Use isolated accounts/mail fixtures, server clock
 and deterministic race synchronization. Never send to real customer addresses.
 
 | Case | Scenario | Expected result | Verification |
