@@ -1,3 +1,7 @@
+G2 update 2026-11-25: profile mutations now enforce Customer-only at the service.
+Admin/Staff menus omit Edit profile; direct `/account` shows read-only account text
+with no profile form or Customer ticket requests. Prior pending notes below are historical.
+
 # Customer account and My Tickets
 
 Target update 2026-11-17: [ADR 0010](../adr/0010-counter-bookings-cash-and-staff-cinema.md) authorizes a separate Staff counter-sale/print workflow for G8. The currently deferred/disabled Staff dashboard described below is implementation status, not a permanent business prohibition. Counter buyer details are separate from Customer accounts; counter printing must not reuse or bypass the principal-owned My Tickets endpoint. No Staff UI or profile behavior was changed in this documentation update.

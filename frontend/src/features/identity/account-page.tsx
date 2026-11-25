@@ -261,7 +261,7 @@ export default function AccountPage() {
 
 	async function save(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		if (!profile || saving) return;
+		if (!profile || profile.role !== "CUSTOMER" || saving) return;
 		setSaving(true);
 		setError("");
 		setNotice("");
@@ -304,7 +304,7 @@ export default function AccountPage() {
 	);
 	const customer = profile?.role === "CUSTOMER";
 	const canEditProfile =
-		!!profile && ["CUSTOMER", "ADMIN", "CINEMA_STAFF"].includes(profile.role);
+		customer;
 	return (
 		<div className="account-page h-dvh overflow-y-auto bg-[#f8f5ef] text-[#28221d]">
 			<SiteHeader currentStep={1} scrolled />
@@ -327,7 +327,7 @@ export default function AccountPage() {
 						<p className="mb-0 mt-3 text-[13px] leading-relaxed text-[#8b7d6e]">
 							{customer
 								? "Your details, your tickets, your next great story."
-								: "Manage your personal details."}
+								: "Your provisioned account details."}
 						</p>
 					</div>
 					{profile && (
@@ -387,7 +387,8 @@ export default function AccountPage() {
 									{notice}
 								</p>
 							)}
-							{profile && (
+							{profile && !customer && <p>{profile.fullName} ? {profile.email}<br />Profile changes are available to Customers only.</p>}
+							{profile && customer && (
 								<form onSubmit={save} className="grid gap-5">
 									<label className="text-[10px] font-bold tracking-[.09em]">
 										<span className="flex items-center gap-2">

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { CircleUserRound, LayoutDashboard, LoaderCircle, UserRound } from "lucide-react";
+import { CircleUserRound, LayoutDashboard, LoaderCircle } from "lucide-react";
 import { currentUser, type SessionUser } from "../../api/identity-api";
 import { authPagePath } from "./auth-navigation";
 
@@ -51,9 +51,6 @@ function WorkspaceAccountMenu({ user }: { user: SessionUser }) {
 				<strong className="block truncate text-[13px]">{user.fullName}</strong>
 				<span className="mt-1 block text-[10px] text-[#8b7d6e]">{admin ? "Administrator" : "Cinema Staff"}</span>
 			</div>
-			<Link to="/account" className={itemClass} onClick={() => setOpen(false)}>
-				<UserRound size={16} aria-hidden="true" />Edit profile
-			</Link>
 			{admin ? <Link to="/admin" className={itemClass} onClick={() => setOpen(false)}>
 				<LayoutDashboard size={16} aria-hidden="true" />Admin dashboard
 			</Link> : <button type="button" disabled className={`${itemClass} cursor-not-allowed bg-transparent opacity-50`}>

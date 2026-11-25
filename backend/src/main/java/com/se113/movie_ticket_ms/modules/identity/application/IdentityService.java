@@ -8,7 +8,6 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
-import java.util.Set;
 import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -158,7 +157,7 @@ public class IdentityService {
     @Transactional
     public Account updateProfile(UUID id, String fullName, String phone) {
         var account = current(id);
-        if (!Set.of("CUSTOMER", "ADMIN", "CINEMA_STAFF").contains(account.role()))
+        if (!"CUSTOMER".equals(account.role()))
             throw new IdentityException(403, "ACCESS_DENIED", "This account cannot edit its personal profile.");
         if (fullName == null || fullName.isBlank() || fullName.strip().length() > 150)
             throw new IdentityException(400, "INVALID_PROFILE", "Enter a name of up to 150 characters.");

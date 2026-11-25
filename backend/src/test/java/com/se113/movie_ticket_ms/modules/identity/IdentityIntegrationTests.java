@@ -459,24 +459,24 @@ class IdentityIntegrationTests {
         var staff = postJson("login", Map.of("email", email, "password", "Password123"), null);
         var staffSession = (MockHttpSession) staff.getRequest().getSession();
         mvc.perform(get("/api/v1/tickets/mine").session(staffSession)).andExpect(status().isForbidden());
-        assertEquals(200, postJson("profile", Map.of("fullName", "Staff", "phone", ""), staffSession).getResponse().getStatus());
+        assertEquals(403, postJson("profile", Map.of("fullName", "Staff", "phone", ""), staffSession).getResponse().getStatus());
     }
 
     @ParameterizedTest @ValueSource(strings = {"ADMIN", "CINEMA_STAFF"})
-    void provisionedRolesEditOwnProfileWithoutChangingIdentityOrPermissions(String role) throws Exception {
+    void provisionedRolesCannotEditProfile(String role) throws Exception {
         passwordSession();
         jdbc.update("update movie_app.users set role=?", role);
         var login = postJson("login", Map.of("email", email, "password", "Password123"), null);
         var session = (MockHttpSession) login.getRequest().getSession();
         String id = body(login).get("user").get("id").asText();
         var saved = postJson("profile", Map.of("fullName", "  Updated team member  ", "phone", "+84 901234567"), session);
-        assertEquals(200, saved.getResponse().getStatus());
+        assertEquals(403, saved.getResponse().getStatus());
         var profile = mvc.perform(get("/api/v1/identity/profile").session(session)).andExpect(status().isOk()).andReturn();
         assertEquals(id, body(profile).get("id").asText());
         assertEquals(role, body(profile).get("role").asText());
         assertEquals(email, body(profile).get("email").asText());
-        assertEquals("Updated team member", body(profile).get("fullName").asText());
-        assertEquals("+84 901234567", jdbc.queryForObject("select phone from movie_app.users", String.class));
+        assertEquals("Customer", body(profile).get("fullName").asText());
+        assertNull(jdbc.queryForObject("select phone from movie_app.users", String.class));
         mvc.perform(post("/api/v1/identity/profile").session(session).contentType("application/json")
             .content("{\"fullName\":\"Forged\"}")).andExpect(status().isForbidden());
         if ("CINEMA_STAFF".equals(role))

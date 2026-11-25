@@ -74,7 +74,7 @@ for (const role of ['ADMIN', 'CINEMA_STAFF']) {
   const ticketRequests = RequestLogger(/\/api\/v1\/tickets\/mine$/);
   const profileWrites = RequestLogger({ url: /\/api\/v1\/identity\/profile$/, method: 'post' }, { logRequestBody: true, logRequestHeaders: true });
 
-  test.requestHooks(roleMock, ticketRequests, profileWrites)(`${role} dropdown offers own profile and role dashboard; profile edits save`, async t => {
+  test.requestHooks(roleMock, ticketRequests, profileWrites)(`${role} dropdown omits edit; direct profile has no editable form`, async t => {
     saved = false;
     ticketRequests.clear();
     profileWrites.clear();
@@ -82,7 +82,7 @@ for (const role of ['ADMIN', 'CINEMA_STAFF']) {
     const options = Selector('nav[aria-label="Account options"]');
     await t.removeRequestHooks(mock).resizeWindow(1440, 1000).navigateTo(base)
       .click(trigger).expect(options.visible).ok()
-      .expect(options.find('a[href="/account"]').innerText).contains('Edit profile');
+      .expect(options.find('a[href="/account"]').exists).notOk();
     if (role === 'ADMIN') {
       await t.expect(options.find('a[href="/admin"]').innerText).contains('Admin dashboard');
     } else {
@@ -102,24 +102,14 @@ for (const role of ['ADMIN', 'CINEMA_STAFF']) {
         const bounds = document.querySelector('nav[aria-label="Account options"]').getBoundingClientRect();
         return bounds.left >= 0 && bounds.right <= innerWidth;
       })()).ok().takeScreenshot(`${role.toLowerCase()}-account-menu-mobile.png`)
-      .click(options.find('a[href="/account"]'))
-      .expect(ClientFunction(() => location.pathname)()).eql('/account')
-      .expect(options.exists).notOk()
+      .navigateTo(`${base}/account`)
       .expect(Selector('#tickets-title').exists).notOk()
-      .expect(Selector('#profile-name').hasAttribute('disabled')).notOk()
-      .expect(Selector('#profile-email').hasAttribute('readonly')).ok()
-      .typeText('#profile-name', updated.fullName, { replace: true })
-      .typeText('#profile-phone', updated.phone, { replace: true })
-      .click(Selector('button').withText('SAVE CHANGES'))
-      .expect(Selector('[role="status"]').withText('has been saved').exists).ok()
-      .expect(profileWrites.count(() => true)).eql(1)
-      .expect(profileWrites.contains(record => record.request.headers['x-csrf-token'] === 'test-csrf')).ok()
-      .expect(ClientFunction(() => document.querySelector('.account-page').scrollWidth <= innerWidth)()).ok()
+      .expect(Selector('#profile-name').exists).notOk()
+      .expect(Selector('button').withText('SAVE CHANGES').exists).notOk()
+      .expect(profileWrites.count(() => true)).eql(0)
       .expect(ticketRequests.count(() => true)).eql(0);
-    const body = JSON.parse(profileWrites.requests[0].request.body.toString());
-    await t.expect(body).eql({ fullName: updated.fullName, phone: updated.phone });
     if (role === 'ADMIN') {
-      await t.click(Selector('button[aria-label="Account: Updated team member"]'))
+      await t.click(Selector(`button[aria-label="Account: ${member.fullName}"]`))
         .click(options.find('a[href="/admin"]'))
         .expect(ClientFunction(() => location.pathname)()).eql('/admin')
         .expect(Selector('aside[aria-label="Admin navigation"]').exists).ok();
