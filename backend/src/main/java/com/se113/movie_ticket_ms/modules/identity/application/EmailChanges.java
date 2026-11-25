@@ -30,6 +30,15 @@ public class EmailChanges {
 
     public record Challenge(UUID challengeId, String targetEmail, Instant expiresAt, Instant resendAvailableAt, int remainingAttempts) {}
     public record Changed(UUID customerId, String email, Instant changedAt) {}
+    public record Completion(Changed result, Account account) {}
+
+    @Transactional(noRollbackFor = IdentityException.InvalidCode.class)
+    public Completion completeForSession(UUID actor, UUID key, UUID challengeId, String code) {
+        var result = confirm(actor, key, challengeId, code);
+        // Capture the refreshed session version while the Customer row is still locked.
+        // A subsequent password reset/status change must invalidate this version.
+        return new Completion(result, accounts.byId(actor).orElseThrow());
+    }
 
     @Transactional
     public Challenge request(UUID actor, UUID key, String target) {

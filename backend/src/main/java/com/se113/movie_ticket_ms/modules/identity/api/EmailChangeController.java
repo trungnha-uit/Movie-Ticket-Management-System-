@@ -3,7 +3,6 @@ package com.se113.movie_ticket_ms.modules.identity.api;
 import com.se113.movie_ticket_ms.modules.identity.application.AccountIdentity;
 import com.se113.movie_ticket_ms.modules.identity.application.EmailChanges;
 import com.se113.movie_ticket_ms.modules.identity.application.IdentityException;
-import com.se113.movie_ticket_ms.modules.identity.application.IdentityService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -23,10 +22,9 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/identity/email-change")
 public class EmailChangeController {
     private final EmailChanges changes;
-    private final IdentityService identity;
     private final SecurityContextRepository contexts;
-    public EmailChangeController(EmailChanges changes, IdentityService identity, SecurityContextRepository contexts) {
-        this.changes = changes; this.identity = identity; this.contexts = contexts;
+    public EmailChangeController(EmailChanges changes, SecurityContextRepository contexts) {
+        this.changes = changes; this.contexts = contexts;
     }
     public record Request(@NotBlank @Email @Size(max = 254) String newEmail) {}
 
@@ -51,15 +49,15 @@ public class EmailChangeController {
             @RequestHeader("Idempotency-Key") UUID key, Authentication authentication,
             HttpServletRequest request, HttpServletResponse response) {
         UUID actor = actor(authentication);
-        var result = changes.confirm(actor, key, input.challengeId(), input.code());
-        var account = identity.current(actor);
+        var completion = changes.completeForSession(actor, key, input.challengeId(), input.code());
+        var account = completion.account();
         var auth = UsernamePasswordAuthenticationToken.authenticated(
             new AccountIdentity.SessionUser(actor, account.updatedAt()), null, authentication.getAuthorities());
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(auth);
         SecurityContextHolder.setContext(context);
         contexts.saveContext(context, request, response);
-        return result;
+        return completion.result();
     }
 
     private UUID actor(Authentication authentication) {

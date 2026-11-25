@@ -28,8 +28,8 @@ previous usable code survives failed resend. Mail is external: a local transacti
 failure after dispatch can leave an unusable email, but cannot report committed success.
 
 Only successful verification replaces the email. Customer ID, provider subject,
-purchases and historical snapshots remain intact. Confirm refreshes the initiating
-session version; other sessions fail the existing account-version check on their
+purchases and historical snapshots remain intact. Confirm captures the initiating session version while the account row is locked,
+then refreshes that session; other sessions fail the existing account-version check on their
 next request. Old reset tokens are revoked; future recovery uses the current email.
 The UI reports failures, supports pasting a code, and refreshes header identity.
 

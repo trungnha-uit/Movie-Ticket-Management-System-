@@ -48,3 +48,17 @@ HTTP/browser reruns and remaining limits are recorded at the end of this report.
 Full-schema testing exposed reset-token creation-time drift against the V3 30-minute
 guard. Repository insertion now captures created/expiry from the same server instant;
 replacement revokes old tokens and redemption ignores revoked tokens.
+
+## Requirement 6: Identity continuity and session policy
+
+Confirmation now captures the initiating session's account version inside the same
+locked transaction as email replacement. A later password reset/status update
+therefore cannot be accidentally adopted while refreshing that session. The UI
+reloads authoritative profile identity after confirmation, including successful
+replay, instead of assuming an earlier retry result is still the current email.
+
+Added a native purchased-Booking/Ticket fixture assertion: IDs, ownership, seat
+purchase and historical ticket/QR snapshots remain byte-for-byte equivalent
+across email verification. Existing HTTP coverage checks the old email before
+confirmation, refreshed initiating session, rejected other session and old reset
+link, and unchanged Google-subject identity after the change.

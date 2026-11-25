@@ -111,6 +111,9 @@ public class IdentitySecurity {
                     var allowed = Set.of("ACCOUNT_LINK_REQUIRED", "GOOGLE_EMAIL_NOT_VERIFIED", "ACCOUNT_UNAVAILABLE",
                         "GOOGLE_EMAIL_MISMATCH", "GOOGLE_ALREADY_LINKED", "LINK_REQUIRES_LOGIN", "LINK_REQUIRES_CUSTOMER");
                     var current = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+                    // OAuth failure clears the thread context. The original Customer
+                    // session remains the authority for returning a failed link to Profile.
+                    if (current == null) current = contexts.loadDeferredContext(request).get().getAuthentication();
                     boolean customerSession = current != null && current.getPrincipal() instanceof
                         com.se113.movie_ticket_ms.modules.identity.application.AccountIdentity
                         && current.getAuthorities().stream().anyMatch(a -> "ROLE_CUSTOMER".equals(a.getAuthority()));

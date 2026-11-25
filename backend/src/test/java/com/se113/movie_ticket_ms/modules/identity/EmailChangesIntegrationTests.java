@@ -245,4 +245,24 @@ class EmailChangesIntegrationTests {
         }
         changes.confirm(actor, UUID.randomUUID(), c.challengeId(), codes.get(c.targetEmail()));
     }
+
+    @Test void emailChangePreservesPurchasedBookingTicketAndCapturesSessionVersionUnderLock() throws Exception {
+        UUID actor = customer("old@example.test");
+        jdbc.execute(new ClassPathResource("g2-purchase.sql").getContentAsString(StandardCharsets.UTF_8).formatted(actor));
+        String purchaseSql = """
+            select jsonb_build_object('booking',to_jsonb(b),'ticket',to_jsonb(t),
+              'seats',(select jsonb_agg(to_jsonb(s)) from movie_app.booking_seats s where s.booking_id=b.id))::text
+            from movie_app.bookings b join movie_app.tickets t on t.booking_id=b.id where b.customer_id=?
+            """;
+        String before = jdbc.queryForObject(purchaseSql, String.class, actor);
+        var challenge = changes.request(actor, UUID.randomUUID(), "new@example.test");
+        var completion = changes.completeForSession(actor, UUID.randomUUID(), challenge.challengeId(), codes.get(challenge.targetEmail()));
+        assertEquals("new@example.test", completion.account().email());
+        assertEquals(actor, completion.account().id());
+        assertEquals(identity.current(actor).updatedAt(), completion.account().updatedAt());
+        assertEquals(before, jdbc.queryForObject(purchaseSql, String.class, actor));
+        identity.requestPasswordReset("new@example.test");
+        identity.resetPassword(resetToken, "ChangedPassword123");
+        assertNotEquals(identity.current(actor).updatedAt(), completion.account().updatedAt());
+    }
 }

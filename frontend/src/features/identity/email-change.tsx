@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { confirmEmailChange, requestEmailChange, resendEmailChange, type EmailChangeChallenge } from "../../api/identity-api";
+import { confirmEmailChange, getProfile, requestEmailChange, resendEmailChange, type EmailChangeChallenge } from "../../api/identity-api";
 import VerificationCodeInput from "./verification-code-input";
 
 export default function EmailChange({ onChanged }: { onChanged: (email: string) => void }) {
@@ -19,8 +19,10 @@ export default function EmailChange({ onChanged }: { onChanged: (email: string) 
     setPending(true); setError(""); setNotice("");
     try {
       if (kind === "confirm" && challenge) {
-        const email = await confirmEmailChange(challenge.challengeId, digits.join(""), operation.current.key);
-        onChanged(email); setChallenge(null); setTarget(""); setDigits(Array(6).fill(""));
+        await confirmEmailChange(challenge.challengeId, digits.join(""), operation.current.key);
+        const profile = await getProfile();
+        if (!profile) throw new Error("Your session expired. Sign in to view your current email.");
+        onChanged(profile.email); setChallenge(null); setTarget(""); setDigits(Array(6).fill(""));
         setNotice("Your verified email has been changed. Other sessions and old reset links have been revoked.");
         window.dispatchEvent(new Event("profile-updated"));
       } else {

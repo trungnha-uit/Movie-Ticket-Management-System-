@@ -372,6 +372,7 @@ class IdentityIntegrationTests {
         email = "another@example.com";
         var mismatch = callback(startGoogle(session, "link", "/"));
         assertTrue(mismatch.getResponse().getRedirectedUrl().contains("GOOGLE_EMAIL_MISMATCH"));
+        assertEquals("http://localhost:5173/account?googleLinkError=GOOGLE_EMAIL_MISMATCH", mismatch.getResponse().getRedirectedUrl());
         assertEquals(0, jdbc.queryForObject("select count(*) from movie_app.user_identities", Integer.class));
         mvc.perform(get("/oauth2/authorization/google").param("intent", "link"))
             .andExpect(status().is3xxRedirection());
