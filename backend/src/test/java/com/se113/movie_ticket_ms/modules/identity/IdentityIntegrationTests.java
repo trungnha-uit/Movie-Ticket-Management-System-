@@ -359,7 +359,7 @@ class IdentityIntegrationTests {
         assertTrue(collision.getResponse().getRedirectedUrl().contains("ACCOUNT_LINK_REQUIRED"));
         assertEquals(0, jdbc.queryForObject("select count(*) from movie_app.user_identities", Integer.class));
         var linked = callback(startGoogle(session, "link", "/movie-list"));
-        assertEquals("http://localhost:5173/movie-list", linked.getResponse().getRedirectedUrl());
+        assertEquals("http://localhost:5173/account?googleLink=success", linked.getResponse().getRedirectedUrl());
         assertEquals(id, jdbc.queryForObject("select user_id from movie_app.user_identities", UUID.class));
         assertEquals(1, jdbc.queryForObject("select count(*) from movie_app.users", Integer.class));
     }

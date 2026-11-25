@@ -105,6 +105,7 @@ for (const role of ['ADMIN', 'CINEMA_STAFF']) {
       .navigateTo(`${base}/account`)
       .expect(Selector('#tickets-title').exists).notOk()
       .expect(Selector('#profile-name').exists).notOk()
+      .expect(Selector('button').withText('Link Google').exists).notOk()
       .expect(Selector('button').withText('SAVE CHANGES').exists).notOk()
       .expect(profileWrites.count(() => true)).eql(0)
       .expect(ticketRequests.count(() => true)).eql(0);

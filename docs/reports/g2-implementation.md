@@ -16,3 +16,10 @@ returns to Profile with confirmation; authenticated callback failure returns wit
 safe error codes for mismatch, occupied subject and cancelled/expired flow. No
 email-based merge is introduced. TestCafe assertions cover result presentation;
 real Google consent remains a separate deployment smoke test.
+
+## Requirement 3: Google Customer role boundary
+
+Existing backend guards reject provisioned-role email collisions, new links and
+legacy provider links. Added explicit-link replay coverage for legacy Admin/Staff
+subjects and browser assertions that neither role has a Google action. Retained
+password workspace and Customer provider-subject identity regressions.

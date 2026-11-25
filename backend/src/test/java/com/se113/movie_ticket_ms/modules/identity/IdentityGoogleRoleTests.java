@@ -38,6 +38,12 @@ class IdentityGoogleRoleTests {
         when(accounts.byEmail(account.email())).thenReturn(Optional.of(account));
         assertUnavailable(() -> identity.google("subject", account.email(), "Google", true, null));
     }
+    @ParameterizedTest @ValueSource(strings = {"ADMIN", "CINEMA_STAFF"})
+    void provisionedLegacyLinkCannotBeUsedEvenWithExplicitLinkIntent(String role) {
+        var account = provisioned(role);
+        when(accounts.byGoogleSubject("subject")).thenReturn(Optional.of(account));
+        assertUnavailable(() -> identity.google("subject", account.email(), "Google", true, account.id()));
+    }
     void assertUnavailable(org.junit.jupiter.api.function.Executable action) {
         assertEquals("ACCOUNT_UNAVAILABLE", assertThrows(IdentityException.class, action).code());
         verify(accounts, never()).create(any(), any(), any(), anyBoolean(), any());
