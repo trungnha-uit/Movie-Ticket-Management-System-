@@ -17,6 +17,7 @@ import {
 	UserRound,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import GoogleLink from "./google-link";
 import SiteHeader from "../../site-header";
 import {
 	getProfile,
@@ -471,6 +472,7 @@ export default function AccountPage() {
 									)}
 								</form>
 							)}
+							{customer && <GoogleLink />}
 						</section>
 						{customer && (
 							<section aria-labelledby="tickets-title" className="min-w-0">

@@ -101,14 +101,20 @@ public class IdentitySecurity {
                 .userInfoEndpoint(info -> info.oidcUserService(google))
                 .successHandler((request, response, auth) -> {
                     String path = GoogleAuthorizationRequests.safeReturnTo((String) request.getAttribute(GoogleAuthorizationRequests.RETURN_TO));
-                    response.sendRedirect(publicOrigin + path);
+                    response.sendRedirect(publicOrigin + (request.getAttribute(GoogleAuthorizationRequests.LINK_ACCOUNT) != null
+                        ? "/account?googleLink=success" : path));
                 })
                 .failureHandler((request, response, ex) -> {
                     String code = ex instanceof org.springframework.security.oauth2.core.OAuth2AuthenticationException oauthError
                         ? oauthError.getError().getErrorCode() : "GOOGLE_LOGIN_FAILED";
                     var allowed = Set.of("ACCOUNT_LINK_REQUIRED", "GOOGLE_EMAIL_NOT_VERIFIED", "ACCOUNT_UNAVAILABLE",
                         "GOOGLE_EMAIL_MISMATCH", "GOOGLE_ALREADY_LINKED", "LINK_REQUIRES_LOGIN", "LINK_REQUIRES_CUSTOMER");
-                    response.sendRedirect(publicOrigin + "/login?oauthError=" + (allowed.contains(code) ? code : "GOOGLE_LOGIN_FAILED"));
+                    var current = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+                    boolean customerSession = current != null && current.getPrincipal() instanceof
+                        com.se113.movie_ticket_ms.modules.identity.application.AccountIdentity
+                        && current.getAuthorities().stream().anyMatch(a -> "ROLE_CUSTOMER".equals(a.getAuthority()));
+                    response.sendRedirect(publicOrigin + (customerSession ? "/account?googleLinkError=" : "/login?oauthError=")
+                        + (allowed.contains(code) ? code : "GOOGLE_LOGIN_FAILED"));
                 }));
         }
         return http.build();

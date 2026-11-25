@@ -1,4 +1,4 @@
-# G2 Identity delivery ? 2026-11-25
+# G2 Identity delivery - 2026-11-25
 
 ## Requirement 1: Customer profile boundary
 
@@ -8,3 +8,11 @@ IdentityProfileTests: 8 passed. Frontend lint passed. Updated HTTP/DB and TestCa
 assertions replace the obsolete provisioned-role profile success expectations.
 Native DB verification requires the isolated PostgreSQL service; Docker was unavailable
 at the initial check. Browser execution results will be recorded below.
+
+## Requirement 2: Explicit Google link from Profile
+
+Customer Profile starts the existing state/session-bound Google link flow. Success
+returns to Profile with confirmation; authenticated callback failure returns with
+safe error codes for mismatch, occupied subject and cancelled/expired flow. No
+email-based merge is introduced. TestCafe assertions cover result presentation;
+real Google consent remains a separate deployment smoke test.

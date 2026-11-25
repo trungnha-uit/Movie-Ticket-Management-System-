@@ -116,3 +116,16 @@ for (const role of ['ADMIN', 'CINEMA_STAFF']) {
     }
   });
 }
+
+
+test('Customer profile displays Google link outcomes and retry action', async t => {
+  await t.navigateTo(`${base}/account?googleLink=success`)
+    .expect(Selector('[role="status"]').withText('Google linked successfully').exists).ok()
+    .expect(Selector('button').withText('Link Google').visible).ok()
+    .navigateTo(`${base}/account?googleLinkError=GOOGLE_EMAIL_MISMATCH`)
+    .expect(Selector('[role="alert"]').withText('current verified email').exists).ok()
+    .navigateTo(`${base}/account?googleLinkError=GOOGLE_ALREADY_LINKED`)
+    .expect(Selector('[role="alert"]').withText('already linked').exists).ok()
+    .navigateTo(`${base}/account?googleLinkError=invalid_state_parameter`)
+    .expect(Selector('[role="alert"]').withText('cancelled, expired').exists).ok();
+});
