@@ -12,5 +12,9 @@ Each numbered delivery corresponds to one checklist item and one commit.
    all-or-none rollback on a conflicting member, unchanged replay, changed-payload
    conflict, owned hold restoration and simultaneous multi-seat acquisition.
 
-Remaining work at this commit: snapshot client confirmation, expiry worker,
-recovery and expanded browser verification.
+3. Confirmation/owned read return the server observation and captured policy,
+   price and deadline. Real seat selection confirms through CSRF and displays a
+   server-based countdown. Native snapshot test changes all settings and verifies
+   unchanged replay/read, exact original duration and inaccessible-owner rejection.
+
+Remaining work at this commit: expiry worker, recovery and browser verification.

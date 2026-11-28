@@ -90,6 +90,17 @@ class G5IntegrationTests {
         assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.bookings",Integer.class));
         assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.showtime_seats where state='HELD'",Integer.class));
     }
+    @Test void snapshotAndDeadlineSurvivePolicyChangeAndRead(){
+        UUID id=screening(),actor=customer("snapshot"),key=UUID.randomUUID();
+        var command=new com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Selection(id,seats(id));
+        var hold=holds.confirm(actor,key,command);
+        assertEquals("200000.00",hold.total());assertEquals(10,hold.holdMinutes());assertEquals(180,hold.refundMinutes());
+        jdbc.queryForObject("select movie_app.change_system_settings(?,(select version_id from movie_app.current_system_settings),1,5,7,90)",Long.class,admin);
+        assertEquals(hold,holds.read(actor,hold.id()).hold());assertEquals(hold,holds.confirm(actor,key,command));
+        assertThrows(com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Missing.class,()->holds.read(customer("intruder"),hold.id()));
+        var started=jdbc.queryForObject("select hold_started_at from movie_app.bookings where id=?",java.sql.Timestamp.class,hold.id()).toInstant();
+        assertEquals(started.plusSeconds(600),hold.deadline());assertTrue(holds.read(actor,hold.id()).serverTime().isBefore(hold.deadline()));
+    }
     @Test void realMapUsesPhysicalIdsAndHidesBuyerData() throws Exception {
         UUID id=screening(); var result=holds.map(UUID.randomUUID(),id);
         assertEquals(2,result.seats().size()); assertEquals(10,result.maxSeats());

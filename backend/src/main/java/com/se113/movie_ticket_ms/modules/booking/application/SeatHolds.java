@@ -16,6 +16,7 @@ public class SeatHolds {
     public static class Conflict extends RuntimeException {public Conflict(String message){super(message);}}
     public static class Missing extends RuntimeException {}
     public record Selection(UUID showtimeId,List<UUID> seatIds) {}
+    public record Result(Hold hold,Instant serverTime) {}
     public record Seat(UUID id,String code,String row,int column,String state) {}
     public record MapResult(PublicShowtimes.Screening screening,List<Seat> seats,List<Hold> holds,int maxSeats,Instant serverTime) {}
     private final SeatHoldRepository repository;
@@ -23,6 +24,12 @@ public class SeatHolds {
     private final ScreeningVenues venues;
     private final BookingSettings settings;
     private final PurchaseScreenings purchases;
+    public Instant serverTime(){return repository.now();}
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public Result read(UUID actor,UUID id){
+        if(!repository.owns(actor,id))throw new Missing();
+        return new Result(repository.find("id=:id",Map.of("id",id)).getFirst(),repository.now());
+    }
     public SeatHolds(SeatHoldRepository repository,PublicShowtimes showtimes,ScreeningVenues venues,BookingSettings settings,PurchaseScreenings purchases){
         this.repository=repository;this.showtimes=showtimes;this.venues=venues;this.settings=settings;this.purchases=purchases;
     }

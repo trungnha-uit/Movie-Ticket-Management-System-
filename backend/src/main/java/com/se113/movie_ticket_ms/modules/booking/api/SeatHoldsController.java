@@ -18,7 +18,12 @@ public class SeatHoldsController {
     public SeatHoldsController(SeatHolds holds){this.holds=holds;}
     @PostMapping("/api/v1/bookings/holds")
     public ResponseEntity<?> confirm(@RequestHeader("Idempotency-Key") UUID key,@RequestBody SeatHolds.Selection input,Authentication auth){
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(holds.confirm(((AccountIdentity)auth.getPrincipal()).accountId(),key,input));
+        var hold=holds.confirm(((AccountIdentity)auth.getPrincipal()).accountId(),key,input);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new SeatHolds.Result(hold,holds.serverTime()));
+    }
+    @GetMapping("/api/v1/bookings/{id}")
+    public ResponseEntity<?> read(@PathVariable UUID id,Authentication auth){
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(holds.read(((AccountIdentity)auth.getPrincipal()).accountId(),id));
     }
     @ExceptionHandler(SeatHolds.Invalid.class) ResponseEntity<?> invalid(SeatHolds.Invalid ex,HttpServletRequest request){return ApiErrors.response(400,"INVALID_SELECTION",ex.getMessage(),request);}
     @ExceptionHandler(SeatHolds.Conflict.class) ResponseEntity<?> conflict(SeatHolds.Conflict ex,HttpServletRequest request){return ApiErrors.response(409,"BOOKING_CONFLICT",ex.getMessage(),request);}

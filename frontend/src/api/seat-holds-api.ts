@@ -15,3 +15,11 @@ export async function bookingRequest<T>(path: string, init?: RequestInit): Promi
  return result;
 }
 export const seatMap = (id: string) => bookingRequest<SeatMap>(`showtimes/${encodeURIComponent(id)}/seats`);
+export type HoldResult = { hold: Hold; serverTime: string };
+export const readHold = (id: string) => bookingRequest<HoldResult>(`bookings/${encodeURIComponent(id)}`);
+export async function bookingMutation<T>(path: string, payload: object, key?: string): Promise<T> {
+ const csrf = await bookingRequest<{token: string}>("identity/csrf");
+ return bookingRequest<T>(path, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf.token,
+  ...(key ? { "Idempotency-Key": key } : {}) }, body: JSON.stringify(payload) });
+}
+export const confirmHold = (showtimeId: string, seatIds: string[], key: string) => bookingMutation<HoldResult>("bookings/holds", {showtimeId, seatIds}, key);

@@ -24,3 +24,9 @@ time, publication, current limit, Hall membership and AVAILABLE state. Booking,
 historical booking_seats and every allocation commit together. V3 captures policy
 and deadline; V10 captures screening revision. Conflicts roll back the entire set.
 No expired seat is stolen; expiry is a separate safe operation.
+
+Confirmation returns `{hold,serverTime}`. Hold includes Booking ID, physical seat
+IDs, original total/currency, deadline, settings version and captured max/hold/refund
+values. Owned GET `/api/v1/bookings/{id}` restores the same record (404 for another
+owner). Browser countdown uses a server-time observation plus elapsed monotonic
+time; reaching zero grants no client authority over allocations or payment.
