@@ -47,3 +47,20 @@ attempts. FAILED alone retains the hold before timeout and permits expiry afterw
 The unresolved attempt itself plus expired Booking remains durable G6 reconciliation
 work; no provider query/cancel is invented. G6 must resolve that work outside long
 DB transactions before authorizing uncertain-payment release.
+
+The browser stores only an unresolved confirmation's request UUID and physical
+seat IDs in sessionStorage, scoped by server-returned Customer ID and Showtime.
+It persists before dispatch, freezes that payload during uncertainty and reuses
+the key after reload. Storage failure leaves in-memory retry available; server
+ownership, replay and allocation checks remain authoritative. A definitive 400/409
+refreshes availability/limit and permits a new selection; a 401 offers safe sign-in
+return navigation. Network/timeout/503 errors retain the original operation.
+Owned live holds expose Resume Booking links. `/ticket-checkout?booking=...` reads
+only the server purchase, keeps the deadline on reload and provides refresh/end.
+It does not collect card details or show demo payment/extras/fees. G6 enables actual
+payment on that same Booking; FAILED alone never creates another Booking/deadline.
+
+Runtime routes replace the G0 target POST `/bookings` and POST `/{id}/release`
+with POST `/bookings/holds` (200 for creation/replay) and POST `/{id}/end` (natural
+Booking-ID idempotency, no extra key). Generated OpenAPI marks only these four
+implemented operations `implemented-g5`; unrelated G6/G8/G11 contracts remain targets.

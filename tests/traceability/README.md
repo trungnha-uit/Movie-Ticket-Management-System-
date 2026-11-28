@@ -1,5 +1,11 @@
 # Traceability
 
+2026-11-28: [G5 Booking](g5-booking.md) maps ID12–14/BM13–14/QD30–35 to
+real seats, atomic acquisition/replay, expiry/end and browser recovery. Native,
+HTTP and real-browser evidence is recorded separately in the
+[delivery report](../../docs/reports/g5-implementation.md); provider reconciliation
+remains G6 and counter concurrency remains G8.
+
 2026-11-28: [G4 Scheduling](g4-scheduling.md) maps ID10/11, BM11/12, QD25-29
 to Admin mutations, QD27 transaction gates and public Booking-owned availability.
 The [delivery report](../../docs/reports/g4-implementation.md) records native API/

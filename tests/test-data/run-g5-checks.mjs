@@ -28,5 +28,5 @@ env.JAVA_HOME ||= 'C:/Program Files/Eclipse Adoptium/jdk-21.0.12.101-hotspot';
 const selection=regression?'*Tests,!DemoApplicationTests,!*IntegrationTests,!*PersistenceTests':'G5IntegrationTests';
 const result=spawnSync('cmd.exe',['/d','/c','mvnw.cmd','-B','-ntp',`-Dtest=${selection}`,'package'],{cwd:join(process.cwd(),'backend'),env,stdio:['ignore',log,log],windowsHide:true});
 closeSync(log);
-if(result.status!==0) throw new Error('G4 backend checks failed; inspect artifacts/g5-e2e/maven.log');
+if(result.status!==0) throw new Error('G5 backend checks failed; inspect artifacts/g5-e2e/maven.log');
 console.log(regression?'PASS backend unit/security regression and package':'PASS G5 native PostgreSQL/backend checks and backend package');

@@ -18,7 +18,7 @@ public class SeatHolds {
     public record Selection(UUID showtimeId,List<UUID> seatIds) {}
     public record Result(Hold hold,Instant serverTime) {}
     public record Seat(UUID id,String code,String row,int column,String state) {}
-    public record MapResult(PublicShowtimes.Screening screening,List<Seat> seats,List<Hold> holds,int maxSeats,Instant serverTime) {}
+    public record MapResult(UUID customerId,PublicShowtimes.Screening screening,List<Seat> seats,List<Hold> holds,int maxSeats,Instant serverTime) {}
     private final SeatHoldRepository repository;
     private final PublicShowtimes showtimes;
     private final ScreeningVenues venues;
@@ -63,6 +63,6 @@ public class SeatHolds {
         var labels=venues.seatLabels(screening.hallId());
         var seats=repository.seats(showtime).stream().map(s->{var label=labels.get(s.seatId());
             return new Seat(s.seatId(),label.code(),label.row(),label.column(),owned.contains(s.bookingId())?"SELECTED":s.state());}).toList();
-        return new MapResult(screening,seats,holds,settings.current().maxSeats(),repository.now());
+        return new MapResult(actor,screening,seats,holds,settings.current().maxSeats(),repository.now());
     }
 }

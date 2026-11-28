@@ -2,6 +2,14 @@
 
 Status: approved
 
+G5 application delivery 2026-11-28: Booking now owns real physical-seat reads,
+atomic all-seat acquisition/replay, captured-price/policy/deadline responses and
+scheduled expiry/owned explicit end. Scheduling and Venue supply narrow purchase
+gate/seat-label contracts; Payment supplies release safety. Real-ID selection and
+owned Booking checkout recover from reload/transport uncertainty without demo
+authority. See [runtime contract](g5-booking.md) and [evidence](../reports/g5-implementation.md).
+Uncertain electronic payments stay protected for G6 provider reconciliation.
+
 G4 application delivery 2026-11-28: Scheduling owns Admin Showtime management
 and public Movie/Location/Cinema/Vietnam-date queries. Booking exposes read-only
 ScreeningAvailability; public composition runs in a coherent transaction and

@@ -17,6 +17,7 @@ import { useBookingPolicy } from "../booking/booking-limits";
 import SiteHeader from "../../site-header";
 import BookingRecovery from "../../shared/booking-recovery";
 import CardPaymentFields from "./card-payment-fields";
+import LiveCheckout from "../booking/live-checkout";
 
 const formatPrice = (amount: number) =>
 	new Intl.NumberFormat("vi-VN", {
@@ -50,6 +51,14 @@ function ConcessionImage({ item }: { item: (typeof demoConcessions)[number] }) {
 }
 
 export default function TicketCheckout() {
+ const params = new URLSearchParams(window.location.search);
+ const id = params.get("booking");
+ if (id !== null) return <LiveCheckout key={id} id={id}/>;
+ if (params.has("showtime")) return <BookingRecovery params={params}/>;
+ return <DemoTicketCheckout/>;
+}
+
+function DemoTicketCheckout() {
 	const params = new URLSearchParams(window.location.search);
 	const structuralSelection = readDemoSeatSelection(params);
 	const { policy, error, refresh } = useBookingPolicy(!!structuralSelection);

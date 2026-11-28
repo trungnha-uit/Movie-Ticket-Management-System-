@@ -2,7 +2,7 @@ import type { PublicScreening } from "./public-showtimes-api";
 
 export type Hold = { id: string; showtimeId: string; status: string; deadline: string; total: string; currency: string;
  settingsVersion: number; maxSeats: number; holdMinutes: number; refundMinutes: number; seatIds: string[] };
-export type SeatMap = { screening: PublicScreening; seats: { id: string; code: string; row: string; column: number; state: string }[];
+export type SeatMap = { customerId: string; screening: PublicScreening; seats: { id: string; code: string; row: string; column: number; state: string }[];
  holds: Hold[]; maxSeats: number; serverTime: string };
 export class BookingError extends Error {
  status: number;
@@ -10,6 +10,8 @@ export class BookingError extends Error {
 }
 export async function bookingRequest<T>(path: string, init?: RequestInit): Promise<T> {
  const response = await fetch(`/api/v1/${path}`, { credentials: "include", cache: "no-store", signal: AbortSignal.timeout(180000), ...init });
+ if (response.status === 401) throw new BookingError(401,"Your session expired. Sign in to recover this Booking.");
+ if (!response.headers.get("content-type")?.includes("json")) throw new Error("Booking service unavailable. Retry to recover the same request.");
  const result = await response.json();
  if (!response.ok) throw new BookingError(response.status, result.message || "Booking could not be loaded.");
  return result;
@@ -23,3 +25,4 @@ export async function bookingMutation<T>(path: string, payload: object, key?: st
   ...(key ? { "Idempotency-Key": key } : {}) }, body: JSON.stringify(payload) });
 }
 export const confirmHold = (showtimeId: string, seatIds: string[], key: string) => bookingMutation<HoldResult>("bookings/holds", {showtimeId, seatIds}, key);
+export const endHold = (id: string) => bookingMutation<HoldResult>(`bookings/${encodeURIComponent(id)}/end`, {});

@@ -238,3 +238,16 @@ integration uses a third database, so native fixture resets cannot affect it.
 UTC avoids the unsupported Java `Asia/Saigon` alias in the Alpine test server;
 business deadlines remain authoritative server instants. [G2 mapping](../../tests/traceability/g2-identity.md)
 separates native/clock checks, mocked UI, local provider fixtures and live Not Run.
+
+## G5 Booking verification (2026-11-28)
+
+Run `node tests/test-data/run-g5-checks.mjs --backend-only` for native HTTP/SQL/
+concurrency tests, `--unit-regression` for backend unit/security checks, then
+`node tests/test-data/run-g5-e2e.mjs` for real-backend TestCafe. These require Java21,
+the existing local `movie-ticket-g1-tests` Docker container on 127.0.0.1:15433,
+and headless Chrome (or PAGE_TEST_BROWSER). They use only fixed disposable
+`g5_tests` / `g5_browser_tests`, never .env database targets. New empty DBs install
+the generated V1–V11 target; existing browser DBs must already contain prerequisites.
+Package the backend before running browser checks; avoid rebuilding its JAR while
+the browser runner is using it. Evidence is in ignored `artifacts/g5-e2e/`.
+See [G5 report](../reports/g5-implementation.md) for results and G6 limits.

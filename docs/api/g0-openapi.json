@@ -2970,7 +2970,7 @@
           "BookingPurchases"
         ],
         "summary": "seatAvailability",
-        "description": "Authenticated verified Customer; live observation does not reserve seats. No disclosure of other owners.",
+        "description": "Real physical inventory, only principal-owned live holds restored as SELECTED. No disclosure of other owners; observation does not acquire seats.",
         "security": [
           {
             "sessionCookie": []
@@ -3010,7 +3010,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Availability"
+                  "$ref": "#/components/schemas/SeatMap"
                 }
               }
             }
@@ -3050,19 +3050,19 @@
           "BTR-01–20 for archive retrieval"
         ],
         "x-role": "CUSTOMER",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g5",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
     },
-    "/api/v1/bookings": {
+    "/api/v1/bookings/holds": {
       "post": {
         "operationId": "createHold",
         "tags": [
           "BookingPurchases"
         ],
         "summary": "createHold",
-        "description": "Verified active Customer; server priced atomic all-seat hold with coherent settings/version/deadline.",
+        "description": "Verified active Customer; server priced atomic all-seat hold with coherent settings/version/deadline. Identical request replays the same Booking before fresh eligibility; changed selection conflicts.",
         "security": [
           {
             "sessionCookie": [],
@@ -3088,7 +3088,7 @@
           }
         },
         "responses": {
-          "201": {
+          "200": {
             "description": "Success",
             "headers": {
               "X-Request-ID": {
@@ -3107,7 +3107,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Booking"
+                  "$ref": "#/components/schemas/HoldResult"
                 }
               }
             }
@@ -3147,7 +3147,7 @@
           "BTR-01–20 for archive retrieval"
         ],
         "x-role": "CUSTOMER",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g5",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -3159,7 +3159,7 @@
           "BookingPurchases"
         ],
         "summary": "ownedBooking",
-        "description": "Principal-owned Booking; snapshots/deadline retained on reload.",
+        "description": "Principal-owned Booking; snapshots/deadline retained on reload, inaccessible owner returns 404.",
         "security": [
           {
             "sessionCookie": []
@@ -3199,7 +3199,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Booking"
+                  "$ref": "#/components/schemas/HoldResult"
                 }
               }
             }
@@ -3239,19 +3239,19 @@
           "BTR-01–20 for archive retrieval"
         ],
         "x-role": "CUSTOMER",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g5",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
     },
-    "/api/v1/bookings/{bookingId}/release": {
+    "/api/v1/bookings/{bookingId}/end": {
       "post": {
         "operationId": "releaseHold",
         "tags": [
           "BookingPurchases"
         ],
         "summary": "releaseHold",
-        "description": "Explicit owned unconfirmed hold termination. Reconcile active payment uncertainty; cannot cancel a confirmed purchase.",
+        "description": "Naturally idempotent by owned Booking ID. Unpaid hold termination, CSRF required. CREATED/PENDING/UNKNOWN/SUCCESS prevents release; G6 provider reconciliation remains required. Cannot cancel a confirmed purchase.",
         "security": [
           {
             "sessionCookie": [],
@@ -3270,9 +3270,6 @@
               "type": "string",
               "format": "uuid"
             }
-          },
-          {
-            "$ref": "#/components/parameters/Idempotency"
           }
         ],
         "responses": {
@@ -3295,7 +3292,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Booking"
+                  "$ref": "#/components/schemas/HoldResult"
                 }
               }
             }
@@ -3335,7 +3332,7 @@
           "BTR-01–20 for archive retrieval"
         ],
         "x-role": "CUSTOMER",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g5",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -6699,6 +6696,187 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "HeldBooking": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "showtimeId",
+          "status",
+          "seatIds",
+          "total",
+          "currency",
+          "deadline",
+          "settingsVersion",
+          "maxSeats",
+          "holdMinutes",
+          "refundMinutes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "showtimeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "HELD",
+              "CONFIRMED",
+              "EXPIRED",
+              "CANCELLED",
+              "REVERSAL_PENDING",
+              "REVERSED"
+            ]
+          },
+          "seatIds": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "total": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,2})?$",
+            "description": "Exact decimal; VND original purchase/report value. No floating point repricing."
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "VND"
+            ]
+          },
+          "deadline": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "settingsVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Database bigint version; distinct from int32 setting values. Clients reject versions they cannot represent exactly."
+          },
+          "maxSeats": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "holdMinutes": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "refundMinutes": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "HoldResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hold",
+          "serverTime"
+        ],
+        "properties": {
+          "hold": {
+            "$ref": "#/components/schemas/HeldBooking"
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SeatMap": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "customerId",
+          "screening",
+          "seats",
+          "holds",
+          "maxSeats",
+          "serverTime"
+        ],
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "screening": {
+            "$ref": "#/components/schemas/PublicScreening"
+          },
+          "seats": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "code",
+                "row",
+                "column",
+                "state"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "row": {
+                  "type": "string"
+                },
+                "column": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "AVAILABLE",
+                    "HELD",
+                    "BOOKED",
+                    "SELECTED"
+                  ]
+                }
+              }
+            }
+          },
+          "holds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeldBooking"
+            }
+          },
+          "maxSeats": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

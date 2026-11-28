@@ -1,6 +1,13 @@
 # Checkout frontend
 
-Status: demo interface; Payment Provider integration is not implemented.
+Status: real Booking hold summary plus separate demo interface; Payment Provider integration is not implemented.
+
+G5 update 2026-11-28: real-ID selection confirms a server-owned atomic hold.
+`/ticket-checkout?booking=...` restores its original total/settings/deadline, offers
+refresh and safe explicit end, and collects no demo fees/extras/card fields. A
+real Showtime URL without a Booking cannot become a demo checkout. See
+[G5 contract](g5-booking.md) and [executed evidence](../reports/g5-implementation.md).
+The descriptions below retain their demo-only scope; actual payment remains G6.
 
 Price target accepted 2026-11-17, D07:
 [ADR 0014](../adr/0014-reporting-scope-and-price-sources.md) limits actual

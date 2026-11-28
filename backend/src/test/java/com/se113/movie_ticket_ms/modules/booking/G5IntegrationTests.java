@@ -96,8 +96,10 @@ class G5IntegrationTests {
     @org.junit.jupiter.params.provider.ValueSource(strings={"CREATED","PENDING","UNKNOWN","FAILED"})
     void uncertainPaymentPreventsReleaseAndFailedRetainsOriginalHold(String state){
             UUID id=screening(),actor=customer("payment-"+state.toLowerCase(java.util.Locale.ROOT));
-            var hold=holds.confirm(actor,UUID.randomUUID(),new com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Selection(id,seats(id)));
+            UUID key=UUID.randomUUID();var command=new com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Selection(id,seats(id));
+            var hold=holds.confirm(actor,key,command);
             attempt(hold.id(),state);
+            assertEquals(hold,holds.confirm(actor,key,command));
             assertEquals(hold,holds.read(actor,hold.id()).hold());assertFalse(expiration.expire(hold.id()));
             ageFixture(hold.id());
             if(state.equals("FAILED"))assertTrue(expiration.expire(hold.id()));
@@ -105,6 +107,31 @@ class G5IntegrationTests {
     }
     UUID screening(){return showtimes.create(new com.se113.movie_ticket_ms.modules.scheduling.application.Showtimes.Input(movie,location,cinema,hall,java.time.OffsetDateTime.parse("2035-03-01T19:00:00+07:00"),new java.math.BigDecimal("100000"),"PUBLISHED",null)).id();}
     UUID customer(String suffix){return jdbc.queryForObject("insert into movie_app.users(email,password_hash,full_name,role,status,email_verified_at) values (?,'synthetic-hash','Customer','CUSTOMER','ACTIVE',now()) returning id",UUID.class,"g5-"+suffix+"@example.test");}
+    org.springframework.test.web.servlet.request.RequestPostProcessor principal(UUID id){
+        var version=jdbc.queryForObject("select updated_at from movie_app.users where id=?",java.sql.Timestamp.class,id).toInstant();
+        return authentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+            new com.se113.movie_ticket_ms.modules.identity.application.AccountIdentity.SessionUser(id,version),null,
+            List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_CUSTOMER"))));
+    }
+    JsonNode body(MvcResult result)throws Exception{return json.readTree(result.getResponse().getContentAsString());}
+    @Test void httpOwnershipCsrfReplay()throws Exception{
+        UUID id=screening(),actor=customer("http"),other=customer("http-other"),key=UUID.randomUUID();var ids=seats(id);
+        mvc.perform(get("/api/v1/showtimes/"+UUID.randomUUID()+"/seats").with(principal(actor))).andExpect(status().isNotFound());
+        String body="{\"showtimeId\":\""+id+"\",\"seatIds\":[\""+ids.getFirst()+"\"]}";
+        mvc.perform(post("/api/v1/bookings/holds").with(principal(actor)).header("Idempotency-Key",key).contentType("application/json").content(body)).andExpect(status().isForbidden());
+        var first=body(mvc.perform(post("/api/v1/bookings/holds").with(principal(actor)).with(csrf()).header("Idempotency-Key",key).contentType("application/json").content(body))
+            .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store")).andReturn());
+        String booking=first.get("hold").get("id").asText();
+        mvc.perform(get("/api/v1/bookings/"+booking).with(principal(other))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/bookings/"+booking+"/end").with(principal(other)).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/bookings/holds").with(principal(other)).with(csrf()).header("Idempotency-Key",key).contentType("application/json").content(body)).andExpect(status().isConflict());
+        mvc.perform(post("/api/v1/bookings/"+booking+"/end").with(principal(actor)).with(csrf())).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/bookings/holds").with(principal(actor)).with(csrf()).header("Idempotency-Key",key).contentType("application/json").content(body))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.hold.id").value(booking)).andExpect(jsonPath("$.hold.status").value("CANCELLED"));
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.bookings",Integer.class));
+        jdbc.update("update movie_app.users set status='SUSPENSE' where id=?",actor);
+        mvc.perform(get("/api/v1/bookings/"+booking).with(principal(actor))).andExpect(status().isUnauthorized());
+    }
     List<UUID> seats(UUID id){return jdbc.query("select seat_id from movie_app.showtime_seats where showtime_id=? order by seat_id",(r,n)->r.getObject(1,UUID.class),id);}
     @Test void atomicRejectsInvalidSelectionAndReplaysOriginal(){
         UUID id=screening(),actor=customer("atomic"),other=customer("other"),key=UUID.randomUUID();var ids=seats(id);
@@ -133,6 +160,17 @@ class G5IntegrationTests {
             }catch(com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Conflict ex){return false;}}));
             int won=0;for(var job:jobs)if(job.get(20,java.util.concurrent.TimeUnit.SECONDS))won++;
             assertEquals(1,won);
+        }
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.bookings",Integer.class));
+        assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.showtime_seats where state='HELD'",Integer.class));
+    }
+    @Test void concurrentIdenticalRequestsReturnOneBooking()throws Exception{
+        UUID id=screening(),actor=customer("replay-race"),key=UUID.randomUUID();
+        var command=new com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Selection(id,seats(id));
+        var barrier=new java.util.concurrent.CyclicBarrier(2);
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+            java.util.concurrent.Callable<UUID> job=()->{barrier.await(10,java.util.concurrent.TimeUnit.SECONDS);return holds.confirm(actor,key,command).id();};
+            var a=pool.submit(job);var b=pool.submit(job);assertEquals(a.get(20,java.util.concurrent.TimeUnit.SECONDS),b.get(20,java.util.concurrent.TimeUnit.SECONDS));
         }
         assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.bookings",Integer.class));
         assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.showtime_seats where state='HELD'",Integer.class));

@@ -40,6 +40,9 @@ public class SeatHoldsController {
     @ExceptionHandler(PublicShowtimes.Missing.class) ResponseEntity<?> missing(HttpServletRequest request){
         return ApiErrors.response(404,"SHOWTIME_NOT_FOUND","Choose a published upcoming screening.",request);
     }
-    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    @ExceptionHandler({org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+        org.springframework.web.bind.MissingRequestHeaderException.class,org.springframework.http.converter.HttpMessageNotReadableException.class})
     ResponseEntity<?> invalid(HttpServletRequest request){return ApiErrors.response(400,"INVALID_BOOKING","Check the Showtime or Booking ID.",request);}
+    @ExceptionHandler(org.springframework.dao.CannotAcquireLockException.class)
+    ResponseEntity<?> busy(HttpServletRequest request){return ApiErrors.response(503,"BOOKING_BUSY","Booking is busy. Retry using the same request ID.",request);}
 }

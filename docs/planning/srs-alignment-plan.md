@@ -180,11 +180,13 @@ Nghiệm thu: buffer mẫu 15 phút, phim 120 phút lúc 19:00: 21:14 bị chặ
 
 Phụ thuộc: G1/G3/G4 và Identity.
 
-- [ ] API seat map/availability từ Hall/Showtime thật; restore hold còn hiệu lực của principal, phân biệt available/held/booked/selected. Không tin seats/price trong URL.
-- [ ] Confirm tạo Booking và chiếm tất cả ghế trong một transaction, lock theo thứ tự ổn định hoặc conditional update; reject duplicate/ngoài Hall/quá limit/ghế không available; rollback toàn bộ nếu một ghế xung đột.
-- [ ] Deadline lấy giờ server + snapshot hold duration; response gồm Booking ID, serverTime, deadline, giá chốt và config áp dụng. Client chỉ hiển thị đếm ngược.
-- [ ] Worker giải phóng hold, có retry/restart recovery; phối hợp Payment khi PENDING/UNKNOWN, không gọi provider trong transaction dài. Kết thúc booking tường minh dùng API có ownership/idempotency; browser close không phải cơ chế duy nhất.
-- [ ] FAILED giữ deadline/ghế; retry không tạo Booking mới. Frontend xử lý 401, conflict, timeout, network loss và phục hồi bằng Booking ID.
+Bàn giao G5 28/11/2026: [runtime contract](../design/g5-booking.md), [11 kiểm thử native/API, 4 TestCafe G5 và đối soát DB](../reports/g5-implementation.md), [traceability](../../tests/traceability/g5-booking.md). Năm ý được commit riêng. Không đổi migration/live DB; CREATED/PENDING/UNKNOWN còn được bảo vệ để G6 query/cancel/đối soát provider, chưa tuyên bố tích hợp thanh toán hoàn tất.
+
+- [x] API seat map/availability từ Hall/Showtime thật; restore hold còn hiệu lực của principal, phân biệt available/held/booked/selected. Không tin seats/price trong URL.
+- [x] Confirm tạo Booking và chiếm tất cả ghế trong một transaction, lock theo thứ tự ổn định hoặc conditional update; reject duplicate/ngoài Hall/quá limit/ghế không available; rollback toàn bộ nếu một ghế xung đột.
+- [x] Deadline lấy giờ server + snapshot hold duration; response gồm Booking ID, serverTime, deadline, giá chốt và config áp dụng. Client chỉ hiển thị đếm ngược.
+- [x] Worker giải phóng hold, có retry/restart recovery; phối hợp Payment khi PENDING/UNKNOWN, không gọi provider trong transaction dài. Kết thúc booking tường minh dùng API có ownership/idempotency; browser close không phải cơ chế duy nhất.
+- [x] FAILED giữ deadline/ghế; retry không tạo Booking mới. Frontend xử lý 401, conflict, timeout, network loss và phục hồi bằng Booking ID.
 
 Nghiệm thu: A/B tranh E5 chỉ một thành công; bộ nhiều ghế có một ghế xung đột không bị giữ dở; max+1 bị chặn ở UI/server nhưng vẫn deselect; reload giữ nguyên deadline; đóng browser vẫn hết hạn; worker chạy lặp an toàn. Kiểm chứng trạng thái DB cuối, không chỉ toast/UI.
 

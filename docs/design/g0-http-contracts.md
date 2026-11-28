@@ -1,5 +1,12 @@
 # G0 HTTP contract baseline
 
+G5 runtime revisions are marked `implemented-g5`: CUSTOMER-only real seat map,
+POST `/api/v1/bookings/holds`, owned GET `/api/v1/bookings/{id}` and naturally
+idempotent POST `/api/v1/bookings/{id}/end`. Hold writes use CSRF and a persisted
+request UUID; responses include hold snapshots and serverTime. See the
+[G5 contract](g5-booking.md). These replace the earlier generic create/release
+targets without marking pending Payment/Counter/retention operations implemented.
+
 G4 runtime revisions are marked `implemented-g4`. The public query is
 `GET /api/v1/showtimes?movieId=...&locationId=...&cinemaId=...&on=...` plus real-ID
 GET `/api/v1/showtimes/{showtimeId}`. They replace the earlier nested Movie target

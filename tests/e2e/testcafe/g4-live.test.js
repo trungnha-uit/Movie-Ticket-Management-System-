@@ -66,10 +66,9 @@ test('Anonymous buyer filters real screenings, distinguishes booked and held, an
  await t.click(Selector('select[aria-label="Showtime Location"]')).click(Selector('select[aria-label="Showtime Location"] option').withExactText('G4 browser district'))
   .click(Selector('select[aria-label="Showtime Cinema"]')).click(Selector('select[aria-label="Showtime Cinema"] option').withExactText('G4 browser Cinema'))
   .expect(rows.count).eql(3).click(available.find('a'))
-  .expect(Selector('[data-screening-id]').getAttribute('data-screening-id')).eql(first.id)
-  .expect(Selector('main').innerText).contains('No seats have been reserved.')
+  .expect(Selector('a').withExactText('Sign in to select seats').exists).ok()
   .expect(Selector('.seat-selection-seat').exists).notOk()
-  .click(Selector('a').withExactText('Change showtime'))
+  .navigateTo(base+'/movie-showtime?movie='+slug+'&on=2037-08-01')
   .expect(rows.count).eql(3);
  await t.typeText(Selector('input[aria-label="Showtime date"]'),'2037-08-02',{replace:true})
   .expect(Selector('section[aria-label="Showtimes"]').innerText).contains('No upcoming showtimes match these filters.')
@@ -81,7 +80,7 @@ test('Anonymous buyer filters real screenings, distinguishes booked and held, an
 
 test('A missing real Showtime never falls back to demo inventory',async t=>{
  await t.navigateTo(base+'/seat-selection?showtime=00000000-0000-0000-0000-000000000001&movie=chronicles-of-dust&time=19:00')
-  .expect(Selector('main [role="alert"]').innerText).contains('This showtime is no longer available.')
+  .expect(Selector('a').withExactText('Sign in to select seats').exists).ok()
   .expect(Selector('.seat-selection-seat').exists).notOk()
   .expect(Selector('button').withExactText('PROCEED TO CHECKOUT').exists).notOk();
 });
