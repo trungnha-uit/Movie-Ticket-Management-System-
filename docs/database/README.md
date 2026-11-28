@@ -1,3 +1,15 @@
+G4 item 3, 2026-11-28: **V10** serializes Scheduling mutations with Booking/Payment
+writes and adds immutable screening revisions plus Booking references. Existing
+records get explicit G4_BASELINE evidence; original application rows are unchanged.
+**V11** retains required historical Movie/Hall references through generated foreign
+key columns. Empty targets now include V1-V11 with 45 RLS-enabled tables. Inspect,
+back up and rehearse before applying V10 then V11 to an installed V9 database;
+earlier installations also require their missing subsequent migrations in order.
+Never replay installed migrations or use current_db.sql as an upgrade. Local
+populated V9-to-V10 rehearsals fingerprint all 43 original tables; final empty
+target regression passes 62 checks. No live deployment is performed. G4 public
+query integration remains unfinished. See [G4 report](../reports/g4-implementation.md).
+
 G4 item 1, 2026-11-28: **V9** adds server-controlled optimistic Showtime versions
 and permits rebuilding only unused inventory with no Booking history for a Hall
 move. Physical seats/lifetime Hall locks and historical allocations remain protected.

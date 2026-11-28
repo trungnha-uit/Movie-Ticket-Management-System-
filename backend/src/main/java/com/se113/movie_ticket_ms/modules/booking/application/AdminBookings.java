@@ -24,12 +24,15 @@ public class AdminBookings {
     public Page list(int page, int size) {
         if (page < 0 || size < 1 || size > 100) throw new IllegalArgumentException("Choose a valid page and size (1–100).");
         var rows = bookings.list(size, (long) page * size);
-        var movieIds = screenings.movieIds(rows.stream().map(row -> row.showtimeId()).distinct().toList());
+        var versions=bookings.capturedVersions(rows.stream().map(row->row.id()).toList());
+        var references=new HashMap<UUID,AdminScreenings.Revision>();
+        for(var row:rows){Long version=versions.get(row.id());if(version==null)throw new IllegalStateException("Booking screening reference is missing.");references.put(row.id(),new AdminScreenings.Revision(row.showtimeId(),version));}
+        var movieIds = screenings.movieIdsAtRevision(references.values());
         var movies = catalog.movies(new HashSet<>(movieIds.values()));
         var names = accounts.names(rows.stream().map(row -> row.customerId()).distinct().toList());
         var items = rows.stream().map(row -> new AdminDashboard.Recent(row.id(),
             names.getOrDefault(row.customerId(), "Customer"),
-            Optional.ofNullable(movies.get(movieIds.get(row.showtimeId()))).map(AdminCatalog.Movie::title).orElse("Movie"),
+            Optional.ofNullable(movies.get(movieIds.get(references.get(row.id())))).map(AdminCatalog.Movie::title).orElse("Movie"),
             row.createdAt(), row.seats(), row.amount(), row.currency(), row.status())).toList();
         return new Page(items, bookings.count(), page, size);
     }

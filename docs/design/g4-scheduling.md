@@ -43,7 +43,23 @@ captured buffer. A metadata-only historical edit preserves its stored end time.
 start/end and buffer-end times; the form displays these in Vietnam time and retains
 the submitted fields. Different Halls remain independent. The existing PostgreSQL
 range exclusion is the final guard, separately tested without application checks.
-Native QD27 race protection is delivered in item 3; existing purchase guards remain active.
+QD27 uses an exclusive per-Showtime transaction advisory gate before application
+mutation locks; Booking and Payment writes acquire the shared gate. Booking-owned
+ScreeningInventory and Payment-owned ScreeningPayments expose protection checks:
+confirmed purchases, live HELD allocations and CREATED/PENDING/UNKNOWN attempts
+reject edits and removal. Direct SQL UPDATE/DELETE uses a nonblocking exclusive
+gate and requires READ COMMITTED, preventing deadlocks and stale repeatable-read
+checks. Rejected busy direct writers must retry the complete transaction.
+
+V10 stores immutable Screening revisions and Booking revision references, with
+explicit G4_BASELINE provenance for existing rows, preserving all original rows.
+Payment starts and Booking confirmation validate the captured revision and actual
+server-time deadline, including transactions begun before expiry. Unresolved
+financial results may still be recorded after expiry; fulfillment of a changed
+screening is rejected. Admin Booking history resolves its original Movie through
+these contracts. V11 derives required Movie/Hall foreign keys from revision JSON,
+retaining historical references without a separately editable source of truth.
+See ADR0020. Public Scheduling/availability integration remains G4 item 4.
 
 ## Verification
 

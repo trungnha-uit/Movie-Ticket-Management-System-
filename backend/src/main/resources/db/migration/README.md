@@ -1,3 +1,12 @@
+G4 2026-11-28: V9 adds Showtime edit versions and unused-inventory reassignment.
+V10 adds QD27 mutation/purchase serialization and immutable captured-screening
+references, preserving original application rows. V11 derives required Movie/Hall
+foreign keys from immutable revisions. Empty targets use V1-V11 (45 RLS tables);
+an inspected V9 installation applies V10 then V11 after backup/rehearsal. Existing
+migrations are preserved. None of V9-V11 is deployed live by this work. Runtime
+contracts, rollout limitations and evidence are in docs/design/g4-scheduling.md
+and docs/reports/g4-implementation.md. Earlier notes retain historical context.
+
 G3 2026-11-28: V8 follows V7, preserving all application rows and installed sources.
 It rejects new Showtimes for archived Movies in every state, including REMOVED,
 and uses current server time for archive/duration guards. Empty targets use V1-V8;

@@ -9,8 +9,8 @@ SRS ID04/10/11; BM11/12; QD25-29; UC22/12. Related CFG11-15, SRH workspace cases
 | G4-03 | Invalid price/offset/hierarchy, archived Movie, other roles/missing CSRF | Atomic rejection without a Showtime; 400/409/403/401 as applicable | Native HTTP |
 | G4-04 | 120-minute film at 19:00 with retained 15/7-minute buffers | 21:14/21:06 conflict; 21:15/21:07 allowed, conflict details identify the screening | Native HTTP + real TestCafe |
 | G4-05 | Concurrent same-Hall create; independent Halls | Same Hall cannot overlap in application or DB; other Halls can share time | Native concurrent HTTP + independent PostgreSQL connections |
-| G4-06 | Edit/remove with confirmed, live HELD or unresolved payment | Contract and DB guards reject all mutation paths | Planned G4 item 3 |
-| G4-07 | Race mutation against hold/payment creation or transition | One serialized result; no protected purchase can appear between check/write | Planned G4 item 3 |
+| G4-06 | Edit/remove with confirmed, live HELD or unresolved payment | Contract and DB guards reject all mutation paths | Native HTTP + PostgreSQL |
+| G4-07 | Race mutation against hold/payment creation or transition | One serialized result; no protected purchase can appear between check/write | Independent PostgreSQL connections; observed advisory blocking |
 | G4-08 | Public Movie/Location/Cinema/Vietnam-date query | Only applicable published screenings, real IDs, no independent location flag | Planned G4 item 4 |
 | G4-09 | All BOOKED versus all HELD, then real Showtime navigation | Sold Out stays visible/disabled only for all BOOKED; all HELD temporary; no fake hold | Planned G4 item 4 |
 
@@ -18,3 +18,12 @@ Items 1-2: seven native tests (six HTTP, one independent-connection persistence)
 and two real-backend TestCafe workflows pass on 2026-11-28. Planned rows remain
 Not Run until their specific delivery executes. Direct DB contention is observed
 through pg_blocking_pids; the exclusion loser returns SQLSTATE 23P01.
+
+Item 3 additionally verifies both gate winners (hold/mutation), a waiting hold
+capturing the committed edited revision, immutable revision evidence, stale
+transaction clocks crossing a real one-minute deadline, expired FAILED versus
+unresolved PENDING attempts, original Movie history after eligible edits, retained
+Movie foreign keys, and rejection of direct repeatable-read mutation. The deadline
+test waits until its captured server deadline; it does not disable constraints.
+G4-08/09 remain Not Run. Browser coverage remains the two item 1-2 workflows;
+QD27 purchase races are verified through native transactions, not browser mocks.

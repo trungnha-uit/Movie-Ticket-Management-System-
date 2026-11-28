@@ -20,6 +20,13 @@ public class AdminBookingRepository {
     public AdminBookingRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
     public Instant now() { return jdbc.queryForObject("select clock_timestamp()", Timestamp.class).toInstant(); }
     public long count() { return jdbc.queryForObject("select count(*) from movie_app.bookings", Long.class); }
+    public java.util.Map<UUID,Long> capturedVersions(java.util.Collection<UUID> ids){
+        var result=new java.util.HashMap<UUID,Long>();
+        if(!ids.isEmpty())new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(jdbc).query(
+            "select booking_id,version from movie_app.booking_screening_revisions where booking_id in (:ids)",java.util.Map.of("ids",ids),
+            (org.springframework.jdbc.core.RowCallbackHandler)rs->result.put(rs.getObject("booking_id",UUID.class),rs.getLong("version")));
+        return result;
+    }
     public List<Recent> list(int size, long offset) {
         return jdbc.query("""
             select id, customer_id, showtime_id, created_at, seat_count, total_amount, currency, status

@@ -27,6 +27,7 @@ class G4IntegrationTests {
     }
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
     final JsonMapper json=JsonMapper.builder().build();
     UUID movie,location,cinema,hall,otherHall,admin;
     @BeforeAll static void schema(@Autowired JdbcTemplate jdbc)throws Exception{
@@ -125,5 +126,79 @@ class G4IntegrationTests {
         jdbc.update("update movie_app.movies set status='ARCHIVED' where id=?",movie);
         for(String state:List.of("DRAFT","PUBLISHED"))mvc.perform(put("/api/v1/admin/showtimes/"+id).with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content(input(hall,"2035-05-01T19:00:00+07:00","100",state,2))).andExpect(status().isConflict());
         assertThrows(Exception.class,()->jdbc.update("update movie_app.showtimes set status='PUBLISHED' where id=?::uuid",id));
+    }
+    UUID customer(){return jdbc.queryForObject("insert into movie_app.users(email,password_hash,full_name,role,status,email_verified_at) values (?,'synthetic-hash','Customer','CUSTOMER','ACTIVE',now()) returning id",UUID.class,UUID.randomUUID()+"@example.test");}
+    Map<String,Object> hold(String screening,int seats){
+        UUID buyer=customer();var tx=new org.springframework.transaction.support.TransactionTemplate(transactions);
+        return tx.execute(s->{
+            var price=jdbc.queryForObject("select base_price from movie_app.showtimes where id=?::uuid",java.math.BigDecimal.class,screening);
+            var book=jdbc.queryForMap("insert into movie_app.bookings(customer_id,showtime_id,seat_count,hold_started_at,hold_expires_at,total_amount) values (?,?::uuid,?,now(),now()+interval '10 minutes',?) returning *",buyer,screening,seats,price.multiply(java.math.BigDecimal.valueOf(seats)));
+            var selection=jdbc.queryForList("select seat_id from movie_app.showtime_seats where showtime_id=?::uuid and state='AVAILABLE' order by seat_id limit ?",UUID.class,screening,seats);
+            assertEquals(seats,selection.size());
+            for(UUID seat:selection){
+                jdbc.update("insert into movie_app.booking_seats(booking_id,showtime_id,seat_id,unit_price) values (?,?::uuid,?,?)",book.get("id"),screening,seat,price);
+                jdbc.update("update movie_app.showtime_seats set state='HELD',booking_id=?,hold_expires_at=? where showtime_id=?::uuid and seat_id=?",book.get("id"),book.get("hold_expires_at"),screening,seat);
+            }
+            return book;
+        });
+    }
+    UUID attempt(Map<String,Object> booking,String status){
+        return jdbc.queryForObject("""
+            insert into movie_app.payment_attempts(booking_id,provider,provider_environment,payment_method,amount,currency,provider_amount,provider_currency,exchange_rate,status,is_active)
+            values (?,'FAKE','TEST','FAKE',?,'VND',?,'VND',1,?,?) returning id
+            """,UUID.class,booking.get("id"),booking.get("total_amount"),booking.get("total_amount"),status,List.of("CREATED","PENDING","UNKNOWN").contains(status));
+    }
+    @Test void activeHoldAndConfirmedPurchaseRejectEveryMutationPath()throws Exception{
+        var row=create(hall,"2035-06-01T19:00:00+07:00","PUBLISHED");String id=row.get("id").asText();hold(id,1);
+        mvc.perform(put("/api/v1/admin/showtimes/"+id).with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content(input(hall,"2035-06-01T19:00:00+07:00","125000","PUBLISHED",1))).andExpect(status().isConflict());
+        mvc.perform(put("/api/v1/admin/showtimes/"+id).with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content(input(hall,"2035-06-01T19:00:00+07:00","100000","REMOVED",1))).andExpect(status().isConflict());
+        mvc.perform(post("/api/v1/admin/showtimes/"+id+"/remove").with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content("{\"expectedVersion\":1}")).andExpect(status().isConflict());
+        UUID buyer=customer();jdbc.execute(Files.readString(Path.of("src/test/resources/g2-purchase.sql")).formatted(buyer));
+        UUID confirmed=jdbc.queryForObject("select showtime_id from movie_app.bookings where customer_id=?",UUID.class,buyer);
+        String ticket=jdbc.queryForObject("select to_jsonb(t)::text from movie_app.tickets t join movie_app.bookings b on b.id=t.booking_id where b.customer_id=?",String.class,buyer);
+        mvc.perform(post("/api/v1/admin/showtimes/"+confirmed+"/remove").with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content("{\"expectedVersion\":1}")).andExpect(status().isConflict());
+        for(String mutation:List.of("base_price=base_price+1","status='DRAFT'","status='REMOVED'"))assertThrows(Exception.class,()->jdbc.update("update movie_app.showtimes set "+mutation+" where id=?",confirmed));
+        assertThrows(Exception.class,()->jdbc.update("delete from movie_app.showtimes where id=?",confirmed));
+        assertEquals(ticket,jdbc.queryForObject("select to_jsonb(t)::text from movie_app.tickets t join movie_app.bookings b on b.id=t.booking_id where b.customer_id=?",String.class,buyer));
+    }
+    @Test void expiredHoldsPendingAttemptsAndStaleTransactionClocksAreDistinguished()throws Exception{
+        jdbc.queryForObject("select movie_app.change_system_settings(?,(select version_id from movie_app.current_system_settings),10,1,15,180)",Long.class,admin);
+        var rows=new ArrayList<JsonNode>();var books=new ArrayList<Map<String,Object>>();
+        for(int day=1;day<=4;day++){var row=create(hall,"2035-07-0"+day+"T19:00:00+07:00","PUBLISHED");rows.add(row);books.add(hold(row.get("id").asText(),1));}
+        attempt(books.get(0),"PENDING");UUID failed=attempt(books.get(1),"FAILED");
+        var ready=new java.util.concurrent.CountDownLatch(1);var expired=new java.util.concurrent.CountDownLatch(1);
+        try(var executor=java.util.concurrent.Executors.newSingleThreadExecutor()){
+            var stale=executor.submit(()->{
+                var transaction=new org.springframework.transaction.support.TransactionTemplate(transactions);transaction.setTimeout(90);
+                return transaction.execute(s->{
+                    var beginning=jdbc.queryForObject("select now()",java.sql.Timestamp.class);assertTrue(beginning.before((java.sql.Timestamp)books.get(3).get("hold_expires_at")));ready.countDown();
+                    try{assertTrue(expired.await(75,java.util.concurrent.TimeUnit.SECONDS));}catch(InterruptedException ex){Thread.currentThread().interrupt();throw new AssertionError(ex);}
+                    var failure=assertThrows(org.springframework.dao.DataAccessException.class,()->attempt(books.get(3),"PENDING"));
+                    s.setRollbackOnly();return failure.getMostSpecificCause().getMessage().contains("original live hold");
+                });
+            });
+            assertTrue(ready.await(5,java.util.concurrent.TimeUnit.SECONDS));
+            // Synchronize exactly to the captured one-minute server deadline.
+            var deadline=books.stream().map(b->(java.sql.Timestamp)b.get("hold_expires_at")).max(Comparator.naturalOrder()).orElseThrow();
+            try{jdbc.queryForList("select pg_sleep_until(?::timestamptz)",deadline.toInstant().toString());}finally{expired.countDown();}
+            assertTrue(stale.get(10,java.util.concurrent.TimeUnit.SECONDS));
+        }
+        String pendingId=rows.get(0).get("id").asText();
+        mvc.perform(post("/api/v1/admin/showtimes/"+pendingId+"/remove").with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content("{\"expectedVersion\":1}")).andExpect(status().isConflict()).andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("PENDING")));
+        assertThrows(Exception.class,()->jdbc.update("update movie_app.showtimes set status='REMOVED' where id=?::uuid",pendingId));
+        String ended=rows.get(1).get("id").asText();
+        UUID replacement=jdbc.queryForObject("insert into movie_app.movies(slug,title,description,duration_minutes,age_rating,poster_url) values ('replacement','Replacement film','Synthetic',120,'P','https://example.test/p.png') returning id",UUID.class);
+        mvc.perform(put("/api/v1/admin/showtimes/"+ended).with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content(input(hall,"2035-07-02T19:00:00+07:00","125000","PUBLISHED",1).replace(movie.toString(),replacement.toString()))).andExpect(status().isOk());
+        var history=body(mvc.perform(get("/api/v1/admin/bookings?size=100").with(user("admin").roles("ADMIN"))).andExpect(status().isOk()).andReturn());
+        boolean originalFound=false;for(var purchase:history.get("items"))if(purchase.get("id").asText().equals(books.get(1).get("id").toString())){assertEquals("G4 film",purchase.get("movie").asText());originalFound=true;}
+        assertTrue(originalFound);
+        assertThrows(Exception.class,()->attempt(books.get(1),"PENDING"));
+        assertThrows(Exception.class,()->jdbc.update("update movie_app.payment_attempts set status='PENDING',is_active=false where id=?",failed));
+        var confirmation=assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update("update movie_app.bookings set status='CONFIRMED',confirmed_at=clock_timestamp() where id=?",books.get(1).get("id")));
+        assertTrue(confirmation.getMostSpecificCause().getMessage().contains("changed or removed captured screening"));
+        assertEquals(1,jdbc.queryForObject("select version from movie_app.booking_screening_revisions where booking_id=?",Integer.class,books.get(1).get("id")));
+        assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.showtime_revisions where showtime_id=?::uuid",Integer.class,ended));
+        assertEquals(movie,jdbc.queryForObject("select movie_id from movie_app.showtime_revisions where showtime_id=?::uuid and version=1",UUID.class,ended));
+        mvc.perform(post("/api/v1/admin/showtimes/"+rows.get(2).get("id").asText()+"/remove").with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content("{\"expectedVersion\":1}")).andExpect(status().isOk());
     }
 }

@@ -12,4 +12,6 @@ public class AdminScreenings {
     private final AdminScreeningRepository repository;
     public AdminScreenings(AdminScreeningRepository repository) { this.repository = repository; }
     public Map<UUID, UUID> movieIds(Collection<UUID> ids) { return repository.movieIds(ids); }
+    public record Revision(UUID showtimeId,long version) {}
+    public Map<Revision,UUID> movieIdsAtRevision(Collection<Revision> revisions){return repository.movieIdsAtRevision(revisions);}
 }

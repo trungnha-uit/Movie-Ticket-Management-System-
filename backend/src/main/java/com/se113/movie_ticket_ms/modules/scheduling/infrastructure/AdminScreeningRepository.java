@@ -17,4 +17,14 @@ public class AdminScreeningRepository {
             Map.of("ids", ids), rs -> { result.put(rs.getObject("id", UUID.class), rs.getObject("movie_id", UUID.class)); });
         return result;
     }
+    public Map<com.se113.movie_ticket_ms.modules.scheduling.application.AdminScreenings.Revision,UUID> movieIdsAtRevision(
+            Collection<com.se113.movie_ticket_ms.modules.scheduling.application.AdminScreenings.Revision> revisions){
+        var result=new HashMap<com.se113.movie_ticket_ms.modules.scheduling.application.AdminScreenings.Revision,UUID>();
+        if(revisions.isEmpty())return result;
+        var params=new HashMap<String,Object>();var filter=new java.util.StringJoiner(" or ");int index=0;
+        for(var revision:revisions){filter.add("(showtime_id=:id"+index+" and version=:v"+index+")");params.put("id"+index,revision.showtimeId());params.put("v"+index,revision.version());index++;}
+        jdbc.query("select showtime_id,version,(definition->>'movie_id')::uuid movie_id from movie_app.showtime_revisions where "+filter,params,
+            (org.springframework.jdbc.core.RowCallbackHandler)rs->result.put(new com.se113.movie_ticket_ms.modules.scheduling.application.AdminScreenings.Revision(rs.getObject("showtime_id",UUID.class),rs.getLong("version")),rs.getObject("movie_id",UUID.class)));
+        return result;
+    }
 }

@@ -171,7 +171,7 @@ Phụ thuộc: G1/G3.
 
 - [x] Create/edit/remove Showtime đủ Movie/hierarchy/start timezone/giá dương; lưu buffer theo phiên bản, không hồi tố config.
 - [x] Chống chồng lịch cùng Hall ở DB lẫn application; trả thông tin xung đột. Hall khác được trùng giờ.
-- [ ] Khóa và kiểm tra confirmed Booking, HELD còn hiệu lực, Payment PENDING qua contract trước edit/remove theo QD27. Thiết kế transaction tránh race tạo hold/payment sau kiểm tra nhưng trước sửa suất. Không chỉ sửa nhánh DELETE của SQL.
+- [x] Khóa và kiểm tra confirmed Booking, HELD còn hiệu lực, Payment PENDING qua contract trước edit/remove theo QD27. Thiết kế transaction tránh race tạo hold/payment sau kiểm tra nhưng trước sửa suất. Không chỉ sửa nhánh DELETE của SQL. Bằng chứng: [G4 implementation](../reports/g4-implementation.md), ADR 0020, V10–V11.
 - [ ] Public query theo phim/Location/Cinema/ngày, dùng Showtime ID thật; availability nguồn Booking. Toàn BOOKED mới Sold Out; toàn HELD hiển thị tạm hết chỗ. Không thêm cờ “phim tại Location”.
 
 Nghiệm thu: buffer mẫu 15 phút, phim 120 phút lúc 19:00: 21:14 bị chặn, 21:15 được; dùng giá trị khác sau cập nhật config; concurrent create cùng Hall không vượt constraint; remove/edit bị chặn khi có bất kỳ điều kiện QD27. Phim ARCHIVED không tạo/reactivate suất mới.

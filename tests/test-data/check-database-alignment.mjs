@@ -10,7 +10,7 @@ const {PGlite}=await import(pathToFileURL(resolve(engineRoot,'dist/index.js')));
 const {btree_gist}=await import(pathToFileURL(resolve(engineRoot,'dist/contrib/btree_gist.js')));
 const migrationNames=['V1__movie_ticket_schema.sql','V2__account_suspense_status.sql',
   'V3__versioned_settings_and_counter_sales.sql','V4__refunds_and_admission_rights.sql','V5__reporting_and_retention_evidence.sql',
-  'V6__finite_settings_timestamps.sql','V7__email_change_operations.sql','V8__catalog_time_and_archived_screening_guards.sql','V9__showtime_versions_and_unused_inventory.sql'];
+  'V6__finite_settings_timestamps.sql','V7__email_change_operations.sql','V8__catalog_time_and_archived_screening_guards.sql','V9__showtime_versions_and_unused_inventory.sql','V10__showtime_purchase_serialization.sql','V11__screening_revision_references.sql'];
 let db=new PGlite({extensions:{btree_gist}});
 const results=[];
 const one=async(sql,args=[]) => (await db.query(sql,args)).rows[0];

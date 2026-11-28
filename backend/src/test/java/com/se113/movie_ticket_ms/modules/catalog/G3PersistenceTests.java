@@ -34,7 +34,7 @@ class G3PersistenceTests {
         assertEquals("g3_tests",jdbc.queryForObject("select current_database()",String.class));
         if(Boolean.FALSE.equals(jdbc.queryForObject("select exists(select 1 from pg_namespace where nspname='movie_app')",Boolean.class))) {
             try(var paths=Files.list(Path.of("src/main/resources/db/migration"))) {
-                for(var p:paths.filter(p->p.toString().endsWith(".sql")).sorted().toList())jdbc.execute(Files.readString(p));
+                for(var p:paths.filter(p->p.toString().endsWith(".sql")).sorted(Comparator.comparingInt(p->Integer.parseInt(p.getFileName().toString().split("__")[0].substring(1)))).toList())jdbc.execute(Files.readString(p));
             }
         }
         venues=new VenueManagement(new VenueManagementRepository(jdbc));

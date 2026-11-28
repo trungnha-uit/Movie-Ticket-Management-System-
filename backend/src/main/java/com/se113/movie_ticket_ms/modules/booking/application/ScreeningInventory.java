@@ -31,4 +31,7 @@ public class ScreeningInventory {
             throw new PurchaseConflict("Hall cannot change after Booking history exists; keep original physical-seat relationships.");
         jdbc.update("delete from movie_app.showtime_seats where showtime_id=?",showtime);
     }
+    public List<UUID> bookingIds(UUID showtime){
+        return jdbc.query("select id from movie_app.bookings where showtime_id=? order by id",(rs,n)->rs.getObject(1,UUID.class),showtime);
+    }
 }

@@ -20,13 +20,14 @@ class AdminBookingsTests {
     final AdminScreenings screenings = mock(AdminScreenings.class);
     final AdminBookings service = new AdminBookings(bookings, accounts, catalog, screenings);
     @Test void listIncludesOldUnconfirmedBookingsWithOriginalMoneyAndAllPages() {
-        UUID customer = UUID.randomUUID(), showtime = UUID.randomUUID(), movie = UUID.randomUUID();
+        UUID customer = UUID.randomUUID(), showtime = UUID.randomUUID(), movie = UUID.randomUUID(),booking=UUID.randomUUID();
         var old = Instant.parse("2024-01-01T00:00:00Z");
-        when(bookings.list(25, 25)).thenReturn(List.of(new AdminBookingRepository.Recent(UUID.randomUUID(), customer, showtime,
+        when(bookings.list(25, 25)).thenReturn(List.of(new AdminBookingRepository.Recent(booking, customer, showtime,
             old, 2, new BigDecimal("12.50"), "USD", "CANCELLED")));
         when(bookings.count()).thenReturn(80L);
         when(accounts.names(any())).thenReturn(Map.of(customer, "Customer"));
-        when(screenings.movieIds(any())).thenReturn(Map.of(showtime, movie));
+        when(bookings.capturedVersions(any())).thenReturn(Map.of(booking,1L));
+        when(screenings.movieIdsAtRevision(any())).thenReturn(Map.of(new AdminScreenings.Revision(showtime,1), movie));
         when(catalog.movies(any())).thenReturn(Map.of(movie, new AdminCatalog.Movie(movie, "Archived movie", "", "Drama")));
         var result = service.list(1, 25);
         assertEquals(80, result.total());

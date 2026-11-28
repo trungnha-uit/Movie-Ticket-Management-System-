@@ -43,7 +43,7 @@ class G3IntegrationTests {
         assertEquals("g3_tests", jdbc.queryForObject("select current_database()", String.class));
         if (Boolean.FALSE.equals(jdbc.queryForObject("select exists(select 1 from pg_namespace where nspname='movie_app')", Boolean.class))) {
             try (var paths = java.nio.file.Files.list(java.nio.file.Path.of("src/main/resources/db/migration"))) {
-                for (var p : paths.filter(p -> p.toString().endsWith(".sql")).sorted().toList()) jdbc.execute(java.nio.file.Files.readString(p));
+                for (var p : paths.filter(p -> p.toString().endsWith(".sql")).sorted(Comparator.comparingInt(p->Integer.parseInt(p.getFileName().toString().split("__")[0].substring(1)))).toList()) jdbc.execute(java.nio.file.Files.readString(p));
             }
         }
     }

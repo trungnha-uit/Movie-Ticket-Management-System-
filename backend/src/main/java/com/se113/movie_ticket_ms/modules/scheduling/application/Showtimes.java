@@ -2,6 +2,7 @@ package com.se113.movie_ticket_ms.modules.scheduling.application;
 
 import com.se113.movie_ticket_ms.modules.booking.application.BookingSettings;
 import com.se113.movie_ticket_ms.modules.booking.application.ScreeningInventory;
+import com.se113.movie_ticket_ms.modules.payment.application.ScreeningPayments;
 import com.se113.movie_ticket_ms.modules.catalog.application.ScreeningMovies;
 import com.se113.movie_ticket_ms.modules.venue.application.ScreeningVenues;
 import com.se113.movie_ticket_ms.modules.scheduling.infrastructure.ShowtimeRepository;
@@ -35,8 +36,9 @@ public class Showtimes {
     private final ScreeningVenues venues;
     private final BookingSettings settings;
     private final ScreeningInventory inventory;
-    public Showtimes(ShowtimeRepository repository,ScreeningMovies movies,ScreeningVenues venues,BookingSettings settings,ScreeningInventory inventory){
-        this.repository=repository;this.movies=movies;this.venues=venues;this.settings=settings;this.inventory=inventory;
+    private final ScreeningPayments payments;
+    public Showtimes(ShowtimeRepository repository,ScreeningMovies movies,ScreeningVenues venues,BookingSettings settings,ScreeningInventory inventory,ScreeningPayments payments){
+        this.repository=repository;this.movies=movies;this.venues=venues;this.settings=settings;this.inventory=inventory;this.payments=payments;
     }
     static long version(BigDecimal value){
         try {long number=value==null?0:value.longValueExact();if(number<1)throw new ArithmeticException();return number;}
@@ -80,15 +82,16 @@ public class Showtimes {
     @Transactional
     public Showtime edit(UUID id,Input input){
         BigDecimal price=validate(input,false);long expected=version(input.expectedVersion());
+        repository.lockMutation(id);
         var before=repository.find(id,false).orElseThrow(Missing::new);
         var found=movies.read(java.util.stream.Stream.of(before.movieId(),input.movieId()).distinct().toList(),true);
         var stored=repository.find(id,true).orElseThrow(Missing::new);
         if(stored.version()!=expected||!stored.movieId().equals(before.movieId()))throw new Conflict("Showtime changed. Reload before editing.");
+        assertMutable(id);
         var film=movie(found,input.movieId());
         if(!film.status().equals("ACTIVE")&&!"REMOVED".equals(input.status()))throw new Conflict("Archived Movie cannot receive or reactivate a Showtime.");
         var halls=venues.read(java.util.stream.Stream.of(stored.hallId(),input.hallId()).distinct().toList(),true);
         var hall=hall(halls,input.hallId());hierarchy(input,hall);times(input,film.durationMinutes(),stored.capturedBufferMinutes(),stored);
-        inventory.assertMutable(id);
         boolean moved=!stored.hallId().equals(input.hallId());if(moved)inventory.clearUnused(id);
         repository.edit(id,input.movieId(),input.hallId(),input.startsAt().toInstant(),price,input.status());
         if(moved)inventory.initialize(id,hall.id(),venues.seatIds(hall.id()));
@@ -97,15 +100,20 @@ public class Showtimes {
     @Transactional
     public Showtime remove(UUID id,VersionInput input){
         long expected=version(input==null?null:input.expectedVersion());
+        repository.lockMutation(id);
         var before=repository.find(id,false).orElseThrow(Missing::new);
         var found=movies.read(List.of(before.movieId()),true);
         var stored=repository.find(id,true).orElseThrow(Missing::new);
         if(!stored.movieId().equals(before.movieId()))throw new Conflict("Showtime changed. Reload before removing.");
         if(!"REMOVED".equals(stored.status())){
             if(stored.version()!=expected)throw new Conflict("Showtime changed. Reload before removing.");
-            inventory.assertMutable(id);repository.remove(id);
+            assertMutable(id);repository.remove(id);
         }
         return view(repository.find(id,false).orElseThrow(),movie(found,stored.movieId()),hall(venues.read(List.of(stored.hallId()),false),stored.hallId()));
+    }
+    private void assertMutable(UUID id){
+        inventory.assertMutable(id);
+        if(payments.hasUnresolved(inventory.bookingIds(id)))throw new Conflict("Showtime has a CREATED, PENDING or UNKNOWN payment requiring resolution.");
     }
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Page list(UUID location,UUID cinema,UUID movie,LocalDate date,int page,int size){

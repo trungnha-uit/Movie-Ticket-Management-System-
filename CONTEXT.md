@@ -123,3 +123,7 @@ _Avoid_: last backup time, last aggregate query
 **Long-term transaction archive**:
 A retained historical transaction group and its supporting evidence preserved for later retrieval, distinct from an Archived Movie's catalog status.
 _Avoid_: Archived Movie, expired Ticket, deleted purchase
+
+**Captured screening**:
+The Movie, Hall, timing and seat price agreed when a Booking's seat hold is created, retained as the reference for that purchase after later schedule edits.
+_Avoid_: latest schedule applied to an earlier purchase, extended hold

@@ -16,6 +16,9 @@ public class ShowtimeRepository {
     private static final RowMapper<Stored> ROW=(rs,n)->new Stored(rs.getObject("id",UUID.class),rs.getObject("movie_id",UUID.class),rs.getObject("hall_id",UUID.class),
         rs.getTimestamp("starts_at").toInstant(),rs.getTimestamp("ends_at").toInstant(),rs.getTimestamp("buffer_ends_at").toInstant(),rs.getBigDecimal("base_price"),rs.getString("currency"),rs.getString("status"),rs.getLong("settings_version_id"),rs.getInt("captured_movie_gap"),rs.getLong("version"));
     public Optional<Stored> find(UUID id,boolean lock){return jdbc.query("select * from movie_app.showtimes where id=:id"+(lock?" for update":""),Map.of("id",id),ROW).stream().findFirst();}
+    public void lockMutation(UUID id){
+        jdbc.queryForList("select pg_advisory_xact_lock(movie_app.showtime_lock_key(:id))",Map.of("id",id));
+    }
     public UUID insert(UUID movie,UUID hall,Instant starts,BigDecimal price,String status){
         return jdbc.queryForObject("insert into movie_app.showtimes(movie_id,hall_id,starts_at,base_price,status) values (:movie,:hall,cast(:starts as timestamptz),:price,:status) returning id",
             Map.of("movie",movie,"hall",hall,"starts",starts.toString(),"price",price,"status",status),UUID.class);
