@@ -112,5 +112,57 @@ class G3IntegrationTests {
         mvc.perform(get("/api/v1/movies/unknown-movie")).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/movies?search=Public")).andExpect(jsonPath("$.total").value(0));
     }
+    tools.jackson.databind.JsonNode body(org.springframework.test.web.servlet.MvcResult result) throws Exception {
+        return tools.jackson.databind.json.JsonMapper.builder().build().readTree(result.getResponse().getContentAsString());
+    }
+    org.springframework.test.web.servlet.MvcResult create(String type,String payload,int status) throws Exception {
+        return mvc.perform(post("/api/v1/admin/"+type).with(user("admin").roles("ADMIN")).with(csrf())
+            .contentType("application/json").content(payload)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is(status)).andReturn();
+    }
+    UUID layout(String name,int count) {
+        UUID id=jdbc.queryForObject("insert into movie_app.seat_layouts(name) values (?) returning id",UUID.class,name);
+        for(int n=1;n<=count;n++)jdbc.update("insert into movie_app.seat_layout_positions(seat_layout_id,seat_code,row_label,column_number,position_x,position_y) values (?,?,'A',?,?,0)",id,"A"+n,n,n);
+        return id;
+    }
+    @Test void adminManagesHierarchyAndMaterializesExactPredefinedSeats() throws Exception {
+        String location=body(create("locations","{\"name\":\"Test district\",\"code\":\"test-district\"}",201)).get("id").asText();
+        String cinema=body(create("cinemas","""
+            {"locationId":"%s","name":"Test cinema","address":"Test address","opensBeforeMinutes":0,"closesAfterMinutes":0}
+            """.formatted(location),201)).get("id").asText();
+        UUID layout=layout("Two-seat template",2);
+        var room=body(create("halls","""
+            {"cinemaId":"%s","layoutId":"%s","name":"Test Hall"}
+            """.formatted(cinema,layout),201));
+        assertEquals(2,room.get("seatCount").asInt());
+        UUID id=UUID.fromString(room.get("id").asText());
+        assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.seats s join movie_app.seat_layout_positions p on p.id=s.seat_layout_position_id and p.seat_layout_id=s.seat_layout_id and p.seat_code=s.seat_code where s.hall_id=?",Integer.class,id));
+        UUID replacement=layout("Three-seat template",3);
+        mvc.perform(put("/api/v1/admin/halls/"+id+"/layout").with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json")
+            .content("{\"cinemaId\":\""+cinema+"\",\"layoutId\":\""+replacement+"\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.seatCount").value(3));
+        mvc.perform(put("/api/v1/admin/halls/"+id+"/layout").with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json")
+            .content("{\"cinemaId\":\""+UUID.randomUUID()+"\",\"layoutId\":\""+layout+"\"}")).andExpect(status().isConflict());
+        assertEquals(3,jdbc.queryForObject("select count(*) from movie_app.seats where hall_id=?",Integer.class,id));
+        mvc.perform(get("/api/v1/cinemas").param("locationId",location)).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(cinema));
+        mvc.perform(get("/api/v1/cinemas/"+cinema+"/halls")).andExpect(status().isOk()).andExpect(jsonPath("$[0].seatCount").value(3));
+        mvc.perform(get("/api/v1/movies").param("locationId",location)).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+        jdbc.update("insert into movie_app.showtimes(movie_id,hall_id,starts_at,base_price) values (?,?,now()+interval '1 day',100)",movie,id);
+        mvc.perform(get("/api/v1/movies").param("locationId",location)).andExpect(jsonPath("$.total").value(1));
+    }
+    @Test void venueAuthorizationMissingParentsAndDuplicateNamesDoNotWrite() throws Exception {
+        for(String role:List.of("CUSTOMER","CINEMA_STAFF")) {
+            mvc.perform(get("/api/v1/admin/venues").with(user("actor").roles(role))).andExpect(status().isForbidden());
+            mvc.perform(post("/api/v1/admin/locations").with(user("actor").roles(role)).with(csrf()).contentType("application/json").content("{\"name\":\"Denied\",\"code\":\"denied\"}")).andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/api/v1/admin/locations").with(user("admin").roles("ADMIN")).contentType("application/json").content("{}")).andExpect(status().isForbidden());
+        create("cinemas","""
+            {"locationId":"%s","name":"Missing","address":"Test","opensBeforeMinutes":1,"closesAfterMinutes":1}
+            """.formatted(UUID.randomUUID()),404);
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.cinemas",Integer.class));
+        create("locations","{\"name\":\"Unique\",\"code\":\"unique\"}",201);
+        create("locations","{\"name\":\"Duplicate\",\"code\":\"unique\"}",409);
+        assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.locations",Integer.class));
+        create("halls","{\"cinemaId\":\""+UUID.randomUUID()+"\",\"layoutId\":\""+UUID.randomUUID()+"\",\"name\":\"Missing\"}",404);
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.halls",Integer.class));
+    }
 }
 

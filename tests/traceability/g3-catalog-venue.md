@@ -11,3 +11,8 @@ case groups. No live database mutation is performed by this delivery.
 ID07 / BM08 / QD19-20 / UC11: PublicCatalog -> G3-06/07, G3IntegrationTests,
 g3-live.test.js. Five native integration tests and 17 existing Catalog checks pass;
 one real-backend browser workflow passes. Cache regression is check-admin-prefetch.mjs.
+
+ID08/09, BM09/10, QD21-24, UC20/21: VenueManagement, VenueController and
+VenueManagementRepository -> G3-08/09, G3IntegrationTests and g3-live.test.js.
+Location filtering composes VenueManagement.hallsAtLocation and
+MovieSchedules.moviesInHalls -> G3-10. No Movie-Location source state is stored.

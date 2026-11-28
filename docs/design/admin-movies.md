@@ -1,5 +1,9 @@
 # Admin Movie creation
 
+G3 update 2026-11-28: public discovery/list/details now use the
+[real Catalog API](g3-catalog-venue.md). Earlier demo-status notes below describe
+the creation-only delivery. Edit/archive behavior is specified at the end.
+
 Scope: CAT-01 creation and ID-04 authorization. `/admin/movies` is a child route of
 the existing Admin layout. Movie navigation preserves the sidebar/header and uses
 the same account-scoped background prefetch/cache as the other Admin sections.

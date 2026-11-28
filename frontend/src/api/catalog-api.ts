@@ -16,8 +16,10 @@ async function read(path: string, signal: AbortSignal) {
  return response.json();
 }
 export class CatalogNotFound extends Error {}
-export async function getCatalog(page: number, search: string, genre: string, signal: AbortSignal, size=20): Promise<AdminPage<AdminMovie>> {
- const result = await read(`/api/v1/movies?${new URLSearchParams({ page: String(page), size: String(size), search, genre: genre === "All Genres" ? "" : genre })}`,signal);
+export async function getCatalog(page: number, search: string, genre: string, signal: AbortSignal, size=20,location=""): Promise<AdminPage<AdminMovie>> {
+ const params=new URLSearchParams({ page: String(page), size: String(size), search, genre: genre === "All Genres" ? "" : genre });
+ if(location)params.set("locationId",location);
+ const result = await read(`/api/v1/movies?${params}`,signal);
  if (!Array.isArray(result.items) || !Number.isSafeInteger(result.total)) throw new Error("Unexpected catalog response.");
  return result;
 }

@@ -105,7 +105,7 @@ function CreateMovie({ close, saved, editing }: { editing?: AdminMovie; close: (
 				{posterError && <p role="alert" className="pt-2 text-xs leading-5 text-[#ac4034]">{posterError}</p>}
 				{posterNotice && <p role="status" className="pt-2 text-xs leading-5 text-[#167354]">{posterNotice}</p>}
 			</section>
-		</fieldset>{error && <p role="alert" className="pt-4 text-sm leading-5 text-[#ac4034]">{error}</p>}<div className="mt-6 flex justify-end gap-2"><button type="button" className={button} disabled={saving} onClick={close}>Cancel</button><button type="submit" className={primary} disabled={saving || uploading}>{saving ? "Adding…" : "Add movie"}</button></div></form>
+		</fieldset>{error && <p role="alert" className="pt-4 text-sm leading-5 text-[#ac4034]">{error}</p>}<div className="mt-6 flex justify-end gap-2"><button type="button" className={button} disabled={saving} onClick={close}>Cancel</button><button type="submit" className={primary} disabled={saving || uploading}>{saving ? "Saving..." : editing ? "Save changes" : "Add movie"}</button></div></form>
 	</dialog>;
 }
 
@@ -129,6 +129,6 @@ export default function AdminMoviesPanel() {
 				{!data.items.length && <tr><td colSpan={7} className={`${cell} py-12 text-center text-[#7c8799]`}><Clapperboard size={26} className="mx-auto mb-3" />{query ? "No movies match your search." : "No movies yet. Add your first movie."}</td></tr>}
 			</tbody></table></div><div className="flex flex-wrap items-center justify-between gap-3 p-5 text-xs text-[#697387]"><span>{data.total.toLocaleString()} records · Page {data.page + 1} of {Math.max(1, Math.ceil(data.total / data.size))}</span><div className="flex gap-2"><button className={button} disabled={!page} onClick={() => setPage(page - 1)}>Previous</button><button className={button} disabled={(page + 1) * data.size >= data.total} onClick={() => setPage(page + 1)}>Next</button></div></div>
 		</section>}
-		{adding && <CreateMovie editing={editing} close={() => setAdding(false)} saved={movie => { setAdding(false); setPage(0); setQuery(""); setSearch(""); setNotice(`${movie.title} saved.`); store.movieCreated(); }} />}
+		{adding && <CreateMovie editing={editing} close={() => setAdding(false)} saved={movie => { setAdding(false); setPage(0); setQuery(""); setSearch(""); setNotice(editing ? `${movie.title} saved.` : `${movie.title} added to the active catalog.`); store.movieCreated(); }} />}
 	</>;
 }

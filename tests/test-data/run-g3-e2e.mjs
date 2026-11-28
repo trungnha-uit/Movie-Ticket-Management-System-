@@ -37,6 +37,10 @@ try {
   if (!command('g3_browser_tests', "select 1 from pg_constraint where conname='settings_finite_effective_at'")) throw new Error('Browser database requires reviewed V6; do not replay installed schemas.');
   command('g3_browser_tests', 'create extension if not exists pgcrypto with schema extensions');
   command('g3_browser_tests', "update movie_app.movies set poster_url='http://127.0.0.1:15178/images/chronicles-of-dust.png' where slug like 'g3-browser-film-%'");
+  command('g3_browser_tests', `insert into movie_app.seat_layouts(name,description) values ('G3 browser template','Synthetic isolated test template') on conflict(name) do nothing;
+    insert into movie_app.seat_layout_positions(seat_layout_id,seat_code,row_label,column_number,position_x,position_y)
+      select l.id,'A'||n,'A',n,n,0 from movie_app.seat_layouts l cross join generate_series(1,2) n
+      where l.name='G3 browser template' and not exists(select 1 from movie_app.seat_layout_positions p where p.seat_layout_id=l.id and p.seat_code='A'||n)`);
   command('g3_browser_tests', `insert into movie_app.users(email,password_hash,full_name,role,status,email_verified_at)
     values ('g3-browser-admin@example.test',extensions.crypt('G3BrowserTests2026!',extensions.gen_salt('bf')),'G3 Browser Admin','ADMIN','ACTIVE',now())
     on conflict(email) do update set password_hash=excluded.password_hash,status='ACTIVE',email_verified_at=now()`);

@@ -7,6 +7,15 @@ const background = ClientFunction(() => getComputedStyle(document.querySelector(
 // This UI-only suite has no backend: the account header sees an anonymous visitor.
 // Real session behavior is exercised separately by identity.test.js.
 const anonymousSession = RequestMock()
+    .onRequestTo(/\/api\/v1\/movies\/chronicles-of-dust$/)
+    .respond({id:'11111111-1111-1111-1111-111111111111',slug:'chronicles-of-dust',title:'CHRONICLES OF DUST',
+        description:'Fixture synopsis',durationMinutes:154,ageRating:'PG-13',posterUrl:'/images/chronicles-of-dust.png',genres:['Sci-Fi'],releaseDate:null,status:'ACTIVE'},200,{'content-type':'application/json'})
+    .onRequestTo(/\/api\/v1\/movies\/unknown$/)
+    .respond({code:'MOVIE_NOT_FOUND'},404,{'content-type':'application/json'})
+    .onRequestTo(/\/api\/v1\/movies\?.*$/)
+    .respond({items:[],total:0,page:0,size:20},200,{'content-type':'application/json'})
+    .onRequestTo(/\/api\/v1\/(locations|genres)$/)
+    .respond([],200,{'content-type':'application/json'})
     .onRequestTo(/\/api\/v1\/booking\/settings$/)
     .respond({ version: 1, maxSeats: 10 }, 200, { 'content-type': 'application/json' })
     .onRequestTo({ url: /\/api\/v1\/identity\/me(?:\?.*)?$/, method: 'get' })

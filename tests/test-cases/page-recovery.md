@@ -1,8 +1,9 @@
 # Frontend page recovery
 
 Requirements: customer booking flow, BKG-01, BKG-02, PAY-01; requested 4xx/5xx presentation.
-Preconditions: frontend running with bundled demo catalog; no backend or payment credentials required.
-The browser fixture mocks only `GET /api/v1/identity/me` as an unauthenticated
+Preconditions: frontend running with synthetic catalog responses; no backend or payment credentials required.
+The browser fixture supplies synthetic public Movie/genre/Location/settings responses,
+and `GET /api/v1/identity/me` as an unauthenticated
 401 response. Page rendering, navigation, images and recovery assertions use the
 real frontend; authenticated session behavior is tested in the Identity suite.
 

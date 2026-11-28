@@ -25,7 +25,7 @@ export default function MovieShowtime() {
   <SiteHeader currentStep={2} scrolled={false} />
   <main className="mx-auto max-w-6xl px-6 pb-16 pt-32">
    {!movie ? <div role={state.error?"alert":"status"}>{state.error || "Loading movie..."}{state.error && <button onClick={()=>setRevision(value=>value+1)}>Try again</button>}</div> : <>
-    <section className="grid gap-10 md:grid-cols-[260px_1fr]">
+    <section className="showtime-hero grid gap-10 md:grid-cols-[260px_1fr]">
      <img className="w-full max-w-72 rounded-lg" src={movie.posterUrl} alt={`${movie.title} poster`} />
      <div><h1 className="text-4xl font-normal">{movie.title}</h1><p>{movie.genres.join(" / ")}</p>
       <dl><dt>Runtime</dt><dd>{movie.durationMinutes} minutes</dd><dt>Age rating</dt><dd>{movie.ageRating}</dd>{movie.releaseDate && <><dt>Release date</dt><dd>{movie.releaseDate}</dd></>}</dl>

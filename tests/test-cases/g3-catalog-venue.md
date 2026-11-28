@@ -20,3 +20,10 @@ is tracked separately; these API tests do not establish browser acceptance.
 
 2026-11-28: native HTTP/catalog case passed; real-backend TestCafe passed one full
 create/edit/catalog/details/archive workflow. No mock APIs were used.
+
+| G3-08 | Create Location/Cinema/Hall and assign configured layout; rename Hall | Correct parents, exact physical seat mapping and counts; no random template generation | Native HTTP + TestCafe |
+| G3-09 | Duplicate code/name, missing parent, wrong Hall-Cinema, Customer/Staff/Admin without CSRF | 409/404/409/403, no partial writes | Native HTTP |
+| G3-10 | Read Movie catalog at a new Location before and after adding a Showtime | Empty before; derived Movie membership afterward | Native HTTP/PostgreSQL |
+
+2026-11-28: seven native integration tests plus 17 existing Catalog checks pass.
+Two real-backend TestCafe workflows pass (Catalog and Venue hierarchy).

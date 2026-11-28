@@ -36,3 +36,39 @@ test('Admin creates and edits Movie, public catalog reads it, archive removes ac
  const response = await ClientFunction(slug=>fetch('/api/v1/movies/'+slug).then(r=>r.status))(slug);
  await t.expect(response).eql(404);
 });
+
+test('Admin configures Location, Cinema and Hall with exact predefined seats',async t=>{
+ const suffix=String(Date.now());
+ const location='G3 district '+suffix,cinema='G3 Cinema '+suffix,hall='G3 Hall '+suffix;
+ await t.navigateTo(base+'/login?returnTo=%2Fadmin%2Fvenues')
+  .typeText(Selector('input[type="email"]'),'g3-browser-admin@example.test')
+  .typeText(Selector('input[type="password"]'),'G3BrowserTests2026!')
+  .click(Selector('button[type="submit"]'))
+  .expect(Selector('h1').innerText).eql('Venue management')
+  .typeText(Selector('#venue-location-name'),location)
+  .typeText(Selector('#venue-location-code'),'g3-'+suffix)
+  .click(Selector('#location-form button[type="submit"], #location-form button').withExactText('Add Location'))
+  .expect(Selector('#venue-cinema-location option').withText(location).exists).ok()
+  .click(Selector('#venue-cinema-location')).click(Selector('#venue-cinema-location option').withText(location))
+  .typeText(Selector('#venue-cinema-name'),cinema)
+  .typeText(Selector('#venue-cinema-address'),'Synthetic cinema address')
+  .typeText(Selector('#venue-opens'),'30').typeText(Selector('#venue-closes'),'15')
+  .click(Selector('#cinema-form button').withExactText('Add Cinema'))
+  .expect(Selector('#venue-hall-cinema option').withText(cinema).exists).ok()
+  .click(Selector('#venue-hall-cinema')).click(Selector('#venue-hall-cinema option').withText(cinema))
+  .typeText(Selector('#venue-hall-name'),hall)
+  .click(Selector('#venue-hall-layout')).click(Selector('#venue-hall-layout option').withText('G3 browser template'))
+  .click(Selector('#hall-form button').withExactText('Add Hall'))
+  .expect(Selector('li').withText(hall).innerText).contains('2 seats');
+ const hierarchy=await ClientFunction(()=>fetch('/api/v1/admin/venues').then(r=>r.json()))();
+ const room=hierarchy.halls.find(h=>h.name===hall);
+ const theater=hierarchy.cinemas.find(c=>c.id===room.cinemaId);
+ await t.expect(room.seatCount).eql(2).expect(theater.name).eql(cinema)
+  .expect(theater.opensBeforeMinutes).eql(30).expect(theater.closesAfterMinutes).eql(15)
+  .expect(hierarchy.locations.find(l=>l.id===theater.locationId).name).eql(location);
+ await t.click(Selector('li').withText(hall).find('button').withExactText('Edit name'))
+  .typeText(Selector('#venue-hall-name'),hall+' renamed',{replace:true})
+  .click(Selector('#hall-form button').withExactText('Save Hall'))
+  .expect(Selector('li').withText(hall+' renamed').exists).ok()
+  .takeScreenshot('g3-venue-real-backend.png');
+});

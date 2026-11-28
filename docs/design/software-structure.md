@@ -2,6 +2,13 @@
 
 Status: approved
 
+G3 application delivery 2026-11-28: Catalog supports metadata edit/archive and
+public active search/genre/details; discovery/list/details read the backend.
+Venue owns `/admin/venues`, hierarchy and predefined-seat materialization APIs.
+Location Movie filtering composes Venue and Scheduling contracts. See
+[runtime contract](g3-catalog-venue.md) and [traceability](../../tests/traceability/g3-catalog-venue.md).
+Existing persistence guards/snapshots are retained; G4-G11 remain separate.
+
 G2 application delivery 2026-11-25: Identity enforces Customer-only profile/recovery
 and exposes the three verified-email-change operations with V7 retry results.
 Customer Profile includes explicit Google linking and email verification; provisioned

@@ -13,8 +13,8 @@ public class PublicCatalogController {
     @GetMapping("/movies")
     public ResponseEntity<AdminMovies.Page> list(@RequestParam(defaultValue="0") int page,
             @RequestParam(defaultValue="20") int size, @RequestParam(defaultValue="") String search,
-            @RequestParam(defaultValue="") String genre) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(catalog.list(page,size,search,genre));
+            @RequestParam(defaultValue="") String genre, @RequestParam(required=false) UUID locationId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(catalog.list(page,size,search,genre,locationId));
     }
     @GetMapping("/movies/{id}")
     public ResponseEntity<AdminMovies.Movie> details(@PathVariable String id) {

@@ -14,10 +14,13 @@ public class PublicCatalogRepository {
         and (:genre='' or exists(select 1 from movie_app.movie_genres mg join movie_app.genres g on g.id=mg.genre_id
           where mg.movie_id=m.id and (g.slug=:genre or lower(g.name)=lower(:genre))))
         """;
-    public AdminMovies.Page list(int page, int size, String search, String genre) {
-        var params = Map.of("q", search, "genre", genre, "size", size, "offset", (long)page*size);
-        long total = jdbc.queryForObject("select count(*) from movie_app.movies m " + FILTER, params, Long.class);
-        var items = jdbc.query(AdminMovieRepository.SELECT + FILTER + " order by lower(m.title),m.id limit :size offset :offset", params, AdminMovieRepository.MOVIE);
+    public AdminMovies.Page list(int page, int size, String search, String genre,List<UUID> movies) {
+        if(movies!=null && movies.isEmpty()) return new AdminMovies.Page(List.of(),0,page,size);
+        var params = new HashMap<String,Object>(Map.of("q", search, "genre", genre, "size", size, "offset", (long)page*size));
+        String filter=FILTER;
+        if(movies!=null) { filter+=" and m.id in (:movies)";params.put("movies",movies); }
+        long total = jdbc.queryForObject("select count(*) from movie_app.movies m " + filter, params, Long.class);
+        var items = jdbc.query(AdminMovieRepository.SELECT + filter + " order by lower(m.title),m.id limit :size offset :offset", params, AdminMovieRepository.MOVIE);
         return new AdminMovies.Page(items,total,page,size);
     }
     public Optional<AdminMovies.Movie> details(String id) {
