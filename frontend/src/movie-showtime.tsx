@@ -5,6 +5,7 @@ import type { AdminMovie } from "./api/admin-api";
 import SiteHeader from "./site-header";
 import BookingRecovery from "./shared/booking-recovery";
 import ErrorPage from "./shared/error-page";
+import PublicShowtimes from "./features/scheduling/public-showtimes";
 
 export default function MovieShowtime() {
  const [params] = useSearchParams();
@@ -30,7 +31,7 @@ export default function MovieShowtime() {
      <div><h1 className="text-4xl font-normal">{movie.title}</h1><p>{movie.genres.join(" / ")}</p>
       <dl><dt>Runtime</dt><dd>{movie.durationMinutes} minutes</dd><dt>Age rating</dt><dd>{movie.ageRating}</dd>{movie.releaseDate && <><dt>Release date</dt><dd>{movie.releaseDate}</dd></>}</dl>
       <h2>The Synopsis</h2><p className="whitespace-pre-wrap leading-7">{movie.description}</p>
-      <section aria-label="Showtimes"><h2>Showtimes</h2><p>Showtimes are not available here yet.</p><a href="/movie-list">Browse all films</a></section>
+      <PublicShowtimes key={movie.id} movieId={movie.id} />
      </div>
     </section>
    </>}

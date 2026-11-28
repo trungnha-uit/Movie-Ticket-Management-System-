@@ -8,12 +8,18 @@ import SiteHeader from "../../site-header";
 import BookingRecovery from "../../shared/booking-recovery";
 import { useBookingPolicy } from "./booking-limits";
 import { readDemoSeatSelection, ticketCheckoutPath } from "./selection";
+import ScreeningDetails from "../scheduling/screening-details";
 
 const formatPrice = (amount: number) => new Intl.NumberFormat("vi-VN", {
 	style: "currency", currency: "VND", maximumFractionDigits: 0,
 }).format(amount);
 
 export default function SeatSelection() {
+	const id=new URLSearchParams(window.location.search).get("showtime");
+	return id!==null?<ScreeningDetails key={id} id={id}/>:<DemoSeatSelection/>;
+}
+
+function DemoSeatSelection() {
 	const params = new URLSearchParams(window.location.search);
 	const screening = readDemoScreening(params);
 	const [selectedSeats, setSelectedSeats] = useState<string[]>(() => readDemoSeatSelection(params)?.seats ?? []);

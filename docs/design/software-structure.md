@@ -2,6 +2,13 @@
 
 Status: approved
 
+G4 application delivery 2026-11-28: Scheduling owns Admin Showtime management
+and public Movie/Location/Cinema/Vietnam-date queries. Booking exposes read-only
+ScreeningAvailability; public composition runs in a coherent transaction and
+returns no buyer identities. Real-ID navigation cannot acquire a demo hold.
+QD27 and captured-screening protection follow ADR0020 and V9-V11. See
+[runtime contract](g4-scheduling.md); seat acquisition/payment remain G5/G6.
+
 G3 application delivery 2026-11-28: Catalog supports metadata edit/archive and
 public active search/genre/details; discovery/list/details read the backend.
 Venue owns `/admin/venues`, hierarchy and predefined-seat materialization APIs.

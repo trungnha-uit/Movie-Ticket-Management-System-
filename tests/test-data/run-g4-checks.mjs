@@ -7,7 +7,7 @@ if(process.argv.includes('--ui-regression')) {
  mkdirSync('artifacts/g4-e2e',{recursive:true});
  const log=openSync('artifacts/g4-e2e/ui-regression.log','w');
  const ui=spawnSync(process.execPath,['tests/test-data/run-page-recovery-e2e.mjs'],{
-  env:{...process.env,PAGE_TEST_SUITES:'page-recovery,admin-movies,admin-dashboard',PAGE_TEST_NAME:'',PAGE_TEST_REPORT:join(process.cwd(),'artifacts/g4-e2e/ui-results.json')},stdio:['ignore',log,log],windowsHide:true,
+  env:{...process.env,PAGE_TEST_SUITES:'page-recovery,admin-movies,admin-dashboard,public-showtimes',PAGE_TEST_NAME:'',PAGE_TEST_REPORT:join(process.cwd(),'artifacts/g4-e2e/ui-results.json')},stdio:['ignore',log,log],windowsHide:true,
  });
  closeSync(log);
  const output=readFileSync('artifacts/g4-e2e/ui-regression.log','utf8');

@@ -1,5 +1,11 @@
 # Traceability
 
+2026-11-28: [G4 Scheduling](g4-scheduling.md) maps ID10/11, BM11/12, QD25-29
+to Admin mutations, QD27 transaction gates and public Booking-owned availability.
+The [delivery report](../../docs/reports/g4-implementation.md) records native API/
+database checks, real TestCafe and mocked UI recovery checks separately. G5 holds,
+G6 provider integration and live rollout remain outside that evidence.
+
 2026-11-28: [G3 Catalog/Venue](g3-catalog-venue.md) maps SRS ID06-09 and
 NFR07/08 to native HTTP/DB/race cases and real-backend TestCafe. The
 [delivery report](../../docs/reports/g3-implementation.md) records final results,

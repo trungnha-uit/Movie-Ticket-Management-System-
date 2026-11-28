@@ -1,5 +1,11 @@
 # TestCafe E2E tests
 
+G4: `g4-live.test.js` runs against real Spring/PostgreSQL through
+`node tests/test-data/run-g4-checks.mjs` (or `run-g4-e2e.mjs` after packaging).
+It covers Admin CRUD/overlap and public real-ID filtering/Sold Out versus HELD.
+`public-showtimes.test.js` is mocked UI-only failure/retry/filter regression,
+included by `run-g4-checks.mjs --ui-regression`. Neither creates a G5 API hold.
+
 Store browser-level workflows here. Keep setup data in `tests/test-data/` and generated screenshots, videos, and reports in the ignored `artifacts/` directory.
 
 TestCafe is declared in this directory's `package.json` and installed by `npm install` from the repository root.

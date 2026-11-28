@@ -11,8 +11,8 @@ SRS ID04/10/11; BM11/12; QD25-29; UC22/12. Related CFG11-15, SRH workspace cases
 | G4-05 | Concurrent same-Hall create; independent Halls | Same Hall cannot overlap in application or DB; other Halls can share time | Native concurrent HTTP + independent PostgreSQL connections |
 | G4-06 | Edit/remove with confirmed, live HELD or unresolved payment | Contract and DB guards reject all mutation paths | Native HTTP + PostgreSQL |
 | G4-07 | Race mutation against hold/payment creation or transition | One serialized result; no protected purchase can appear between check/write | Independent PostgreSQL connections; observed advisory blocking |
-| G4-08 | Public Movie/Location/Cinema/Vietnam-date query | Only applicable published screenings, real IDs, no independent location flag | Planned G4 item 4 |
-| G4-09 | All BOOKED versus all HELD, then real Showtime navigation | Sold Out stays visible/disabled only for all BOOKED; all HELD temporary; no fake hold | Planned G4 item 4 |
+| G4-08 | Public Movie/Location/Cinema/Vietnam-date query | Only applicable published upcoming screenings, real IDs, no independent location flag | Native anonymous HTTP + real TestCafe; mocked filter/retry regression |
+| G4-09 | All BOOKED versus all HELD, then real Showtime navigation | Sold Out stays visible/disabled only for all BOOKED; all HELD temporary; no fake hold | Native inventory/API + real TestCafe |
 
 Items 1-2: seven native tests (six HTTP, one independent-connection persistence)
 and two real-backend TestCafe workflows pass on 2026-11-28. Planned rows remain
@@ -25,5 +25,11 @@ transaction clocks crossing a real one-minute deadline, expired FAILED versus
 unresolved PENDING attempts, original Movie history after eligible edits, retained
 Movie foreign keys, and rejection of direct repeatable-read mutation. The deadline
 test waits until its captured server deadline; it does not disable constraints.
-G4-08/09 remain Not Run. Browser coverage remains the two item 1-2 workflows;
 QD27 purchase races are verified through native transactions, not browser mocks.
+
+Item 4 adds three native API cases: Vietnam-day boundaries, hierarchy/publication/
+pagination, BOOKED/HELD/mixed availability without writes, hidden details and
+validation/security. Two new real-backend browser cases verify public filters,
+visible disabled Sold Out versus temporary holds, real-ID handoff and missing-ID
+recovery without demo inventory. Two mocked TestCafe cases cover retry and filter
+reset/pagination. See the G4 report for execution counts; no G5 hold is claimed.

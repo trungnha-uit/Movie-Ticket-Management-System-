@@ -59,7 +59,43 @@ financial results may still be recorded after expiry; fulfillment of a changed
 screening is rejected. Admin Booking history resolves its original Movie through
 these contracts. V11 derives required Movie/Hall foreign keys from revision JSON,
 retaining historical references without a separately editable source of truth.
-See ADR0020. Public Scheduling/availability integration remains G4 item 4.
+See ADR0020.
+
+## Public query and real-ID navigation (item 4)
+
+Anonymous GET `/api/v1/showtimes` requires `movieId` (UUID), accepts `locationId`,
+`cinemaId`, `on` (ISO Vietnam date, default server today), `page` (default 0) and
+`size` (default 20, maximum 100). Responses contain `{items,total,page,size,serverTime}`
+ordered by start/UUID. The date interval is [Vietnam midnight, next midnight).
+Only active-Movie PUBLISHED screenings strictly after server time are returned;
+unknown/archived Movies return 404 and malformed filters return 400. A mismatched
+Location/Cinema or nonexistent venue yields an empty list. No independent Movie
+Location flag or assignment is introduced.
+
+Each public record contains real Movie/Location/Cinema/Hall IDs and names, start/end,
+exact base price/currency, and Booking-owned `{total,available,held,booked,status}`.
+`SOLD_OUT` requires a nonempty inventory entirely BOOKED; it remains visible and
+disabled. Zero available with HELD or empty inventory is TEMPORARILY_UNAVAILABLE;
+mixed AVAILABLE inventory remains selectable. These are derived display values,
+not persisted business states. Reads use one repeatable-read transaction and batched
+contracts, expose no buyer/Booking/payment identifiers and perform no writes.
+
+Inventory HELD rows remain temporary until Booking's authoritative release commits,
+including overdue rows awaiting expiry/reconciliation. Public readers never claim
+those seats are AVAILABLE or cancel unresolved payment based only on a deadline.
+G5/G6 still own the expiry worker and payment reconciliation.
+
+GET `/api/v1/showtimes/{id}` returns `{screening,serverTime}`, rechecking the same
+publication/start/Movie eligibility and availability. Both endpoints are no-store
+with correlated error envelopes. All-BOOKED details are readable, not purchasable.
+
+Movie details now display real filtered/paginated Showtimes with refresh, loading,
+empty/error/retry states. Filter changes preserve Movie and reset pagination;
+Location changes clear Cinema. Times use Vietnam explicitly, independent of browser
+timezone. Only AVAILABLE screenings link to `/seat-selection?showtime=<real UUID>`.
+That handoff re-reads real server details, never falls back to demo inventory, and
+explicitly states that seat booking is unavailable/no reservation exists until G5.
+Existing demo routes without a real ID remain separate pending G5 replacement.
 
 ## Verification
 

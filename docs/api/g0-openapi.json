@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Movie Ticket G0 target contracts",
-    "version": "0.3.0-g3",
-    "description": "Target contracts with G1 settings, G2 email change and G3 Catalog/Venue runtime schemas. Other operations retain their declared implementation status. See docs/design/g0-http-contracts.md and tests/traceability/g3-catalog-venue.md."
+    "version": "0.4.0-g4",
+    "description": "Target contracts with G1 settings, G2 email change, G3 Catalog/Venue and G4 Admin/public Scheduling runtime schemas. Other operations retain their declared implementation status. Seat acquisition/payment integration remains G5/G6. See docs/design/g0-http-contracts.md and tests/traceability/g4-scheduling.md."
   },
   "servers": [
     {
@@ -2311,22 +2311,45 @@
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
     },
-    "/api/v1/movies/{movieId}/showtimes": {
+    "/api/v1/showtimes": {
       "get": {
         "operationId": "movieShowtimes",
         "tags": [
           "ShowtimeContext"
         ],
         "summary": "movieShowtimes",
-        "description": "Published Showtimes, visible Sold Out; held seats are temporarily unavailable.",
+        "description": "Upcoming PUBLISHED active-Movie screenings. Vietnam half-open day; default today. Sold Out remains visible only when every physical seat is BOOKED; held allocations stay temporary until Booking releases them. Read-only consistent snapshot, no buyer data.",
         "security": [],
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
           },
           {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
             "name": "movieId",
-            "in": "path",
+            "in": "query",
             "required": true,
             "schema": {
               "type": "string",
@@ -2334,10 +2357,13 @@
             }
           },
           {
-            "$ref": "#/components/parameters/Cursor"
-          },
-          {
-            "$ref": "#/components/parameters/Limit"
+            "name": "locationId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           {
             "name": "cinemaId",
@@ -2378,7 +2404,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShowtimePage"
+                  "$ref": "#/components/schemas/PublicScreeningPage"
                 }
               }
             }
@@ -2412,10 +2438,95 @@
         ],
         "x-acceptance-cases": [
           "CFG-11–15",
-          "G4 mutation/Sold Out cases pending"
+          "G4-01–09"
         ],
         "x-role": "PUBLIC",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g4",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
+    "/api/v1/showtimes/{showtimeId}": {
+      "get": {
+        "operationId": "publicShowtime",
+        "tags": [
+          "ShowtimeContext"
+        ],
+        "summary": "publicShowtime",
+        "description": "Re-read real screening ID and Booking-owned availability; no hold is created. Missing, draft, removed, started or archived-Movie screening returns 404.",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "showtimeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicScreeningDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "ShowtimeContext",
+        "x-srs-ids": [
+          "ID-10",
+          "ID-11"
+        ],
+        "x-acceptance-cases": [
+          "CFG-11–15",
+          "G4-01–09"
+        ],
+        "x-role": "PUBLIC",
+        "x-implementation-status": "implemented-g4",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -2438,10 +2549,45 @@
             "$ref": "#/components/parameters/RequestId"
           },
           {
-            "$ref": "#/components/parameters/Cursor"
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0,
+              "default": 0
+            }
           },
           {
-            "$ref": "#/components/parameters/Limit"
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "movieId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           {
             "name": "cinemaId",
@@ -2517,10 +2663,10 @@
         ],
         "x-acceptance-cases": [
           "CFG-11–15",
-          "G4 mutation/Sold Out cases pending"
+          "G4-01–09"
         ],
         "x-role": "ADMIN",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g4",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       },
@@ -2540,9 +2686,6 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
-          },
-          {
-            "$ref": "#/components/parameters/Idempotency"
           }
         ],
         "requestBody": {
@@ -2610,10 +2753,10 @@
         ],
         "x-acceptance-cases": [
           "CFG-11–15",
-          "G4 mutation/Sold Out cases pending"
+          "G4-01–09"
         ],
         "x-role": "ADMIN",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g4",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -2711,10 +2854,10 @@
         ],
         "x-acceptance-cases": [
           "CFG-11–15",
-          "G4 mutation/Sold Out cases pending"
+          "G4-01–09"
         ],
         "x-role": "ADMIN",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g4",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -2726,7 +2869,7 @@
           "ShowtimeContext"
         ],
         "summary": "removeShowtime",
-        "description": "Logical removal only; reject confirmed/HELD/PENDING guards. Never unlock Hall layout.",
+        "description": "Naturally idempotent logical removal; reject confirmed/live HELD/unresolved payment guards. Never unlock Hall layout.",
         "security": [
           {
             "sessionCookie": [],
@@ -2745,9 +2888,6 @@
               "type": "string",
               "format": "uuid"
             }
-          },
-          {
-            "$ref": "#/components/parameters/Idempotency"
           }
         ],
         "requestBody": {
@@ -2755,7 +2895,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VersionInput"
+                "$ref": "#/components/schemas/ShowtimeVersionInput"
               }
             }
           }
@@ -2815,10 +2955,10 @@
         ],
         "x-acceptance-cases": [
           "CFG-11–15",
-          "G4 mutation/Sold Out cases pending"
+          "G4-01–09"
         ],
         "x-role": "ADMIN",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g4",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -6153,6 +6293,8 @@
         "additionalProperties": false,
         "required": [
           "movieId",
+          "locationId",
+          "cinemaId",
           "hallId",
           "startsAt",
           "basePrice",
@@ -6160,6 +6302,14 @@
         ],
         "properties": {
           "movieId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cinemaId": {
             "type": "string",
             "format": "uuid"
           },
@@ -6185,35 +6335,22 @@
           }
         }
       },
-      "ShowtimeUpdate": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "expectedVersion",
-          "showtime"
-        ],
-        "properties": {
-          "expectedVersion": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1,
-            "maximum": 2147483647
-          },
-          "showtime": {
-            "$ref": "#/components/schemas/ShowtimeInput"
-          }
-        }
-      },
       "Showtime": {
         "type": "object",
         "additionalProperties": false,
         "required": [
           "id",
           "movieId",
+          "movieTitle",
+          "locationId",
+          "locationName",
           "cinemaId",
+          "cinemaName",
           "hallId",
+          "hallName",
           "startsAt",
           "endsAt",
+          "bufferEndsAt",
           "status",
           "basePrice",
           "currency",
@@ -6230,19 +6367,39 @@
             "type": "string",
             "format": "uuid"
           },
+          "movieTitle": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationName": {
+            "type": "string"
+          },
           "cinemaId": {
             "type": "string",
             "format": "uuid"
           },
+          "cinemaName": {
+            "type": "string"
+          },
           "hallId": {
             "type": "string",
             "format": "uuid"
+          },
+          "hallName": {
+            "type": "string"
           },
           "startsAt": {
             "type": "string",
             "format": "date-time"
           },
           "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bufferEndsAt": {
             "type": "string",
             "format": "date-time"
           },
@@ -6273,15 +6430,164 @@
           },
           "settingsVersion": {
             "type": "integer",
-            "format": "int32",
+            "format": "int64",
             "minimum": 1,
-            "maximum": 2147483647
+            "description": "Database bigint version; distinct from int32 setting values. Clients reject versions they cannot represent exactly."
           },
           "version": {
             "type": "integer",
-            "format": "int32",
+            "format": "int64",
             "minimum": 1,
-            "maximum": 2147483647
+            "description": "Database bigint version; distinct from int32 setting values. Clients reject versions they cannot represent exactly."
+          }
+        }
+      },
+      "ShowtimeVersionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Database bigint version; distinct from int32 setting values. Clients reject versions they cannot represent exactly."
+          }
+        }
+      },
+      "ScreeningAvailability": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "total",
+          "available",
+          "held",
+          "booked",
+          "status"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "available": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "held": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "booked": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "SOLD_OUT",
+              "TEMPORARILY_UNAVAILABLE"
+            ]
+          }
+        }
+      },
+      "PublicScreening": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "movieId",
+          "movieTitle",
+          "locationId",
+          "locationName",
+          "cinemaId",
+          "cinemaName",
+          "hallId",
+          "hallName",
+          "startsAt",
+          "endsAt",
+          "basePrice",
+          "currency",
+          "availability"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "movieId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "movieTitle": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationName": {
+            "type": "string"
+          },
+          "cinemaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cinemaName": {
+            "type": "string"
+          },
+          "hallId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hallName": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "basePrice": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,2})?$",
+            "description": "Exact decimal; VND original purchase/report value. No floating point repricing."
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "VND"
+            ]
+          },
+          "availability": {
+            "$ref": "#/components/schemas/ScreeningAvailability"
+          }
+        }
+      },
+      "PublicScreeningDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "screening",
+          "serverTime"
+        ],
+        "properties": {
+          "screening": {
+            "$ref": "#/components/schemas/PublicScreening"
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -7626,8 +7932,9 @@
         "additionalProperties": false,
         "required": [
           "items",
-          "nextCursor",
-          "observedAt"
+          "total",
+          "page",
+          "size"
         ],
         "properties": {
           "items": {
@@ -7636,13 +7943,21 @@
               "$ref": "#/components/schemas/Showtime"
             }
           },
-          "nextCursor": {
-            "type": "string",
-            "nullable": true
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           },
-          "observedAt": {
-            "type": "string",
-            "format": "date-time"
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100
           }
         }
       },
@@ -7746,6 +8061,100 @@
           }
         }
       },
+      "PublicScreeningPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "total",
+          "page",
+          "size",
+          "serverTime"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicScreening"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ShowtimeUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "movieId",
+          "locationId",
+          "cinemaId",
+          "hallId",
+          "startsAt",
+          "basePrice",
+          "status",
+          "expectedVersion"
+        ],
+        "properties": {
+          "movieId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cinemaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hallId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "basePrice": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,2})?$",
+            "description": "Exact decimal; VND original purchase/report value. No floating point repricing."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "REMOVED"
+            ]
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Database bigint version; distinct from int32 setting values. Clients reject versions they cannot represent exactly."
+          }
+        }
+      },
       "Locations": {
         "type": "array",
         "items": {
@@ -7803,7 +8212,7 @@
     },
     "responses": {
       "Error400": {
-        "description": "VALIDATION_ERROR, INVALID_CURSOR, TIME_OVERFLOW, CHALLENGE_INVALID, CHALLENGE_EXPIRED, INVALID_MOVIE, INVALID_CATALOG_QUERY, INVALID_VENUE",
+        "description": "VALIDATION_ERROR, INVALID_CURSOR, TIME_OVERFLOW, CHALLENGE_INVALID, CHALLENGE_EXPIRED, INVALID_MOVIE, INVALID_CATALOG_QUERY, INVALID_VENUE, INVALID_SHOWTIME, INVALID_SHOWTIME_QUERY",
         "headers": {
           "X-Request-ID": {
             "schema": {
@@ -7833,7 +8242,9 @@
           "CHALLENGE_EXPIRED",
           "INVALID_MOVIE",
           "INVALID_CATALOG_QUERY",
-          "INVALID_VENUE"
+          "INVALID_VENUE",
+          "INVALID_SHOWTIME",
+          "INVALID_SHOWTIME_QUERY"
         ]
       },
       "Error401": {
@@ -7896,7 +8307,7 @@
         ]
       },
       "Error404": {
-        "description": "NOT_FOUND, MOVIE_NOT_FOUND, VENUE_NOT_FOUND",
+        "description": "NOT_FOUND, MOVIE_NOT_FOUND, VENUE_NOT_FOUND, SHOWTIME_NOT_FOUND",
         "headers": {
           "X-Request-ID": {
             "schema": {
@@ -7921,11 +8332,12 @@
         "x-error-codes": [
           "NOT_FOUND",
           "MOVIE_NOT_FOUND",
-          "VENUE_NOT_FOUND"
+          "VENUE_NOT_FOUND",
+          "SHOWTIME_NOT_FOUND"
         ]
       },
       "Error409": {
-        "description": "VERSION_CONFLICT, IDEMPOTENCY_CONFLICT, SEAT_UNAVAILABLE, ACTIVE_ATTEMPT_EXISTS, HOLD_EXPIRED, SCHEDULE_CONFLICT, LAYOUT_LOCKED, REFUND_INELIGIBLE, REFUND_BUDGET_EXCEEDED, CHECKIN_REJECTED, REPORT_INCOMPLETE, REPORT_CLOSED, UNRESOLVED_PAYMENT, EMAIL_UNAVAILABLE_OR_IN_USE, MOVIE_CONFLICT, VENUE_CONFLICT",
+        "description": "VERSION_CONFLICT, IDEMPOTENCY_CONFLICT, SEAT_UNAVAILABLE, ACTIVE_ATTEMPT_EXISTS, HOLD_EXPIRED, SCHEDULE_CONFLICT, LAYOUT_LOCKED, REFUND_INELIGIBLE, REFUND_BUDGET_EXCEEDED, CHECKIN_REJECTED, REPORT_INCOMPLETE, REPORT_CLOSED, UNRESOLVED_PAYMENT, EMAIL_UNAVAILABLE_OR_IN_USE, MOVIE_CONFLICT, VENUE_CONFLICT, SHOWTIME_CONFLICT",
         "headers": {
           "X-Request-ID": {
             "schema": {
@@ -7963,7 +8375,8 @@
           "UNRESOLVED_PAYMENT",
           "EMAIL_UNAVAILABLE_OR_IN_USE",
           "MOVIE_CONFLICT",
-          "VENUE_CONFLICT"
+          "VENUE_CONFLICT",
+          "SHOWTIME_CONFLICT"
         ]
       },
       "Error429": {

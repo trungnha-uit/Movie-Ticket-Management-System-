@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const output = join(root, 'artifacts/g4-e2e');
 await mkdir(output, { recursive: true });
 const children = [], logs = [];
-let cafe;
+let cafe, exitStatus=1;
 async function launch(command, args, cwd, env, logName) {
   const log = await open(join(output, logName), 'w'); logs.push(log);
   const child = spawn(command, args, { cwd, env: { ...process.env, ...env }, windowsHide: true, stdio: ['ignore', log.fd, log.fd] });
@@ -39,10 +39,13 @@ try {
   upgradeG4Database('g4_browser_tests',sql=>command('g4_browser_tests',sql));
   command('g4_browser_tests', 'create extension if not exists pgcrypto with schema extensions');
   command('g4_browser_tests',await readFile(join(root,'tests/test-data/g4-browser-seed.sql'),'utf8'));
+  const publicRun=(await import('node:crypto')).randomUUID();
+  command('g4_browser_tests',(await readFile(join(root,'tests/test-data/g4-public-browser-seed.sql'),'utf8')).replaceAll('__RUN__',publicRun));
+  process.env.G4_PUBLIC_SLUG='g4-public-'+publicRun;
   command('g4_browser_tests', `insert into movie_app.users(email,password_hash,full_name,role,status,email_verified_at)
     values ('g4-browser-admin@example.test',extensions.crypt('G4BrowserTests2026!',extensions.gen_salt('bf')),'G4 Browser Admin','ADMIN','ACTIVE',now())
     on conflict(email) do update set password_hash=excluded.password_hash,status='ACTIVE',email_verified_at=now()`);
-  const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME,'bin/java.exe') : 'java';
+  const java = join(process.env.JAVA_HOME || 'C:/Program Files/Eclipse Adoptium/jdk-21.0.12.101-hotspot','bin/java.exe');
   const backend = await launch(java, ['-jar','target/demo-0.0.1-SNAPSHOT.jar','--spring.profiles.active=test',
     '--server.address=127.0.0.1','--server.port=18087','--identity.frontend-url=http://127.0.0.1:15180'], join(root,'backend'), {
       TEST_DB_URL:'jdbc:postgresql://127.0.0.1:15433/g4_browser_tests', TEST_DB_USER:'g1_tests', TEST_DB_PASSWORD:'g1_tests_local_only',
@@ -58,6 +61,7 @@ try {
   const failures=await cafe.createRunner().src(join(root,'tests/e2e/testcafe/g4-live.test.js'))
     .browsers(process.env.PAGE_TEST_BROWSER || 'chrome:headless').reporter([{name:'spec'},{name:'json',output:join(output,'testcafe-results.json')}])
     .screenshots({path:output,takeOnFails:true}).run({disableNativeAutomation:true,browserInitTimeout:30000});
-  process.exitCode=failures?1:0;
-} catch(error) { console.error(error); process.exitCode=1; }
+  exitStatus=failures?1:0;
+} catch(error) { console.error(error); exitStatus=1; }
 finally { if(cafe)await cafe.close(); for(const child of children.reverse())child.kill(); for(const log of logs)await log.close(); }
+process.exit(exitStatus);

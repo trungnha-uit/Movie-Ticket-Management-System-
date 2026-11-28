@@ -3,7 +3,7 @@
 | Requirement | Contracts / implementation | Cases |
 |---|---|---|
 | ID10 / BM11 / QD25-27 / UC22 | Showtimes, ScreeningMovies, ScreeningVenues, ScreeningInventory, BookingSettings | G4-01-07 |
-| ID11 / BM12 / QD28-29 / UC12 | Public Scheduling query + Booking availability | G4-08/09 (remaining item 4) |
+| ID11 / BM12 / QD28-29 / UC12 | PublicShowtimes + ScreeningAvailability; Movie details and real-ID handoff | G4-08/09 |
 | ID04 | Spring ADMIN authorization and CSRF | G4-03 |
 
 Items 1-2 evidence: G4IntegrationTests (6 pass), G4PersistenceTests (1 native
@@ -13,5 +13,7 @@ the actual Admin API. Contract details are in [G4 design](../../docs/design/g4-s
 QD27 G4-06/07 now use native API protection and independent-connection transaction
 tests in G4IntegrationTests/G4PersistenceTests, including actual deadline expiry
 and captured historical Movie preservation. AdminBookingsTests verifies the owning
-contract composition. Public G4-08/09 remain planned, not Pass. Final item 3 counts
-and limitations are recorded in [G4 report](../../docs/reports/g4-implementation.md).
+contract composition. G4-08/09 use three new native HTTP cases and two real-backend
+browser cases in g4-live.test.js. Public-showtimes.test.js adds two mocked transport
+failure/filter checks. Final execution counts and the G5 hold boundary are recorded
+in [G4 report](../../docs/reports/g4-implementation.md).

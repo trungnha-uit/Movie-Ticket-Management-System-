@@ -7,8 +7,9 @@ back up and rehearse before applying V10 then V11 to an installed V9 database;
 earlier installations also require their missing subsequent migrations in order.
 Never replay installed migrations or use current_db.sql as an upgrade. Local
 populated V9-to-V10 rehearsals fingerprint all 43 original tables; final empty
-target regression passes 62 checks. No live deployment is performed. G4 public
-query integration remains unfinished. See [G4 report](../reports/g4-implementation.md).
+target regression passes 62 checks. No live deployment is performed. G4 item 4
+adds read-only public queries without another migration; hold acquisition/expiry
+and provider integration remain G5/G6. See [G4 report](../reports/g4-implementation.md).
 
 G4 item 1, 2026-11-28: **V9** adds server-controlled optimistic Showtime versions
 and permits rebuilding only unused inventory with no Booking history for a Hall

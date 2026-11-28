@@ -1,5 +1,14 @@
 # G0 HTTP contract baseline
 
+G4 runtime revisions are marked `implemented-g4`. The public query is
+`GET /api/v1/showtimes?movieId=...&locationId=...&cinemaId=...&on=...` plus real-ID
+GET `/api/v1/showtimes/{showtimeId}`. They replace the earlier nested Movie target
+path, use bounded page/size and include Booking-owned aggregate availability.
+Admin Showtime inputs are flat, include the complete hierarchy, use bigint edit
+versions and naturally idempotent logical removal without an Idempotency-Key.
+The [G4 runtime contract](g4-scheduling.md) defines publication/time filtering,
+QD27 serialization, no-store errors and the pending G5 seat-acquisition boundary.
+
 G3 runtime revisions are documented in [Catalog/Venue](g3-catalog-venue.md) and
 reflected in generated OpenAPI as `implemented-g3`: complete Movie PUT, bodyless
 naturally idempotent archive, bounded offset catalog pagination, and concrete
@@ -52,7 +61,7 @@ in Asia/Ho_Chi_Minh; timestamps are ISO instants. Server time after locking gove
 cutoffs, expiry and inclusive admission windows; deterministic tests inject clocks
 without adding a public clock override.
 
-Lists use limit 20, maximum 100 (transport bound, not a business setting), opaque
+Pending lists use limit 20, maximum 100 (transport bound, not a business setting), opaque
 cursor tied to sort/filter/authorization scope and deterministic createdAt/UUID
 descending order; name-ordered catalog lists use name/UUID ascending encoded in
 the cursor. Snapshot-sensitive reporting returns report ID/version/cutoff, not a

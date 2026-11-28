@@ -1,5 +1,15 @@
 # Running tests
 
+G4 Scheduling: `node tests/test-data/run-g4-checks.mjs` packages with JDK 21,
+runs native HTTP/transaction checks on fixed local `g4_tests`, then TestCafe on
+`g4_browser_tests` (Docker container `movie-ticket-g1-tests`, port 15433). Public
+fixtures create fresh legal synthetic purchases; they do not alter older purchases.
+Use `--backend-only`, `--unit-regression` or `--ui-regression` for focused runs.
+The UI regression includes mocked public Showtime failure/retry/filter checks;
+`node tests/test-data/run-g4-e2e.mjs` runs real-backend browser workflows against
+the already packaged JAR. Evidence is ignored under `artifacts/g4-e2e/`. See
+[G4 delivery](../reports/g4-implementation.md) for actual results and G5/G6 limits.
+
 G3 Catalog/Venue: with `movie-ticket-g1-tests` running, execute
 `node tests/test-data/run-g3-checks.mjs` from the root. It uses only fixed local
 `g3_tests` / `g3_browser_tests`, rehearses V8 over populated V7 databases with

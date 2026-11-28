@@ -1,4 +1,4 @@
-# G4 implementation through item 3 — 2026-11-28
+# G4 implementation — 2026-11-28
 
 Scope: SRS ID10/BM11/QD25-27/UC22, business rules 5-14, ADR0008/0016
 and ADR0020. Consulted CONTEXT, approved software structure, alignment plan,
@@ -18,6 +18,11 @@ Admin UI and database guards. No additional business states are introduced.
    screening revisions prevent expired holds from starting payment or confirming
    against an amended screening. Admin Booking history retains the agreed Movie.
    Generated Movie/Hall reference columns preserve mandatory historical links.
+4. Public Movie/Location/Cinema/Vietnam-date query and real-ID detail API, with
+   Booking-owned aggregate inventory. Active published upcoming screenings only;
+   all-BOOKED Sold Out stays visible/disabled, all-HELD is temporary. Movie details
+   offer real filters, pagination, refresh and recovery; real-ID handoff never
+   falls back to demo seats and cannot claim a reservation before G5.
 
 HELD expiry alone permits an eligible edit only when no unresolved payment remains.
 FAILED does not itself release a live hold. CREATED/PENDING/UNKNOWN retain blocks.
@@ -52,12 +57,42 @@ an earlier transaction timestamp cannot start a new attempt. This is correctness
 evidence, not a performance measurement. Direct repeatable-read mutations reject
 stale protection checks; immutable snapshots and historical Movie FKs are verified.
 
+## Item 4 verification
+
+The final native run has 19 passing tests: 11 HTTP/native integration, 6 native
+persistence and 2 Admin Booking contract tests. New cases verify anonymous reads,
+Vietnam midnight inclusive/next-midnight exclusive, stable pagination, venue and
+publication filters, malformed queries, archived Movies, hidden started/draft/
+removed details, read-only inventory, real IDs and absent buyer data. See `maven.log`.
+
+`--ui-regression` passes 32 TestCafe checks, including new query failure/retry and
+pagination/filter reset checks with mocked transport. These do not claim backend
+transaction verification. Frontend lint and production build pass; Vite emits its
+bundle-size advisory. OpenAPI generation/check passes (58 operations), marking only
+implemented Scheduling operations `implemented-g4`; G5 seat APIs remain pending.
+
+`node tests/test-data/run-g4-e2e.mjs` passes all 4 real-backend TestCafe workflows:
+the two Admin cases and two new public real-ID cases. Fixtures make real synthetic
+HELD and verified FAKE/TEST confirmed purchases through active constraints; they
+do not mock availability or disable triggers. The public workflow checks Vietnam
+midnight display, filters, all-BOOKED/all-HELD display and disabled navigation,
+real-ID detail reload, empty-date filters and missing-ID recovery. Evidence is
+`testcafe-results.json`. Fixture email/snapshot errors and a TestCafe ClientFunction
+compatibility error were corrected before this final passing run. The runner now
+propagates setup/browser failures with a nonzero exit code and defaults to JDK21.
+
+The final `--unit-regression` run passes 166 tests with no skips and packages
+successfully (`unit-regression.log`). `build-database-schema.mjs --check` confirms
+the unchanged V1-V11 target; item 4 introduces no new database migration.
+
 ## Remaining scope and rollout
 
-Paused at the owner's request after committing item 3. **G4 item 4 remains Not Run**:
-public Movie/Location/Cinema/day scheduling, true navigation IDs and Booking-owned
-Sold Out versus temporary all-HELD availability. Public G0 target contracts remain
-planned; the implemented Admin runtime contract is docs/design/g4-scheduling.md.
+The owner resumed after the item 3 pause to deliver item 4. Public query and
+availability now implement G4-08/09; seat acquisition/expiry workers and the full
+Customer purchase workflow remain G5/G6. Until authoritative release, overdue HELD
+rows remain temporarily unavailable. Real-ID selection currently displays actual
+screening details with an explicit unavailable-booking message, without a demo
+reservation or payment link. Runtime contracts are in docs/design/g4-scheduling.md.
 
 No live Supabase deployment, real provider validation, load measurement or backup
 recovery claim. Inspect the actual installed schema and rehearse an upgrade with

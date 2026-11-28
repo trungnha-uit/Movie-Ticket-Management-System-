@@ -127,6 +127,58 @@ class G4IntegrationTests {
         for(String state:List.of("DRAFT","PUBLISHED"))mvc.perform(put("/api/v1/admin/showtimes/"+id).with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content(input(hall,"2035-05-01T19:00:00+07:00","100",state,2))).andExpect(status().isConflict());
         assertThrows(Exception.class,()->jdbc.update("update movie_app.showtimes set status='PUBLISHED' where id=?::uuid",id));
     }
+    @Test void publicQueryUsesVietnamBoundariesHierarchyPaginationAndPublication()throws Exception{
+        var first=create(hall,"2036-08-01T00:00:00+07:00","PUBLISHED");
+        create(otherHall,"2036-07-31T23:59:00+07:00","PUBLISHED");
+        var last=create(hall,"2036-08-01T23:59:00+07:00","PUBLISHED");
+        create(otherHall,"2036-08-02T00:00:00+07:00","PUBLISHED");
+        create(hall,"2036-08-01T12:00:00+07:00","DRAFT");
+        var removed=create(hall,"2036-08-01T15:00:00+07:00","PUBLISHED");
+        jdbc.update("update movie_app.showtimes set status='REMOVED' where id=?::uuid",removed.get("id").asText());
+        var past=create(hall,"2001-08-01T12:00:00+07:00","PUBLISHED");
+        var query=get("/api/v1/showtimes").param("movieId",movie.toString()).param("locationId",location.toString()).param("cinemaId",cinema.toString()).param("on","2036-08-01").param("size","1");
+        mvc.perform(query).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
+            .andExpect(jsonPath("$.total").value(2)).andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].id").value(first.get("id").asText())).andExpect(jsonPath("$.items[0].startsAt").value("2036-07-31T17:00:00Z"));
+        mvc.perform(get("/api/v1/showtimes").param("movieId",movie.toString()).param("on","2036-08-01").param("page","1").param("size","1"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(last.get("id").asText()));
+        for(String filter:List.of("locationId","cinemaId"))mvc.perform(get("/api/v1/showtimes").param("movieId",movie.toString()).param("on","2036-08-01").param(filter,UUID.randomUUID().toString()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get("/api/v1/showtimes/"+removed.get("id").asText())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/showtimes/"+past.get("id").asText())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/showtimes").param("movieId",movie.toString()).param("on","2001-08-01")).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+    }
+    @Test void publicAvailabilityDistinguishesBookedHeldMixedAndUnallocatedWithoutWrites()throws Exception{
+        var available=create(hall,"2036-09-01T12:00:00+07:00","PUBLISHED");
+        var mixed=create(hall,"2036-09-02T12:00:00+07:00","PUBLISHED");hold(mixed.get("id").asText(),1);
+        var held=create(hall,"2036-09-03T12:00:00+07:00","PUBLISHED");hold(held.get("id").asText(),2);
+        var draft=create(otherHall,"2036-09-01T12:00:00+07:00","DRAFT");
+        UUID buyer=customer();jdbc.execute(Files.readString(Path.of("src/test/resources/g2-purchase.sql")).formatted(buyer));
+        UUID sold=jdbc.queryForObject("select showtime_id from movie_app.bookings where customer_id=?",UUID.class,buyer);
+        var before=jdbc.queryForList("select to_jsonb(s)::text from movie_app.showtime_seats s order by showtime_id,seat_id",String.class);
+        String[] ids={available.get("id").asText(),mixed.get("id").asText(),held.get("id").asText(),sold.toString()};
+        String[] states={"AVAILABLE","AVAILABLE","TEMPORARILY_UNAVAILABLE","SOLD_OUT"};
+        for(int n=0;n<ids.length;n++){
+            var detail=body(mvc.perform(get("/api/v1/showtimes/"+ids[n])).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store")).andReturn());
+            assertEquals(states[n],detail.get("screening").get("availability").get("status").asText());
+            assertFalse(detail.toString().contains("customerId"));assertFalse(detail.toString().contains("bookingId"));assertFalse(detail.toString().contains("settingsVersion"));
+        }
+        mvc.perform(get("/api/v1/showtimes/"+draft.get("id").asText())).andExpect(status().isNotFound());
+        var soldRow=jdbc.queryForMap("select movie_id,starts_at from movie_app.showtimes where id=?",sold);
+        String day=((java.sql.Timestamp)soldRow.get("starts_at")).toInstant().atZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate().toString();
+        mvc.perform(get("/api/v1/showtimes").param("movieId",soldRow.get("movie_id").toString()).param("on",day)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].availability.status").value("SOLD_OUT"));
+        assertEquals(before,jdbc.queryForList("select to_jsonb(s)::text from movie_app.showtime_seats s order by showtime_id,seat_id",String.class));
+    }
+    @Test void malformedPublicQueriesFailAndArchivedMoviesStayPrivate()throws Exception{
+        for(String suffix:List.of("","?movieId=bad","?movieId="+movie+"&on=2026-02-30","?movieId="+movie+"&size=101","?movieId="+movie+"&page=-1","?movieId="+movie+"&on=+10000-01-01"))
+            mvc.perform(get("/api/v1/showtimes"+suffix)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.requestId").exists());
+        mvc.perform(get("/api/v1/showtimes/"+UUID.randomUUID())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/showtimes/invalid")).andExpect(status().isBadRequest());
+        jdbc.update("update movie_app.movies set status='ARCHIVED' where id=?",movie);
+        mvc.perform(get("/api/v1/showtimes").param("movieId",movie.toString())).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/showtimes").with(csrf())).andExpect(status().isUnauthorized());
+    }
     UUID customer(){return jdbc.queryForObject("insert into movie_app.users(email,password_hash,full_name,role,status,email_verified_at) values (?,'synthetic-hash','Customer','CUSTOMER','ACTIVE',now()) returning id",UUID.class,UUID.randomUUID()+"@example.test");}
     Map<String,Object> hold(String screening,int seats){
         UUID buyer=customer();var tx=new org.springframework.transaction.support.TransactionTemplate(transactions);

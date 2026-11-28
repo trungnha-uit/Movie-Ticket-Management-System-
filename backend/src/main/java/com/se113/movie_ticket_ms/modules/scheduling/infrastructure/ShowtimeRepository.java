@@ -13,7 +13,7 @@ public class ShowtimeRepository {
         BigDecimal basePrice,String currency,String status,long settingsVersion,int capturedBufferMinutes,long version) {}
     private final NamedParameterJdbcTemplate jdbc;
     public ShowtimeRepository(NamedParameterJdbcTemplate jdbc){this.jdbc=jdbc;}
-    private static final RowMapper<Stored> ROW=(rs,n)->new Stored(rs.getObject("id",UUID.class),rs.getObject("movie_id",UUID.class),rs.getObject("hall_id",UUID.class),
+    static final RowMapper<Stored> ROW=(rs,n)->new Stored(rs.getObject("id",UUID.class),rs.getObject("movie_id",UUID.class),rs.getObject("hall_id",UUID.class),
         rs.getTimestamp("starts_at").toInstant(),rs.getTimestamp("ends_at").toInstant(),rs.getTimestamp("buffer_ends_at").toInstant(),rs.getBigDecimal("base_price"),rs.getString("currency"),rs.getString("status"),rs.getLong("settings_version_id"),rs.getInt("captured_movie_gap"),rs.getLong("version"));
     public Optional<Stored> find(UUID id,boolean lock){return jdbc.query("select * from movie_app.showtimes where id=:id"+(lock?" for update":""),Map.of("id",id),ROW).stream().findFirst();}
     public void lockMutation(UUID id){
