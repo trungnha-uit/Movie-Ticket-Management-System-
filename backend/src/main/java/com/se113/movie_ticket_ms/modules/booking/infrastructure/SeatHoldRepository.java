@@ -14,6 +14,25 @@ public class SeatHoldRepository {
     private final NamedParameterJdbcTemplate jdbc;
     public SeatHoldRepository(NamedParameterJdbcTemplate jdbc){this.jdbc=jdbc;}
     public Instant now(){return jdbc.getJdbcTemplate().queryForObject("select clock_timestamp()",java.sql.Timestamp.class).toInstant();}
+    public void requestLock(UUID key){jdbc.getJdbcTemplate().queryForObject("select pg_advisory_xact_lock(hashtextextended(?::text,5245))",Object.class,key.toString());}
+    public Optional<Hold> byKey(UUID key){return find("creation_request_id=:key",Map.of("key",key)).stream().findFirst();}
+    public boolean owns(UUID actor,UUID id){return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from movie_app.bookings where id=:id and customer_id=:actor and channel='ONLINE')",Map.of("id",id,"actor",actor),Boolean.class));}
+    public List<Allocation> lockSeats(UUID showtime,List<UUID> seats){
+        return jdbc.query("select seat_id,state,booking_id from movie_app.showtime_seats where showtime_id=:id and seat_id in (:seats) order by seat_id for update",
+            Map.of("id",showtime,"seats",seats),(r,n)->new Allocation(r.getObject(1,UUID.class),r.getString(2),r.getObject(3,UUID.class)));
+    }
+    public UUID create(UUID actor,UUID showtime,List<UUID> seats,UUID key,java.math.BigDecimal price,String currency){
+        var params=new HashMap<String,Object>(Map.of("actor",actor,"showtime",showtime,"count",seats.size(),"key",key,"total",price.multiply(java.math.BigDecimal.valueOf(seats.size())),"currency",currency));
+        UUID id=jdbc.queryForObject("""
+            insert into movie_app.bookings(customer_id,showtime_id,seat_count,creation_request_id,total_amount,currency,hold_started_at,hold_expires_at)
+            values(:actor,:showtime,:count,:key,:total,:currency,clock_timestamp(),clock_timestamp()) returning id
+            """,params,UUID.class);
+        params.put("id",id);params.put("price",price);params.put("seats",seats);
+        jdbc.update("insert into movie_app.booking_seats(booking_id,showtime_id,seat_id,unit_price) select :id,:showtime,seat_id,:price from movie_app.showtime_seats where showtime_id=:showtime and seat_id in (:seats)",params);
+        int acquired=jdbc.update("update movie_app.showtime_seats set state='HELD',booking_id=:id,hold_expires_at=(select hold_expires_at from movie_app.bookings where id=:id) where showtime_id=:showtime and seat_id in (:seats) and state='AVAILABLE'",params);
+        if(acquired!=seats.size())throw new IllegalStateException("Seat lock contract violated");
+        return id;
+    }
     public List<Allocation> seats(UUID showtime){
         return jdbc.query("select seat_id,state,booking_id from movie_app.showtime_seats where showtime_id=:id order by seat_id",
             Map.of("id",showtime),(r,n)->new Allocation(r.getObject(1,UUID.class),r.getString(2),r.getObject(3,UUID.class)));

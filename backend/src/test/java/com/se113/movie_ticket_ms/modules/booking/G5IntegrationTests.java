@@ -57,6 +57,39 @@ class G5IntegrationTests {
     @Autowired com.se113.movie_ticket_ms.modules.scheduling.application.Showtimes showtimes;
     @Autowired com.se113.movie_ticket_ms.modules.booking.application.SeatHolds holds;
     UUID screening(){return showtimes.create(new com.se113.movie_ticket_ms.modules.scheduling.application.Showtimes.Input(movie,location,cinema,hall,java.time.OffsetDateTime.parse("2035-03-01T19:00:00+07:00"),new java.math.BigDecimal("100000"),"PUBLISHED",null)).id();}
+    UUID customer(String suffix){return jdbc.queryForObject("insert into movie_app.users(email,password_hash,full_name,role,status,email_verified_at) values (?,'synthetic-hash','Customer','CUSTOMER','ACTIVE',now()) returning id",UUID.class,"g5-"+suffix+"@example.test");}
+    List<UUID> seats(UUID id){return jdbc.query("select seat_id from movie_app.showtime_seats where showtime_id=? order by seat_id",(r,n)->r.getObject(1,UUID.class),id);}
+    @Test void atomicRejectsInvalidSelectionAndReplaysOriginal(){
+        UUID id=screening(),actor=customer("atomic"),other=customer("other"),key=UUID.randomUUID();var ids=seats(id);
+        var command=new com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Selection(id,List.of(ids.getFirst()));
+        var first=holds.confirm(actor,key,command);
+        assertEquals(first,holds.confirm(actor,key,command));
+        assertThrows(com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Conflict.class,()->holds.confirm(actor,key,new com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Selection(id,ids)));
+        assertThrows(com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Conflict.class,()->holds.confirm(other,UUID.randomUUID(),new com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Selection(id,ids)));
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.bookings",Integer.class));
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.showtime_seats where state='AVAILABLE'",Integer.class));
+        for(var invalid:List.of(List.of(ids.getFirst(),ids.getFirst()),List.of(UUID.randomUUID()))){
+            assertThrows(com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Invalid.class,()->holds.confirm(other,UUID.randomUUID(),new com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Selection(id,invalid)));
+        }
+        jdbc.queryForObject("select movie_app.change_system_settings(?,(select version_id from movie_app.current_system_settings),1,10,15,180)",Long.class,admin);
+        assertThrows(com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Invalid.class,()->holds.confirm(other,UUID.randomUUID(),new com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Selection(id,ids)));
+        var own=holds.map(actor,id);assertEquals(1,own.holds().size());assertEquals(1,own.seats().stream().filter(s->s.state().equals("SELECTED")).count());
+        var theirs=holds.map(other,id);assertTrue(theirs.holds().isEmpty());assertEquals(1,theirs.seats().stream().filter(s->s.state().equals("HELD")).count());
+    }
+    @Test void competingMultiSeatTransactionsHaveOneWinner()throws Exception{
+        UUID id=screening(),a=customer("race-a"),b=customer("race-b");var selected=seats(id);
+        var barrier=new java.util.concurrent.CyclicBarrier(2);
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+            var jobs=new ArrayList<java.util.concurrent.Future<Boolean>>();
+            for(UUID actor:List.of(a,b))jobs.add(pool.submit(()->{barrier.await(10,java.util.concurrent.TimeUnit.SECONDS);try{
+                holds.confirm(actor,UUID.randomUUID(),new com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Selection(id,selected));return true;
+            }catch(com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Conflict ex){return false;}}));
+            int won=0;for(var job:jobs)if(job.get(20,java.util.concurrent.TimeUnit.SECONDS))won++;
+            assertEquals(1,won);
+        }
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.bookings",Integer.class));
+        assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.showtime_seats where state='HELD'",Integer.class));
+    }
     @Test void realMapUsesPhysicalIdsAndHidesBuyerData() throws Exception {
         UUID id=screening(); var result=holds.map(UUID.randomUUID(),id);
         assertEquals(2,result.seats().size()); assertEquals(10,result.maxSeats());

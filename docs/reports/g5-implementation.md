@@ -7,5 +7,10 @@ Each numbered delivery corresponds to one checklist item and one commit.
    (1 test). Frontend build and lint PASS. Runner: `node tests/test-data/run-g5-checks.mjs`.
    Evidence in ignored `artifacts/g5-e2e/`. No live DB or provider operation.
 
-Remaining work at this commit: atomic acquisition, client confirmation, expiry worker,
-recovery and expanded browser/concurrency verification.
+2. Atomic confirmation and replay use the installed V3 request identity and V10
+   screening gate. Native tests cover duplicate/foreign/over-limit selection,
+   all-or-none rollback on a conflicting member, unchanged replay, changed-payload
+   conflict, owned hold restoration and simultaneous multi-seat acquisition.
+
+Remaining work at this commit: snapshot client confirmation, expiry worker,
+recovery and expanded browser verification.

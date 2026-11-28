@@ -16,6 +16,13 @@ import org.springframework.web.bind.annotation.*;
 public class SeatHoldsController {
     private final SeatHolds holds;
     public SeatHoldsController(SeatHolds holds){this.holds=holds;}
+    @PostMapping("/api/v1/bookings/holds")
+    public ResponseEntity<?> confirm(@RequestHeader("Idempotency-Key") UUID key,@RequestBody SeatHolds.Selection input,Authentication auth){
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(holds.confirm(((AccountIdentity)auth.getPrincipal()).accountId(),key,input));
+    }
+    @ExceptionHandler(SeatHolds.Invalid.class) ResponseEntity<?> invalid(SeatHolds.Invalid ex,HttpServletRequest request){return ApiErrors.response(400,"INVALID_SELECTION",ex.getMessage(),request);}
+    @ExceptionHandler(SeatHolds.Conflict.class) ResponseEntity<?> conflict(SeatHolds.Conflict ex,HttpServletRequest request){return ApiErrors.response(409,"BOOKING_CONFLICT",ex.getMessage(),request);}
+    @ExceptionHandler(SeatHolds.Missing.class) ResponseEntity<?> missingBooking(HttpServletRequest request){return ApiErrors.response(404,"BOOKING_NOT_FOUND","Booking not found.",request);}
     @GetMapping("/api/v1/showtimes/{id}/seats")
     public ResponseEntity<?> map(@PathVariable UUID id,Authentication auth){
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(holds.map(((AccountIdentity)auth.getPrincipal()).accountId(),id));
