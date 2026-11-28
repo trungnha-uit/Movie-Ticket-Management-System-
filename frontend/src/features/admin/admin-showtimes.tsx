@@ -1,5 +1,5 @@
 import {useEffect,useState,type ReactNode} from "react";
-import {AdminAccessError,getAdminMovies,type AdminMovie,type AdminPage} from "../../api/admin-api";
+import {AdminAccessError,AdminRequestError,getAdminMovies,type AdminMovie,type AdminPage} from "../../api/admin-api";
 import {getVenues,type VenueSnapshot} from "../../api/venue-api";
 import {getAdminShowtimes,saveShowtime,removeShowtime,vietnamInput,vietnamTime,type Showtime} from "../../api/showtimes-api";
 import {useAdminDataStore} from "./admin-data";
@@ -44,7 +44,16 @@ export default function AdminShowtimes(){
  async function mutate(action:()=>Promise<Showtime>){
   if(saving)return;setSaving(true);setError("");setNotice("");
   try{const result=await action();reset();setRemoving(null);setNotice(`Showtime ${result.status.toLowerCase()} saved.`);setRevision(value=>value+1);store.movieCreated();}
-  catch(failure){if(failure instanceof AdminAccessError)store.deny(failure);else setError(failure instanceof Error?failure.message:"Showtime could not be saved.");}
+  catch(failure){
+   if(failure instanceof AdminAccessError)store.deny(failure);
+   else {
+    let message=failure instanceof Error?failure.message:"Showtime could not be saved.";
+    if(failure instanceof AdminRequestError&&Array.isArray(failure.details.conflicts)){
+     for(const conflict of failure.details.conflicts)if(typeof conflict.startsAt==="string"&&typeof conflict.bufferEndsAt==="string")message+=` Conflict: ${vietnamTime(conflict.startsAt)} through ${vietnamTime(conflict.bufferEndsAt)} (including buffer).`;
+    }
+    setError(message);
+   }
+  }
   finally{setSaving(false);}
  }
  return <div className="space-y-6"><h1 className="text-2xl font-semibold">Showtime management</h1><p className="text-sm">All times use Vietnam (Asia/Ho_Chi_Minh, UTC+07:00). Prices are VND.</p>

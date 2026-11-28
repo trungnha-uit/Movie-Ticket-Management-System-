@@ -7,12 +7,14 @@ SRS ID04/10/11; BM11/12; QD25-29; UC22/12. Related CFG11-15, SRH workspace cases
 | G4-01 | Create DRAFT, edit/publish/move unused Hall, then remove | Complete hierarchy, exact inventory, Vietnam time, logical removal, permanent old Hall lock | Native HTTP + real TestCafe |
 | G4-02 | Change global buffer then edit old/create new Showtime; stale version | Old snapshot retained, new captures current, stale edit 409 | Native HTTP |
 | G4-03 | Invalid price/offset/hierarchy, archived Movie, other roles/missing CSRF | Atomic rejection without a Showtime; 400/409/403/401 as applicable | Native HTTP |
-| G4-04 | 120-minute film at 19:00 with retained 15/7-minute buffers | 21:14/21:06 conflict; 21:15/21:07 allowed, conflict details identify the screening | Planned G4 item 2 |
-| G4-05 | Concurrent same-Hall create; independent Halls | Same Hall cannot overlap in application or DB; other Halls can share time | Planned G4 item 2 |
+| G4-04 | 120-minute film at 19:00 with retained 15/7-minute buffers | 21:14/21:06 conflict; 21:15/21:07 allowed, conflict details identify the screening | Native HTTP + real TestCafe |
+| G4-05 | Concurrent same-Hall create; independent Halls | Same Hall cannot overlap in application or DB; other Halls can share time | Native concurrent HTTP + independent PostgreSQL connections |
 | G4-06 | Edit/remove with confirmed, live HELD or unresolved payment | Contract and DB guards reject all mutation paths | Planned G4 item 3 |
 | G4-07 | Race mutation against hold/payment creation or transition | One serialized result; no protected purchase can appear between check/write | Planned G4 item 3 |
 | G4-08 | Public Movie/Location/Cinema/Vietnam-date query | Only applicable published screenings, real IDs, no independent location flag | Planned G4 item 4 |
 | G4-09 | All BOOKED versus all HELD, then real Showtime navigation | Sold Out stays visible/disabled only for all BOOKED; all HELD temporary; no fake hold | Planned G4 item 4 |
 
-Item 1: three native integration tests and one real-backend TestCafe workflow pass
-on 2026-11-28. Planned rows remain Not Run until their specific delivery executes.
+Items 1-2: seven native tests (six HTTP, one independent-connection persistence)
+and two real-backend TestCafe workflows pass on 2026-11-28. Planned rows remain
+Not Run until their specific delivery executes. Direct DB contention is observed
+through pg_blocking_pids; the exclusion loser returns SQLSTATE 23P01.

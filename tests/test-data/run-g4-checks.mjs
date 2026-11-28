@@ -25,7 +25,7 @@ if(!regression)upgradeG4Database('g4_tests',sql=>execFileSync('docker',['exec','
 const log=openSync(`artifacts/g4-e2e/${regression?'unit-regression':'maven'}.log`,'w');
 const env={...process.env,G4_TEST_DB_URL:'jdbc:postgresql://127.0.0.1:15433/g4_tests'};
 env.JAVA_HOME ||= 'C:/Program Files/Eclipse Adoptium/jdk-21.0.12.101-hotspot';
-const selection=regression?'*Tests,!DemoApplicationTests,!*IntegrationTests,!*PersistenceTests':'G4IntegrationTests';
+const selection=regression?'*Tests,!DemoApplicationTests,!*IntegrationTests,!*PersistenceTests':'G4IntegrationTests,G4PersistenceTests';
 const result=spawnSync('cmd.exe',['/d','/c','mvnw.cmd','-B','-ntp',`-Dtest=${selection}`,'package'],{cwd:join(process.cwd(),'backend'),env,stdio:['ignore',log,log],windowsHide:true});
 closeSync(log);
 if(result.status!==0) throw new Error('G4 backend checks failed; inspect artifacts/g4-e2e/maven.log');

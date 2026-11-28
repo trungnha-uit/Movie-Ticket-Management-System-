@@ -36,8 +36,14 @@ lifetime layout lock is never cleared. Logical removal retains inventory/history
 V9 introduces optimistic Showtime versions (existing rows start at baseline 1),
 and narrows the previous blanket inventory-deletion guard to truly unused AVAILABLE
 allocations with no Booking history. It preserves prior migration sources and data.
-Application overlap details and native QD27 race protection are delivered in the
-remaining G4 items; existing database exclusion/purchase guards remain active.
+Application overlap validation holds the Hall lock and compares half-open intervals
+using each preceding screening's retained buffer and the proposed screening's own
+captured buffer. A metadata-only historical edit preserves its stored end time.
+`SCHEDULE_CONFLICT` responses identify up to 20 conflicting IDs/Movie/Hall IDs,
+start/end and buffer-end times; the form displays these in Vietnam time and retains
+the submitted fields. Different Halls remain independent. The existing PostgreSQL
+range exclusion is the final guard, separately tested without application checks.
+Native QD27 race protection is delivered in item 3; existing purchase guards remain active.
 
 ## Verification
 

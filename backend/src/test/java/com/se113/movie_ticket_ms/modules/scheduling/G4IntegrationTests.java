@@ -90,4 +90,40 @@ class G4IntegrationTests {
         }
         mvc.perform(post("/api/v1/admin/showtimes").with(user("admin").roles("ADMIN")).contentType("application/json").content(input(hall,"2035-03-01T19:00:00+07:00","100","PUBLISHED",1))).andExpect(status().isForbidden());
     }
+    @Test void precedingCapturedBuffersAndApplicationConflictDetailsAreExact()throws Exception{
+        var first=create(hall,"2035-05-01T19:00:00+07:00","PUBLISHED");
+        jdbc.queryForObject("select movie_app.change_system_settings(?,(select version_id from movie_app.current_system_settings),10,10,7,180)",Long.class,admin);
+        mvc.perform(post("/api/v1/admin/showtimes").with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content(input(hall,"2035-05-01T21:14:00+07:00","100","PUBLISHED",1)))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SCHEDULE_CONFLICT")).andExpect(jsonPath("$.conflicts[0].id").value(first.get("id").asText()))
+            .andExpect(jsonPath("$.conflicts[0].bufferEndsAt").value("2035-05-01T14:15:00Z"));
+        var next=create(hall,"2035-05-01T21:15:00+07:00","PUBLISHED");assertEquals(7,next.get("capturedBufferMinutes").asInt());
+        create(otherHall,"2035-05-01T19:00:00+07:00","DRAFT");
+        mvc.perform(post("/api/v1/admin/showtimes").with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content(input(otherHall,"2035-05-01T21:06:00+07:00","100","PUBLISHED",1))).andExpect(status().isConflict());
+        create(otherHall,"2035-05-01T21:07:00+07:00","PUBLISHED");
+        mvc.perform(put("/api/v1/admin/showtimes/"+first.get("id").asText()).with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content(input(hall,"2035-05-01T19:01:00+07:00","100","PUBLISHED",1))).andExpect(status().isConflict());
+        assertEquals("2035-05-01T12:00:00Z",jdbc.queryForObject("select starts_at from movie_app.showtimes where id=?::uuid",java.sql.Timestamp.class,first.get("id").asText()).toInstant().toString());
+    }
+    @Test void concurrentDifferentMoviesInOneHallHaveOneWinner()throws Exception{
+        UUID other=jdbc.queryForObject("insert into movie_app.movies(slug,title,description,duration_minutes,age_rating,poster_url) values ('second','Second','Synthetic',120,'P','https://example.test/p.png') returning id",UUID.class);
+        var barrier=new java.util.concurrent.CyclicBarrier(2);
+        try(var executor=java.util.concurrent.Executors.newFixedThreadPool(2)){
+            var jobs=new ArrayList<java.util.concurrent.Future<Integer>>();
+            for(UUID film:List.of(movie,other))jobs.add(executor.submit(()->{
+                barrier.await(5,java.util.concurrent.TimeUnit.SECONDS);
+                return mvc.perform(post("/api/v1/admin/showtimes").with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json")
+                    .content(input(hall,"2035-05-01T19:00:00+07:00","100","PUBLISHED",1).replace(movie.toString(),film.toString()))).andReturn().getResponse().getStatus();
+            }));
+            var statuses=new ArrayList<Integer>();for(var job:jobs)statuses.add(job.get(10,java.util.concurrent.TimeUnit.SECONDS));Collections.sort(statuses);
+            assertEquals(List.of(201,409),statuses);
+        }
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.showtimes",Integer.class));
+        assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.showtime_seats",Integer.class));
+    }
+    @Test void archivedMovieCannotReactivateRemovedScreening()throws Exception{
+        var draft=create(hall,"2035-05-01T19:00:00+07:00","DRAFT");String id=draft.get("id").asText();
+        mvc.perform(post("/api/v1/admin/showtimes/"+id+"/remove").with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content("{\"expectedVersion\":1}")).andExpect(status().isOk());
+        jdbc.update("update movie_app.movies set status='ARCHIVED' where id=?",movie);
+        for(String state:List.of("DRAFT","PUBLISHED"))mvc.perform(put("/api/v1/admin/showtimes/"+id).with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content(input(hall,"2035-05-01T19:00:00+07:00","100",state,2))).andExpect(status().isConflict());
+        assertThrows(Exception.class,()->jdbc.update("update movie_app.showtimes set status='PUBLISHED' where id=?::uuid",id));
+    }
 }

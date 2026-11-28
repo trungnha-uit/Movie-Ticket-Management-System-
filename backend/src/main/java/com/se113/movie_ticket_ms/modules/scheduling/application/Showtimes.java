@@ -24,6 +24,12 @@ public class Showtimes {
     public static class Invalid extends RuntimeException {public Invalid(String message){super(message);}}
     public static class Missing extends RuntimeException {}
     public static class Conflict extends RuntimeException {public Conflict(String message){super(message);}}
+    public record ConflictDetail(UUID id,UUID movieId,UUID hallId,Instant startsAt,Instant endsAt,Instant bufferEndsAt) {}
+    public static class Overlap extends Conflict {
+        private final List<ConflictDetail> conflicts;
+        public Overlap(List<Stored> rows){super("Showtime overlaps an existing screening or its captured buffer.");conflicts=rows.stream().map(r->new ConflictDetail(r.id(),r.movieId(),r.hallId(),r.startsAt(),r.endsAt(),r.bufferEndsAt())).toList();}
+        public List<ConflictDetail> conflicts(){return conflicts;}
+    }
     private final ShowtimeRepository repository;
     private final ScreeningMovies movies;
     private final ScreeningVenues venues;
@@ -49,8 +55,16 @@ public class Showtimes {
     private void hierarchy(Input input,ScreeningVenues.Hall hall){
         if(!hall.cinemaId().equals(input.cinemaId())||!hall.locationId().equals(input.locationId()))throw new Invalid("Hall/Cinema/Location must belong to the same configured hierarchy.");
     }
-    private void times(Input input,int duration,int buffer){
-        try {BookingSettings.addMinutes(BookingSettings.addMinutes(input.startsAt().toInstant(),duration),buffer);}
+    private void times(Input input,int duration,int buffer,Stored original){
+        try {
+            Instant end=original!=null&&original.movieId().equals(input.movieId())&&original.startsAt().equals(input.startsAt().toInstant())
+                ?original.endsAt():BookingSettings.addMinutes(input.startsAt().toInstant(),duration);
+            Instant buffered=BookingSettings.addMinutes(end,buffer);
+            if(!"REMOVED".equals(input.status())){
+                var conflicts=repository.conflicts(input.hallId(),input.startsAt().toInstant(),buffered,original==null?null:original.id());
+                if(!conflicts.isEmpty())throw new Overlap(conflicts);
+            }
+        }
         catch(IllegalArgumentException ex){throw new Invalid("Start, duration and captured buffer produce an unrepresentable time.");}
     }
     @Transactional
@@ -58,7 +72,7 @@ public class Showtimes {
         BigDecimal price=validate(input,true);var cfg=settings.capture();
         var film=movie(movies.read(List.of(input.movieId()),true),input.movieId());
         if(!film.status().equals("ACTIVE"))throw new Conflict("Archived Movie cannot receive a new Showtime.");
-        var hall=hall(venues.read(List.of(input.hallId()),true),input.hallId());hierarchy(input,hall);times(input,film.durationMinutes(),cfg.bufferMinutes());
+        var hall=hall(venues.read(List.of(input.hallId()),true),input.hallId());hierarchy(input,hall);times(input,film.durationMinutes(),cfg.bufferMinutes(),null);
         UUID id=repository.insert(input.movieId(),input.hallId(),input.startsAt().toInstant(),price,input.status());
         inventory.initialize(id,hall.id(),venues.seatIds(hall.id()));
         return view(repository.find(id,false).orElseThrow(),film,hall);
@@ -73,7 +87,7 @@ public class Showtimes {
         var film=movie(found,input.movieId());
         if(!film.status().equals("ACTIVE")&&!"REMOVED".equals(input.status()))throw new Conflict("Archived Movie cannot receive or reactivate a Showtime.");
         var halls=venues.read(java.util.stream.Stream.of(stored.hallId(),input.hallId()).distinct().toList(),true);
-        var hall=hall(halls,input.hallId());hierarchy(input,hall);times(input,film.durationMinutes(),stored.capturedBufferMinutes());
+        var hall=hall(halls,input.hallId());hierarchy(input,hall);times(input,film.durationMinutes(),stored.capturedBufferMinutes(),stored);
         inventory.assertMutable(id);
         boolean moved=!stored.hallId().equals(input.hallId());if(moved)inventory.clearUnused(id);
         repository.edit(id,input.movieId(),input.hallId(),input.startsAt().toInstant(),price,input.status());

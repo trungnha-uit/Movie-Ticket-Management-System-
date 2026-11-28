@@ -25,6 +25,14 @@ public class ShowtimeRepository {
             Map.of("id",id,"movie",movie,"hall",hall,"starts",starts.toString(),"price",price,"status",status));
     }
     public void remove(UUID id){jdbc.update("update movie_app.showtimes set status='REMOVED' where id=:id",Map.of("id",id));}
+    public List<Stored> conflicts(UUID hall,Instant starts,Instant bufferedEnd,UUID excluding){
+        var params=new HashMap<String,Object>(Map.of("hall",hall,"start",starts.toString(),"finish",bufferedEnd.toString()));
+        String filter="";if(excluding!=null){filter=" and id<>:excluding";params.put("excluding",excluding);}
+        return jdbc.query("""
+            select * from movie_app.showtimes where hall_id=:hall and status<>'REMOVED'
+              and starts_at<cast(:finish as timestamptz) and buffer_ends_at>cast(:start as timestamptz)
+            """+filter+" order by starts_at,id limit 20",params,ROW);
+    }
     public List<Stored> list(List<UUID> halls,UUID movie,Instant from,Instant until,int size,long offset){
         if(halls!=null&&halls.isEmpty())return List.of();
         var params=new HashMap<String,Object>();String filter=filter(halls,movie,from,until,params);

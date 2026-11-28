@@ -21,6 +21,6 @@ BEGIN
  VALUES('g4-browser-film','G4 browser film','Synthetic scheduling film',120,'P','http://127.0.0.1:15180/images/chronicles-of-dust.png') ON CONFLICT(slug) DO NOTHING;
  SELECT id INTO STRICT film FROM movie_app.movies WHERE slug='g4-browser-film';
  -- Reset only unpurchased synthetic scheduling rows from earlier runs.
- UPDATE movie_app.showtimes SET status='REMOVED' WHERE movie_id=film AND status<>'REMOVED'
+ UPDATE movie_app.showtimes SET status='REMOVED',starts_at='2030-01-01T00:00:00Z' WHERE movie_id=film
  AND NOT EXISTS(SELECT 1 FROM movie_app.bookings b WHERE b.showtime_id=movie_app.showtimes.id);
 END $$;

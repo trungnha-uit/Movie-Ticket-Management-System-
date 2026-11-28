@@ -31,4 +31,8 @@ public class AdminShowtimesController {
     public ResponseEntity<?> invalid(Exception ex,HttpServletRequest request){return ApiErrors.response(400,"INVALID_SHOWTIME",ex instanceof Showtimes.Invalid?ex.getMessage():"Check hierarchy, price, version and start time including UTC offset.",request);}
     @ExceptionHandler({Showtimes.Conflict.class,ScreeningInventory.PurchaseConflict.class,DataAccessException.class})
     public ResponseEntity<?> conflict(Exception ex,HttpServletRequest request){return ApiErrors.response(409,"SHOWTIME_CONFLICT",ex instanceof DataAccessException?"Schedule, captured buffer or existing purchases conflict with this change. Refresh and check the Hall schedule.":ex.getMessage(),request);}
+    @ExceptionHandler(Showtimes.Overlap.class)
+    public ResponseEntity<?> overlap(Showtimes.Overlap ex,HttpServletRequest request){
+        return ResponseEntity.status(409).cacheControl(CacheControl.noStore()).body(java.util.Map.of("code","SCHEDULE_CONFLICT","message",ex.getMessage(),"requestId",com.se113.movie_ticket_ms.shared.api.RequestCorrelation.id(request),"conflicts",ex.conflicts()));
+    }
 }

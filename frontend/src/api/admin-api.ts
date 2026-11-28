@@ -12,6 +12,10 @@ export class AdminAccessError extends Error {
 	status: number;
 	constructor(status: number) { super("Admin access is required."); this.status = status; }
 }
+export class AdminRequestError extends Error {
+	details: Record<string,unknown>;
+	constructor(message:string,details:Record<string,unknown>){super(message);this.details=details;}
+}
 
 export type AdminUser = { id: string; fullName: string; email: string; role: string; status: string; emailVerified: boolean; createdAt: string };
 export type AdminBooking = AdminOverview["recentBookings"][number];
@@ -23,7 +27,7 @@ export async function adminResponse(response: Response) {
 	if (response.status === 401 || response.status === 403) throw new AdminAccessError(response.status);
 	if (!response.headers.get("content-type")?.includes("json")) throw new Error("The admin service is unavailable. Please try again.");
 	const body = await response.json();
-	if (!response.ok) throw new Error(typeof body?.message === "string" ? body.message : "The request could not be completed. Please try again.");
+	if (!response.ok) throw new AdminRequestError(typeof body?.message === "string" ? body.message : "The request could not be completed. Please try again.",body);
 	return body;
 }
 
