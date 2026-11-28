@@ -7,6 +7,13 @@ import org.springframework.stereotype.Service;
 /** Configured hierarchy and physical-seat contract owned by Venue. */
 @Service
 public class ScreeningVenues {
+    public record SeatLabel(String code,String row,int column) {}
+    public Map<UUID,SeatLabel> seatLabels(UUID hall){
+        var result=new HashMap<UUID,SeatLabel>();
+        jdbc.query("select s.id,s.seat_code,p.row_label,p.column_number from movie_app.seats s join movie_app.seat_layout_positions p on p.id=s.seat_layout_position_id where s.hall_id=:id",
+            Map.of("id",hall),(org.springframework.jdbc.core.RowCallbackHandler)r->result.put(r.getObject(1,UUID.class),new SeatLabel(r.getString(2),r.getString(3),r.getInt(4))));
+        return result;
+    }
     public record Hall(UUID id,UUID cinemaId,UUID locationId,String name,String cinemaName,String locationName) {}
     private final NamedParameterJdbcTemplate jdbc;
     public ScreeningVenues(NamedParameterJdbcTemplate jdbc) { this.jdbc=jdbc; }

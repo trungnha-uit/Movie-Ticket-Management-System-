@@ -1,0 +1,68 @@
+package com.se113.movie_ticket_ms.modules.booking;
+
+import java.nio.file.*;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.*;
+import org.springframework.test.web.servlet.*;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@EnabledIfEnvironmentVariable(named="G5_TEST_DB_URL",matches="jdbc:postgresql://127\\.0\\.0\\.1:15433/g5_tests")
+class G5IntegrationTests {
+    @DynamicPropertySource static void database(DynamicPropertyRegistry r){
+        r.add("spring.datasource.url",()->System.getenv("G5_TEST_DB_URL"));r.add("spring.datasource.username",()->"g1_tests");r.add("spring.datasource.password",()->"g1_tests_local_only");
+    }
+    @Autowired JdbcTemplate jdbc;
+    @Autowired MockMvc mvc;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
+    final JsonMapper json=JsonMapper.builder().build();
+    UUID movie,location,cinema,hall,otherHall,admin;
+    @BeforeAll static void schema(@Autowired JdbcTemplate jdbc)throws Exception{
+        assertEquals("g5_tests",jdbc.queryForObject("select current_database()",String.class));
+        if(Boolean.FALSE.equals(jdbc.queryForObject("select exists(select 1 from pg_namespace where nspname='movie_app')",Boolean.class))){
+            try(var paths=Files.list(Path.of("src/main/resources/db/migration"))){for(var p:paths.filter(p->p.toString().endsWith(".sql")).sorted(Comparator.comparingInt(p->Integer.parseInt(p.getFileName().toString().split("__")[0].substring(1)))).toList())jdbc.execute(Files.readString(p));}
+        }
+    }
+    @BeforeEach void fixture(){
+        jdbc.execute("truncate movie_app.users,movie_app.movies,movie_app.locations,movie_app.seat_layouts cascade");
+        jdbc.execute("""
+            with v as (insert into movie_app.system_setting_versions(max_seats,m_seat_holds,m_movie_gap,m_refund,source)
+            values(10,10,15,180,'INITIAL_OWNER_POLICY') returning id) insert into movie_app.current_system_settings select true,id from v
+            """);
+        admin=jdbc.queryForObject("insert into movie_app.users(email,password_hash,full_name,role,status,email_verified_at) values ('g4-admin@example.test','synthetic-hash','Admin','ADMIN','ACTIVE',now()) returning id",UUID.class);
+        location=jdbc.queryForObject("insert into movie_app.locations(name,code) values ('G4 district','g4') returning id",UUID.class);
+        cinema=jdbc.queryForObject("insert into movie_app.cinemas(location_id,name,address,check_in_opens_before_minutes,check_in_closes_after_minutes) values (?,'G4 Cinema','Synthetic',60,60) returning id",UUID.class,location);
+        UUID layout=jdbc.queryForObject("insert into movie_app.seat_layouts(name) values ('G4 template') returning id",UUID.class);
+        for(int n=1;n<=2;n++)jdbc.update("insert into movie_app.seat_layout_positions(seat_layout_id,seat_code,row_label,column_number,position_x,position_y) values (?,?,'A',?,?,0)",layout,"A"+n,n,n);
+        hall=room(layout,"Hall A");otherHall=room(layout,"Hall B");
+        movie=jdbc.queryForObject("insert into movie_app.movies(slug,title,description,duration_minutes,age_rating,poster_url) values ('g4-film','G4 film','Synthetic',120,'P','https://example.test/p.png') returning id",UUID.class);
+    }
+    UUID room(UUID layout,String name){
+        UUID id=jdbc.queryForObject("insert into movie_app.halls(cinema_id,seat_layout_id,name) values (?,?,?) returning id",UUID.class,cinema,layout,name);
+        jdbc.update("insert into movie_app.seats(hall_id,seat_layout_id,seat_layout_position_id,seat_code) select ?,seat_layout_id,id,seat_code from movie_app.seat_layout_positions where seat_layout_id=?",id,layout);return id;
+    }
+    @Autowired com.se113.movie_ticket_ms.modules.scheduling.application.Showtimes showtimes;
+    @Autowired com.se113.movie_ticket_ms.modules.booking.application.SeatHolds holds;
+    UUID screening(){return showtimes.create(new com.se113.movie_ticket_ms.modules.scheduling.application.Showtimes.Input(movie,location,cinema,hall,java.time.OffsetDateTime.parse("2035-03-01T19:00:00+07:00"),new java.math.BigDecimal("100000"),"PUBLISHED",null)).id();}
+    @Test void realMapUsesPhysicalIdsAndHidesBuyerData() throws Exception {
+        UUID id=screening(); var result=holds.map(UUID.randomUUID(),id);
+        assertEquals(2,result.seats().size()); assertEquals(10,result.maxSeats());
+        assertEquals(Set.of("A1","A2"),result.seats().stream().map(s->s.code()).collect(java.util.stream.Collectors.toSet()));
+        assertTrue(result.seats().stream().allMatch(s->s.state().equals("AVAILABLE")));
+        mvc.perform(get("/api/v1/showtimes/"+id+"/seats")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/showtimes/"+id+"/seats").with(user("staff").roles("CINEMA_STAFF"))).andExpect(status().isForbidden());
+    }
+}
