@@ -30,3 +30,20 @@ IDs, original total/currency, deadline, settings version and captured max/hold/r
 values. Owned GET `/api/v1/bookings/{id}` restores the same record (404 for another
 owner). Browser countdown uses a server-time observation plus elapsed monotonic
 time; reaching zero grants no client authority over allocations or payment.
+
+`HoldExpirationWorker` is enabled by default, polling every 5s after a 10s initial
+delay (`booking.expiration.*`). Batches scan expired HELD Booking IDs in UUID
+keyset order, wrapping after the last page. Each Booking uses a separate transaction
+and the gate → Booking → ordered seats lock order. Repeated/restarted/multiple
+workers recheck under locks; a failure rolls back and retries next scan. No browser
+close event is required. Original purchase rows and seat-price history remain.
+
+POST `/api/v1/bookings/{id}/end` requires CUSTOMER ownership and CSRF. It is naturally
+idempotent by Booking ID. Unpaid live holds become CANCELLED, expired holds EXPIRED;
+repeated ended requests return the current record. Confirmed/uncertain purchases
+cannot be ended through this API. Payment's `HoldPaymentSafety` contract, called
+under the Booking lock, permits release only without CREATED/PENDING/UNKNOWN/SUCCESS
+attempts. FAILED alone retains the hold before timeout and permits expiry afterward.
+The unresolved attempt itself plus expired Booking remains durable G6 reconciliation
+work; no provider query/cancel is invented. G6 must resolve that work outside long
+DB transactions before authorizing uncertain-payment release.

@@ -23,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnabledIfEnvironmentVariable(named="G5_TEST_DB_URL",matches="jdbc:postgresql://127\\.0\\.0\\.1:15433/g5_tests")
 class G5IntegrationTests {
     @DynamicPropertySource static void database(DynamicPropertyRegistry r){
+        r.add("booking.expiration.enabled",()->"false");
         r.add("spring.datasource.url",()->System.getenv("G5_TEST_DB_URL"));r.add("spring.datasource.username",()->"g1_tests");r.add("spring.datasource.password",()->"g1_tests_local_only");
     }
     @Autowired JdbcTemplate jdbc;
@@ -56,6 +57,52 @@ class G5IntegrationTests {
     }
     @Autowired com.se113.movie_ticket_ms.modules.scheduling.application.Showtimes showtimes;
     @Autowired com.se113.movie_ticket_ms.modules.booking.application.SeatHolds holds;
+    @Autowired com.se113.movie_ticket_ms.modules.booking.application.HoldExpiration expiration;
+    @Autowired com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository holdRepository;
+    void ageFixture(UUID id){
+        // Build historical expired test data without sleeping. Production never rewrites deadlines.
+        new org.springframework.transaction.support.TransactionTemplate(transactions).execute(s->{
+            jdbc.execute("alter table movie_app.bookings disable trigger guard_booking_changes");
+            jdbc.update("update movie_app.bookings set hold_started_at=hold_started_at-interval '1 day',hold_expires_at=hold_expires_at-interval '1 day' where id=?",id);
+            jdbc.update("update movie_app.showtime_seats set hold_expires_at=hold_expires_at-interval '1 day' where booking_id=?",id);
+            jdbc.execute("set constraints all immediate");
+            jdbc.execute("set constraints all deferred");
+            jdbc.execute("alter table movie_app.bookings enable trigger guard_booking_changes");return null;
+        });
+    }
+    UUID attempt(UUID booking,String status){
+        return jdbc.queryForObject("insert into movie_app.payment_attempts(booking_id,provider,provider_environment,payment_method,amount,currency,provider_amount,provider_currency,exchange_rate,status,is_active) select id,'FAKE','TEST','FAKE',total_amount,currency,total_amount,currency,1,?,? from movie_app.bookings where id=? returning id",UUID.class,status,List.of("CREATED","PENDING","UNKNOWN").contains(status),booking);
+    }
+    @Test void timeoutAndEndAreAtomicOwnedAndRepeatable(){
+        UUID id=screening(),actor=customer("expiry"),other=customer("end-intruder");
+        var hold=holds.confirm(actor,UUID.randomUUID(),new com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Selection(id,seats(id)));
+        assertFalse(expiration.expire(hold.id()));
+        assertThrows(com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Missing.class,()->expiration.end(other,hold.id()));
+        ageFixture(hold.id());assertTrue(holdRepository.expiredCandidates(null).contains(hold.id()));
+        assertTrue(expiration.expire(hold.id()));assertFalse(expiration.expire(hold.id()));
+        assertEquals("EXPIRED",expiration.end(actor,hold.id()).hold().status());
+        assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.showtime_seats where state='AVAILABLE' and booking_id is null",Integer.class));
+        var next=holds.confirm(actor,UUID.randomUUID(),new com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Selection(id,seats(id)));
+        assertEquals("CANCELLED",expiration.end(actor,next.id()).hold().status());
+        assertEquals("CANCELLED",expiration.end(actor,next.id()).hold().status());
+        var unattended=holds.confirm(actor,UUID.randomUUID(),new com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Selection(id,seats(id)));
+        ageFixture(unattended.id());
+        var worker=new com.se113.movie_ticket_ms.modules.booking.infrastructure.HoldExpirationWorker(holdRepository,expiration);
+        worker.sweep();worker.sweep();
+        new com.se113.movie_ticket_ms.modules.booking.infrastructure.HoldExpirationWorker(holdRepository,expiration).sweep();
+        assertEquals("EXPIRED",holds.read(actor,unattended.id()).hold().status());
+    }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"CREATED","PENDING","UNKNOWN","FAILED"})
+    void uncertainPaymentPreventsReleaseAndFailedRetainsOriginalHold(String state){
+            UUID id=screening(),actor=customer("payment-"+state.toLowerCase(java.util.Locale.ROOT));
+            var hold=holds.confirm(actor,UUID.randomUUID(),new com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Selection(id,seats(id)));
+            attempt(hold.id(),state);
+            assertEquals(hold,holds.read(actor,hold.id()).hold());assertFalse(expiration.expire(hold.id()));
+            ageFixture(hold.id());
+            if(state.equals("FAILED"))assertTrue(expiration.expire(hold.id()));
+            else {assertFalse(expiration.expire(hold.id()));assertThrows(com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Conflict.class,()->expiration.end(actor,hold.id()));}
+    }
     UUID screening(){return showtimes.create(new com.se113.movie_ticket_ms.modules.scheduling.application.Showtimes.Input(movie,location,cinema,hall,java.time.OffsetDateTime.parse("2035-03-01T19:00:00+07:00"),new java.math.BigDecimal("100000"),"PUBLISHED",null)).id();}
     UUID customer(String suffix){return jdbc.queryForObject("insert into movie_app.users(email,password_hash,full_name,role,status,email_verified_at) values (?,'synthetic-hash','Customer','CUSTOMER','ACTIVE',now()) returning id",UUID.class,"g5-"+suffix+"@example.test");}
     List<UUID> seats(UUID id){return jdbc.query("select seat_id from movie_app.showtime_seats where showtime_id=? order by seat_id",(r,n)->r.getObject(1,UUID.class),id);}

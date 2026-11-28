@@ -17,4 +17,12 @@ Each numbered delivery corresponds to one checklist item and one commit.
    server-based countdown. Native snapshot test changes all settings and verifies
    unchanged replay/read, exact original duration and inaccessible-owner rejection.
 
-Remaining work at this commit: expiry worker, recovery and browser verification.
+4. Scheduled keyset expiry and owned, naturally idempotent explicit end. Native
+   cases cover expiration, repeated runs, resale after expiry, end ownership/replay,
+   FAILED retention and CREATED/PENDING/UNKNOWN release protection. Historical-time
+   fixtures bypass only immutable Booking snapshot preparation within the disposable
+   DB, then restore the trigger and flush all actual consistency constraints; no
+   production clock override or arbitrary sleep. Provider reconciliation remains G6;
+   uncertain attempts are retained, never declared failed.
+
+Remaining work at this commit: frontend recovery and browser verification.

@@ -15,7 +15,12 @@ import org.springframework.web.bind.annotation.*;
 @PreAuthorize("hasRole('CUSTOMER')")
 public class SeatHoldsController {
     private final SeatHolds holds;
-    public SeatHoldsController(SeatHolds holds){this.holds=holds;}
+    private final com.se113.movie_ticket_ms.modules.booking.application.HoldExpiration expiration;
+    public SeatHoldsController(SeatHolds holds,com.se113.movie_ticket_ms.modules.booking.application.HoldExpiration expiration){this.holds=holds;this.expiration=expiration;}
+    @PostMapping("/api/v1/bookings/{id}/end")
+    public ResponseEntity<?> end(@PathVariable UUID id,Authentication auth){
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(expiration.end(((AccountIdentity)auth.getPrincipal()).accountId(),id));
+    }
     @PostMapping("/api/v1/bookings/holds")
     public ResponseEntity<?> confirm(@RequestHeader("Idempotency-Key") UUID key,@RequestBody SeatHolds.Selection input,Authentication auth){
         var hold=holds.confirm(((AccountIdentity)auth.getPrincipal()).accountId(),key,input);

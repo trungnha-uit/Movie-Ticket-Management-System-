@@ -16,6 +16,23 @@ public class SeatHoldRepository {
     public Instant now(){return jdbc.getJdbcTemplate().queryForObject("select clock_timestamp()",java.sql.Timestamp.class).toInstant();}
     public void requestLock(UUID key){jdbc.getJdbcTemplate().queryForObject("select pg_advisory_xact_lock(hashtextextended(?::text,5245))",Object.class,key.toString());}
     public Optional<Hold> byKey(UUID key){return find("creation_request_id=:key",Map.of("key",key)).stream().findFirst();}
+    public Hold owned(UUID actor,UUID id){
+        return find("id=:id and customer_id=:actor and channel='ONLINE'",Map.of("id",id,"actor",actor)).stream().findFirst().orElseThrow(com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Missing::new);
+    }
+    public Hold lock(UUID id){
+        var found=jdbc.query("select id from movie_app.bookings where id=:id for update",Map.of("id",id),(r,n)->r.getObject(1,UUID.class));
+        return found.isEmpty()?null:find("id=:id",Map.of("id",id)).getFirst();
+    }
+    public List<UUID> expiredCandidates(UUID after){
+        return jdbc.query("select id from movie_app.bookings where status='HELD' and hold_expires_at<=clock_timestamp() and (cast(:after as uuid) is null or id>cast(:after as uuid)) order by id limit 100",
+            new org.springframework.jdbc.core.namedparam.MapSqlParameterSource().addValue("after",after,java.sql.Types.OTHER),(r,n)->r.getObject(1,UUID.class));
+    }
+    public void end(Hold hold,String status){
+        lockSeats(hold.showtimeId(),hold.seatIds());
+        var params=Map.of("id",hold.id(),"status",status,"showtime",hold.showtimeId());
+        jdbc.update("update movie_app.bookings set status=:status where id=:id and status='HELD'",params);
+        jdbc.update("update movie_app.showtime_seats set state='AVAILABLE',booking_id=null,hold_expires_at=null where showtime_id=:showtime and booking_id=:id and state='HELD'",params);
+    }
     public boolean owns(UUID actor,UUID id){return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from movie_app.bookings where id=:id and customer_id=:actor and channel='ONLINE')",Map.of("id",id,"actor",actor),Boolean.class));}
     public List<Allocation> lockSeats(UUID showtime,List<UUID> seats){
         return jdbc.query("select seat_id,state,booking_id from movie_app.showtime_seats where showtime_id=:id and seat_id in (:seats) order by seat_id for update",
