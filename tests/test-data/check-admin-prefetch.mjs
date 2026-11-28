@@ -40,6 +40,20 @@ await test('prefetch and a visible reader share the same pending request', async
   await resource.load(); assert.equal(calls, 1);
 });
 
+await test('Movie changes reload the observed search without requiring focus or navigation', async t => {
+  let total=1;
+  t.mock.method(globalThis,'fetch',async()=>new Response(JSON.stringify({items:[],total,page:0,size:25}),{headers:{'content-type':'application/json'}}));
+  const store=new AdminDataStore(unexpectedDenial);
+  const search=store.movies(0,'film');
+  const unsubscribe=search.subscribe(()=>{});
+  await search.load();
+  total=2;store.movieCreated();
+  assert.equal(search.getSnapshot().loading,true);
+  await search.load();
+  assert.equal(search.getSnapshot().data.total,2);
+  unsubscribe();
+});
+
 await test('cached data stays visible during a fresh background read', async () => {
   const next = deferred(); let calls = 0;
   const resource = new AdminResource(() => ++calls === 1 ? Promise.resolve('cached') : next.promise, unexpectedDenial);

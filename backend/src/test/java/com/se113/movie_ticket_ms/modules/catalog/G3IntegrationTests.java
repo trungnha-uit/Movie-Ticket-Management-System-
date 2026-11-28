@@ -96,5 +96,21 @@ class G3IntegrationTests {
         mvc.perform(post("/api/v1/admin/movies/"+movie+"/archive").with(user("admin").roles("ADMIN"))).andExpect(status().isForbidden());
         mvc.perform(post("/api/v1/admin/movies/"+UUID.randomUUID()+"/archive").with(user("admin").roles("ADMIN")).with(csrf())).andExpect(status().isNotFound());
     }
+    @Test void anonymousCatalogReadsAdminCreationSearchGenreAndArchive() throws Exception {
+        String result = mvc.perform(post("/api/v1/admin/movies").with(user("admin").roles("ADMIN")).with(csrf())
+            .contentType("application/json").content(payload("Public catalog film", "120"))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        var body = tools.jackson.databind.json.JsonMapper.builder().build().readTree(result);
+        String id = body.get("id").asText();
+        mvc.perform(get("/api/v1/movies").param("search","PUBLIC catalog").param("genre","drama")).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
+        mvc.perform(get("/api/v1/movies/"+id)).andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Public catalog film"));
+        mvc.perform(get("/api/v1/movies/edited-movie")).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/genres")).andExpect(status().isOk()).andExpect(jsonPath("$[0].name").value("Drama"));
+        mvc.perform(get("/api/v1/movies?genre=missing")).andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get("/api/v1/movies?size=101")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/admin/movies/"+id+"/archive").with(user("admin").roles("ADMIN")).with(csrf())).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/movies/"+id)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/movies/unknown-movie")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/movies?search=Public")).andExpect(jsonPath("$.total").value(0));
+    }
 }
 

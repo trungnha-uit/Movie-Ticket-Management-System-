@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronRight, Clock3, Star, X } from "lucide-react";
-import {
-	demoFeaturedHero,
-	movies,
-	movieListPath,
-	movieShowtimePath,
-	type Movie,
-} from "./demo-movie-data";
+import { movieListPath, movieShowtimePath, type CatalogMovie as Movie } from "./api/catalog-api";
+import { useCatalog } from "./features/catalog/use-catalog";
 import SiteHeader from "./site-header";
 
 function Page() {
+ const catalog = useCatalog(0,"","",4);
+ if (catalog.loading || catalog.error || !catalog.movies.length) return <div className="min-h-dvh bg-[#f8f5ef] text-[#171717]"><SiteHeader currentStep={1} scrolled={false} /><main className="px-8 pt-36"><h1>Movie catalog</h1><p role={catalog.error ? "alert" : "status"}>{catalog.loading ? "Loading movies..." : catalog.error || "No active movies yet."}</p>{catalog.error && <button onClick={catalog.retry}>Try again</button>}</main></div>;
+ return <DiscoveryLoaded movies={catalog.movies} />;
+}
+function DiscoveryLoaded({ movies }: { movies: Movie[] }) {
+ const featured = movies[0];
 	const [category, setCategory] = useState("Now Showing");
 	const [activeMovie, setActiveMovie] = useState<Movie | null>(null);
 	const [scrolled, setScrolled] = useState(false);
@@ -93,7 +94,7 @@ function Page() {
 				>
 					<img
 						className="hero-photo absolute inset-0 z-[-1] w-full h-full object-cover [animation:hero-in_1.3s_both]"
-						src={demoFeaturedHero.movie.image}
+						src={featured.image}
 						alt=""
 					/>
 					<div
@@ -111,15 +112,15 @@ function Page() {
 							[&_strong]:p-[7px_9px] [&_strong]:text-[#111] [&_strong]:bg-white [&_em]:inline-flex [&_em]:items-center
 							[&_em]:gap-1 [&_em]:text-[#f1dbcb] [&_em]:not-italic"
 						>
-							<span>{demoFeaturedHero.label}</span>
-							<strong>{demoFeaturedHero.format}</strong>
+							<span>{"FEATURED RELEASE"}</span>
+							<strong>{featured.rating}</strong>
 							<em>
 								<Star size={12} fill="currentColor" aria-hidden="true" />{" "}
-								{demoFeaturedHero.ratingText}
+								{featured.genre.join(" / ")}
 							</em>
 						</div>
-						<h1 id="featured-title">{demoFeaturedHero.movie.title}</h1>
-						<p>{demoFeaturedHero.description}</p>
+						<h1 id="featured-title">{featured.title}</h1>
+						<p>{featured.description}</p>
 						<div
 							className="hero-actions flex gap-[14px] mt-7 [&_button]:min-h-11 [&_button]:p-[0_19px] [&_button]:rounded-[4px]
 							[&_button]:text-white [&_button]:text-[11px] [&_button]:font-bold
@@ -130,19 +131,19 @@ function Page() {
 								type="button"
 								onClick={() => {
 									window.location.href = movieShowtimePath(
-										demoFeaturedHero.movie,
+										featured,
 									);
 								}}
 							>
-								{demoFeaturedHero.bookButtonLabel}{" "}
+								{"VIEW DETAILS"}{" "}
 								<ArrowRight size={15} aria-hidden="true" />
 							</button>
 							<button
 								className="outline-button [border:1px_solid_#fff8] bg-[#ffffff12] hover:bg-[#ffffff30]"
 								type="button"
-								onClick={() => openMovie(demoFeaturedHero.movie)}
+								onClick={() => openMovie(featured)}
 							>
-								{demoFeaturedHero.trailerButtonLabel}
+								{"Movie details"}
 							</button>
 						</div>
 					</div>

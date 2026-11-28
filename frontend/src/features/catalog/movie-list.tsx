@@ -8,24 +8,14 @@ import {
 	Compass,
 	Film,
 	Search,
-	Sparkles,
-	TrendingUp,
 	X,
 } from "lucide-react";
-import {
-	demoMovieCollections,
-	demoMovieListGenres,
-	movies,
-	movieListPath,
-	movieShowtimePath,
-} from "../../demo-movie-data";
+import { movieListPath, movieShowtimePath } from "../../api/catalog-api";
+import { useCatalog } from "./use-catalog";
 
-const watchlistKey = "aura-demo-watchlist";
+const watchlistKey = "aura-watchlist";
 const collections = [
 	{ id: "all", label: "All Films", icon: Compass },
-	{ id: "trending", label: "Trending Now", icon: TrendingUp },
-	{ id: "new", label: "New Releases", icon: Sparkles },
-	{ id: "watchlist", label: "My Watchlist", icon: Bookmark },
 ];
 
 function readWatchlist(): string[] {
@@ -34,9 +24,7 @@ function readWatchlist(): string[] {
 			localStorage.getItem(watchlistKey) ?? "[]",
 		);
 		return Array.isArray(saved)
-			? movies
-					.filter((movie) => saved.includes(movie.slug))
-					.map((movie) => movie.slug)
+			? saved.filter((value): value is string => typeof value === "string")
 			: [];
 	} catch {
 		return [];
@@ -50,6 +38,9 @@ export default function MovieList() {
 		collections.find((item) => item.id === params.get("collection")) ??
 		collections[0];
 	const [search, setSearch] = useState("");
+ const [page, setPage] = useState(0);
+ const catalog = useCatalog(page,search,genre);
+ const movies = catalog.movies;
 	const [categoriesOpen, setCategoriesOpen] = useState(false);
 	const [watchlist, setWatchlist] = useState(readWatchlist);
 
@@ -61,20 +52,7 @@ export default function MovieList() {
 		}
 	}, [watchlist]);
 
-	const visibleMovies = movies.filter((movie) => {
-		const matchesCollection =
-			collection.id === "all" ||
-			(collection.id === "watchlist" && watchlist.includes(movie.slug)) ||
-			(collection.id === "trending" &&
-				demoMovieCollections.trending.includes(movie.slug)) ||
-			(collection.id === "new" &&
-				demoMovieCollections.new.includes(movie.slug));
-		return (
-			matchesCollection &&
-			(genre === "All Genres" || movie.genre.includes(genre)) &&
-			movie.title.toLowerCase().includes(search.trim().toLowerCase())
-		);
-	});
+	const visibleMovies = movies;
 	const heading = genre === "All Genres" ? collection.label : `${genre} Films`;
 	const genrePath = (item: string) => {
 		const path = movieListPath(item);
@@ -121,7 +99,7 @@ export default function MovieList() {
 						aria-label="Search films"
 						placeholder="Search films..."
 						value={search}
-						onChange={(event) => setSearch(event.target.value)}
+						onChange={(event) => { setSearch(event.target.value); setPage(0); }}
 					/>
 				</div>
 				<button
@@ -152,7 +130,7 @@ export default function MovieList() {
 					aria-label="Film genres"
 					hidden={!categoriesOpen}
 				>
-					{demoMovieListGenres.map((item) => (
+					{["All Genres", ...catalog.genres].map((item) => (
 						<a
 							key={item}
 							href={genrePath(item)}
@@ -191,7 +169,7 @@ export default function MovieList() {
 						>
 							<Icon size={17} aria-hidden="true" />
 							<span>{label}</span>
-							{id === "all" && <small>{movies.length}</small>}
+							{id === "all" && <small>{catalog.total}</small>}
 							{id === "watchlist" && <small>{watchlist.length}</small>}
 						</a>
 					))}
@@ -259,7 +237,10 @@ export default function MovieList() {
 						)}
 					</div>
 				)}
-				{visibleMovies.length ? (
+				{catalog.loading && <p role="status">Loading movies...</p>}
+                {catalog.error && <div role="alert">{catalog.error}<button onClick={catalog.retry}>Try again</button></div>}
+                <div className="flex gap-4 py-4"><button disabled={page===0} onClick={()=>setPage(page-1)}>Previous</button><span>Page {page+1}</span><button disabled={(page+1)*20>=catalog.total} onClick={()=>setPage(page+1)}>Next</button></div>
+                {visibleMovies.length ? (
 					<div className="movie-list-grid grid grid-cols-[repeat(auto-fill,_minmax(210px,_1fr))] gap-[28px_22px] items-start
 						max-[900px]:grid-cols-[repeat(2,_minmax(0,_1fr))] max-[900px]:gap-4">
 						{visibleMovies.map((movie) => {

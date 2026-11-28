@@ -85,6 +85,8 @@ export class AdminDataStore {
 	movieCreated() {
 		this.moviePages.forEach(resource => resource.clear());
 		this.reports.forEach(resource => resource.clear());
+		this.moviePages.forEach(resource => { if (resource.observed) void resource.load(true); });
+		this.reports.forEach(resource => { if (resource.observed) void resource.load(true); });
 		void this.movies(0, "").load(true);
 	}
 	clear() {

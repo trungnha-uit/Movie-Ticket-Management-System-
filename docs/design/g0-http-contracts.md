@@ -1,5 +1,10 @@
 # G0 HTTP contract baseline
 
+G3 runtime revisions are documented in [Catalog/Venue](g3-catalog-venue.md):
+complete Movie PUT, bodyless naturally idempotent archive, and bounded offset
+catalog pagination supersede the corresponding proposed G0 request shapes.
+The generated G0 document remains a design artifact for pending work packages.
+
 2026-11-18 design, [OpenAPI 3.0.3 JSON](../api/g0-openapi.json), generated from
 [contract source](../../tests/test-data/build-g0-openapi.mjs).
 Run `node tests/test-data/build-g0-openapi.mjs --check` to verify reproducibility
