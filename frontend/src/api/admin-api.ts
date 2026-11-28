@@ -19,7 +19,7 @@ export type AdminMovie = { id: string; title: string; slug: string; description:
 export type CreateAdminMovie = Pick<AdminMovie, "title" | "slug" | "description" | "durationMinutes" | "ageRating" | "posterUrl" | "releaseDate" | "genres">;
 export type AdminPage<T> = { items: T[]; total: number; page: number; size: number };
 
-async function adminResponse(response: Response) {
+export async function adminResponse(response: Response) {
 	if (response.status === 401 || response.status === 403) throw new AdminAccessError(response.status);
 	if (!response.headers.get("content-type")?.includes("json")) throw new Error("The admin service is unavailable. Please try again.");
 	const body = await response.json();
@@ -102,3 +102,11 @@ export async function getAdminOverview(days: number, signal: AbortSignal): Promi
 		throw new Error("The dashboard service returned an unexpected response.");
 	return body;
 }
+
+export async function mutateAdmin(path: string, method: string, input?: unknown) {
+ const csrf = await adminResponse(await fetch("/api/v1/identity/csrf", { credentials: "include", cache: "no-store" }));
+ return adminResponse(await fetch(path, { method, credentials: "include", cache: "no-store",
+  headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf.token }, body: input === undefined ? undefined : JSON.stringify(input) }));
+}
+export const editAdminMovie = (id: string, input: CreateAdminMovie): Promise<AdminMovie> => mutateAdmin(`/api/v1/admin/movies/${id}`, "PUT", input);
+export const archiveAdminMovie = (id: string): Promise<AdminMovie> => mutateAdmin(`/api/v1/admin/movies/${id}/archive`, "POST");

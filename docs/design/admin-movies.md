@@ -109,3 +109,19 @@ Set optional `PAGE_TEST_NAME` to a test-name substring for a focused browser che
 Poster tests use `-Dtest=MoviePostersTests,SupabasePosterStorageTests,AdminMoviePostersSecurityTests`.
 The integration scenario uses only the isolated loopback test database described
 in [Identity setup](identity.md), never the project's Supabase database.
+
+## G3 edit and archive (2026-11-28)
+
+ADMIN/CSRF `PUT /api/v1/admin/movies/{id}` accepts the complete validated create
+payload; `POST /api/v1/admin/movies/{id}/archive` archives without deletion.
+Missing IDs return 404; invalid fields 400; slug/schedule/purchase conflicts 409.
+The UI reuses the poster form for editing and refreshes its Movie/Overview cache.
+Catalog locks the Movie before mutation. Scheduling's `MovieSchedules` contract
+checks future non-removed screenings; installed Scheduling triggers refresh future
+durations, retain captured buffers and reject overlap or protected purchases in
+the same transaction. Persistence is the final concurrency guard. Genre replacement
+rolls back with a rejected edit. No repository reads another module's tables.
+Ticket purchase snapshots, past screening times and original relationships persist.
+`G3IntegrationTests` uses only `g3_tests` on loopback port 15433 and verifies real
+HTTP/security/persistence rollback, exact schedule adjacency and immutable snapshots.
+The full Admin-to-public-catalog TestCafe acceptance is recorded with G3 catalog delivery.

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Clapperboard, ImagePlus, LoaderCircle, Plus, Search, Upload, X } from "lucide-react";
-import { AdminAccessError, createAdminMovie, uploadAdminMoviePoster, type AdminMovie } from "../../api/admin-api";
+import { AdminAccessError, editAdminMovie, archiveAdminMovie, createAdminMovie, uploadAdminMoviePoster, type AdminMovie } from "../../api/admin-api";
 import { useAdminDataStore, useAdminResource } from "./admin-data";
 import { AdminRefreshNotice } from "./admin-workspace";
 
@@ -17,12 +17,12 @@ function Field({ id, label, children }: { id: string; label: string; children: R
 	return <div><label htmlFor={id} className="text-xs font-semibold text-[#566178]">{label}</label>{children}</div>;
 }
 
-function CreateMovie({ close, saved }: { close: () => void; saved: (movie: AdminMovie) => void }) {
+function CreateMovie({ close, saved, editing }: { editing?: AdminMovie; close: () => void; saved: (movie: AdminMovie) => void }) {
 	const store = useAdminDataStore();
 	const dialog = useRef<HTMLDialogElement>(null);
 	const mounted = useRef(false);
-	const [values, setValues] = useState({ title: "", slug: "", description: "", duration: "", ageRating: "", posterUrl: "", releaseDate: "", genres: "" });
-	const [slugEdited, setSlugEdited] = useState(false);
+	const [values, setValues] = useState({ title: editing?.title ?? "", slug: editing?.slug ?? "", description: editing?.description ?? "", duration: editing ? String(editing.durationMinutes) : "", ageRating: editing?.ageRating ?? "", posterUrl: editing?.posterUrl ?? "", releaseDate: editing?.releaseDate ?? "", genres: editing?.genres.join(", ") ?? "" });
+	const [slugEdited, setSlugEdited] = useState(Boolean(editing));
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState("");
 	const [uploading, setUploading] = useState(false);
@@ -67,7 +67,7 @@ function CreateMovie({ close, saved }: { close: () => void; saved: (movie: Admin
 		if (!genres.length || genres.length > 10) { setError("Enter between 1 and 10 genres, separated by commas."); return; }
 		setSaving(true); setError("");
 		try {
-			const movie = await createAdminMovie({ title: values.title.trim(), slug: values.slug.trim(), description: values.description.trim(),
+			const movie = await (editing ? (input: Parameters<typeof createAdminMovie>[0]) => editAdminMovie(editing.id, input) : createAdminMovie)({ title: values.title.trim(), slug: values.slug.trim(), description: values.description.trim(),
 				durationMinutes: Number(values.duration), ageRating: values.ageRating.trim(), posterUrl: values.posterUrl.trim(),
 				releaseDate: values.releaseDate || null, genres });
 			if (mounted.current) saved(movie);
@@ -78,7 +78,7 @@ function CreateMovie({ close, saved }: { close: () => void; saved: (movie: Admin
 		}
 	}
 	return <dialog ref={dialog} aria-labelledby="create-movie-title" onCancel={event => { event.preventDefault(); if (!saving) close(); }} className="m-auto box-border max-h-[90dvh] w-[calc(100%_-_32px)] max-w-[960px] overflow-y-auto rounded-2xl border border-solid border-[#dce3e9] bg-white p-5 text-[#283647] shadow-2xl backdrop:bg-black/50 sm:p-7">
-		<div className="mb-5 flex items-start justify-between gap-4"><div><h2 id="create-movie-title" className="text-xl font-semibold">Add movie</h2><p className="pt-2 text-xs text-[#7c8799]">Add a film to your active catalog.</p></div><button type="button" aria-label="Close movie form" disabled={saving} onClick={close} className="border-0 bg-transparent p-1 text-[#7c8799]"><X size={20} /></button></div>
+		<div className="mb-5 flex items-start justify-between gap-4"><div><h2 id="create-movie-title" className="text-xl font-semibold">{editing ? "Edit movie" : "Add movie"}</h2><p className="pt-2 text-xs text-[#7c8799]">Add a film to your active catalog.</p></div><button type="button" aria-label="Close movie form" disabled={saving} onClick={close} className="border-0 bg-transparent p-1 text-[#7c8799]"><X size={20} /></button></div>
 		<form onSubmit={submit}><fieldset disabled={saving} className="m-0 grid min-w-0 gap-6 border-0 p-0 md:grid-cols-[minmax(0,1fr)_minmax(220px,280px)]">
 			<div className="min-w-0 space-y-4">
 			<Field id="movie-title" label="Movie title"><input id="movie-title" className={input} required maxLength={200} value={values.title} onChange={event => { const title = event.target.value; setValues(value => ({ ...value, title, slug: slugEdited ? value.slug : slugify(title) })); }} autoFocus /></Field>
@@ -114,19 +114,21 @@ export default function AdminMoviesPanel() {
 	const [page, setPage] = useState(0);
 	const [query, setQuery] = useState("");
 	const [search, setSearch] = useState("");
+	const [editing, setEditing] = useState<AdminMovie | undefined>();
+	const [archiving, setArchiving] = useState(false);
 	const [adding, setAdding] = useState(false);
 	const [notice, setNotice] = useState("");
 	const { data, error, loading, refresh } = useAdminResource(store.movies(page, query));
 	return <>
-		<div className="mb-6 flex flex-wrap items-center justify-between gap-4"><div><h1 className="text-2xl font-semibold">Movie management</h1><p className="pt-2 text-sm text-[#7c8799]">Your films, ready for their next screening.</p></div><button className={primary} onClick={() => { setAdding(true); setNotice(""); }}><Plus size={15} />Add movie</button></div>
+		<div className="mb-6 flex flex-wrap items-center justify-between gap-4"><div><h1 className="text-2xl font-semibold">Movie management</h1><p className="pt-2 text-sm text-[#7c8799]">Your films, ready for their next screening.</p></div><button className={primary} onClick={() => { setEditing(undefined); setAdding(true); setNotice(""); }}><Plus size={15} />Add movie</button></div>
 		<form className="mb-5 flex max-w-lg gap-2" onSubmit={event => { event.preventDefault(); setQuery(search.trim()); setPage(0); }}><label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-solid border-[#dce3e9] bg-white px-3"><Search size={16} className="text-[#7c8799]" /><input type="search" aria-label="Search movies" placeholder="Search by title or slug" maxLength={200} value={search} onChange={event => setSearch(event.target.value)} className="min-w-0 flex-1 border-0 bg-transparent py-3 text-xs outline-none" /></label><button className={button}>Search</button></form>
 		{notice && <p role="status" className="mb-4 rounded-lg bg-[#e4f5ee] p-4 text-sm text-[#167354]">{notice}</p>}
 		{!data ? <div className="rounded-xl bg-white p-6 text-sm" role={error ? "alert" : "status"}>{error ? <><p>{error instanceof Error ? error.message : "Movies could not be loaded."}</p><button className={`${button} mt-3`} onClick={refresh}>Try again</button></> : "Loading movies…"}</div> : <section id="movies-panel" aria-label="Movies" className="overflow-hidden rounded-xl border border-solid border-[#e4e9ef] bg-white">
-			<AdminRefreshNotice loading={loading} error={error} retry={refresh} /><div className="overflow-x-auto"><table className="w-full border-collapse"><thead className="bg-[#fafbfd] text-[#697387]"><tr>{["Movie", "Duration", "Genres", "Age rating", "Release date", "Status"].map(label => <th key={label} className={cell}>{label}</th>)}</tr></thead><tbody>
-				{data.items.map(movie => <tr key={movie.id}><td className={cell}><div className="flex min-w-52 items-center gap-3"><img src={movie.posterUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-16 w-11 shrink-0 rounded-md bg-[#edf0f4] object-cover" /><div><span className="block font-semibold">{movie.title}</span><span className="mt-1 block text-[10px] text-[#7c8799]">{movie.slug}</span></div></div></td><td className={`${cell} whitespace-nowrap`}>{movie.durationMinutes} min</td><td className={cell}>{movie.genres.join(", ") || "—"}</td><td className={cell}>{movie.ageRating}</td><td className={`${cell} whitespace-nowrap`}>{movie.releaseDate || "—"}</td><td className={cell}><span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${movie.status === "ACTIVE" ? "bg-[#e4f5ee] text-[#167354]" : "bg-[#f0f2f6] text-[#657084]"}`}>{movie.status}</span></td></tr>)}
-				{!data.items.length && <tr><td colSpan={6} className={`${cell} py-12 text-center text-[#7c8799]`}><Clapperboard size={26} className="mx-auto mb-3" />{query ? "No movies match your search." : "No movies yet. Add your first movie."}</td></tr>}
+			<AdminRefreshNotice loading={loading} error={error} retry={refresh} /><div className="overflow-x-auto"><table className="w-full border-collapse"><thead className="bg-[#fafbfd] text-[#697387]"><tr>{["Movie", "Duration", "Genres", "Age rating", "Release date", "Status", "Actions"].map(label => <th key={label} className={cell}>{label}</th>)}</tr></thead><tbody>
+				{data.items.map(movie => <tr key={movie.id}><td className={cell}><div className="flex min-w-52 items-center gap-3"><img src={movie.posterUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-16 w-11 shrink-0 rounded-md bg-[#edf0f4] object-cover" /><div><span className="block font-semibold">{movie.title}</span><span className="mt-1 block text-[10px] text-[#7c8799]">{movie.slug}</span></div></div></td><td className={`${cell} whitespace-nowrap`}>{movie.durationMinutes} min</td><td className={cell}>{movie.genres.join(", ") || "—"}</td><td className={cell}>{movie.ageRating}</td><td className={`${cell} whitespace-nowrap`}>{movie.releaseDate || "—"}</td><td className={cell}><span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${movie.status === "ACTIVE" ? "bg-[#e4f5ee] text-[#167354]" : "bg-[#f0f2f6] text-[#657084]"}`}>{movie.status}</span></td><td className={cell}><button className={button} onClick={() => { setEditing(movie); setAdding(true); }}>Edit</button>{movie.status === "ACTIVE" && <button className={button} disabled={archiving} onClick={async () => { setArchiving(true); try { await archiveAdminMovie(movie.id); setNotice(`${movie.title} archived.`); store.movieCreated(); } catch (failure) { if (failure instanceof AdminAccessError) store.deny(failure); else setNotice(failure instanceof Error ? failure.message : "Archive failed."); } finally { setArchiving(false); } }}>Archive</button>}</td></tr>)}
+				{!data.items.length && <tr><td colSpan={7} className={`${cell} py-12 text-center text-[#7c8799]`}><Clapperboard size={26} className="mx-auto mb-3" />{query ? "No movies match your search." : "No movies yet. Add your first movie."}</td></tr>}
 			</tbody></table></div><div className="flex flex-wrap items-center justify-between gap-3 p-5 text-xs text-[#697387]"><span>{data.total.toLocaleString()} records · Page {data.page + 1} of {Math.max(1, Math.ceil(data.total / data.size))}</span><div className="flex gap-2"><button className={button} disabled={!page} onClick={() => setPage(page - 1)}>Previous</button><button className={button} disabled={(page + 1) * data.size >= data.total} onClick={() => setPage(page + 1)}>Next</button></div></div>
 		</section>}
-		{adding && <CreateMovie close={() => setAdding(false)} saved={movie => { setAdding(false); setPage(0); setQuery(""); setSearch(""); setNotice(`${movie.title} added to the active catalog.`); store.movieCreated(); }} />}
+		{adding && <CreateMovie editing={editing} close={() => setAdding(false)} saved={movie => { setAdding(false); setPage(0); setQuery(""); setSearch(""); setNotice(`${movie.title} saved.`); store.movieCreated(); }} />}
 	</>;
 }

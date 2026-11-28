@@ -14,7 +14,8 @@ import static org.mockito.Mockito.*;
 
 class AdminMoviesTests {
     final AdminMovieRepository repository = mock(AdminMovieRepository.class);
-    final AdminMovies movies = new AdminMovies(repository);
+    final com.se113.movie_ticket_ms.modules.scheduling.application.MovieSchedules schedules = mock(com.se113.movie_ticket_ms.modules.scheduling.application.MovieSchedules.class);
+    final AdminMovies movies = new AdminMovies(repository, schedules);
     AdminMovies.Create input(String slug, String duration, String poster, List<String> genres) {
         return new AdminMovies.Create(" Movie ", slug, " Description ", new BigDecimal(duration), " T13 ", poster, null, genres);
     }

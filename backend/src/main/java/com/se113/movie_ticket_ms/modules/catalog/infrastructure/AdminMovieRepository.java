@@ -12,12 +12,12 @@ import org.springframework.stereotype.Repository;
 public class AdminMovieRepository {
     private final NamedParameterJdbcTemplate jdbc;
     public AdminMovieRepository(NamedParameterJdbcTemplate jdbc) { this.jdbc = jdbc; }
-    private static final String SELECT = """
+    static final String SELECT = """
         select m.*, array(select g.name
         from movie_app.movie_genres mg join movie_app.genres g on g.id = mg.genre_id
         where mg.movie_id = m.id order by g.name) as genre_names from movie_app.movies m
         """;
-    private static final RowMapper<Movie> MOVIE = (rs, n) -> new Movie(rs.getObject("id", UUID.class), rs.getString("title"),
+    static final RowMapper<Movie> MOVIE = (rs, n) -> new Movie(rs.getObject("id", UUID.class), rs.getString("title"),
         rs.getString("slug"), rs.getString("description"), rs.getInt("duration_minutes"), rs.getString("age_rating"),
         rs.getString("poster_url"), rs.getObject("release_date", LocalDate.class), rs.getString("status"),
         rs.getTimestamp("created_at").toInstant(), List.of((String[]) rs.getArray("genre_names").getArray()));
@@ -31,6 +31,27 @@ public class AdminMovieRepository {
     }
     public Optional<Movie> find(UUID id) {
         return jdbc.query(SELECT + " where m.id = :id", Map.of("id", id), MOVIE).stream().findFirst();
+    }
+    public void lock(UUID id) {
+        if (jdbc.queryForList("select id from movie_app.movies where id=:id for update", Map.of("id", id)).isEmpty())
+            throw new com.se113.movie_ticket_ms.modules.catalog.application.AdminMovies.MissingMovie();
+    }
+    public void archive(UUID id) {
+        jdbc.update("update movie_app.movies set status='ARCHIVED' where id=:id", Map.of("id", id));
+    }
+    public void clearGenres(UUID id) {
+        jdbc.update("delete from movie_app.movie_genres where movie_id=:id", Map.of("id", id));
+    }
+    public void edit(UUID id, String title, String slug, String description, int duration, String rating, String poster, LocalDate release) {
+        var params = new HashMap<String,Object>();
+        params.put("id", id); params.put("title", title); params.put("slug", slug); params.put("description", description);
+        params.put("duration", duration); params.put("rating", rating); params.put("poster", poster); params.put("release", release);
+        // Scheduling's installed trigger refreshes future screenings and enforces overlap,
+        // captured buffers and purchase guards in this same transaction.
+        jdbc.update("""
+            update movie_app.movies set title=:title, slug=:slug, description=:description,
+            duration_minutes=:duration, age_rating=:rating, poster_url=:poster, release_date=:release where id=:id
+            """, params);
     }
     public UUID insert(String title, String slug, String description, int duration, String rating, String poster, LocalDate release) {
         Map<String, Object> params = new HashMap<>();

@@ -20,7 +20,11 @@ public class AdminMovies {
     public record Page(List<Movie> items, long total, int page, int size) {}
     public record Genre(String name, String slug) {}
     private final AdminMovieRepository repository;
-    public AdminMovies(AdminMovieRepository repository) { this.repository = repository; }
+    private final com.se113.movie_ticket_ms.modules.scheduling.application.MovieSchedules schedules;
+    public AdminMovies(AdminMovieRepository repository,
+            com.se113.movie_ticket_ms.modules.scheduling.application.MovieSchedules schedules) {
+        this.repository = repository; this.schedules = schedules;
+    }
 
     public static class InvalidMovie extends RuntimeException {
         public InvalidMovie(String message) { super(message); }
@@ -39,6 +43,26 @@ public class AdminMovies {
 
     @Transactional
     public Movie create(Create input) {
+        return save(null, input);
+    }
+
+    @Transactional
+    public Movie edit(UUID id, Create input) {
+        return save(id, input);
+    }
+
+    @Transactional
+    public Movie archive(UUID id) {
+        repository.lock(id);
+        if (schedules.hasFutureScreenings(id)) throw new MovieConflict();
+        repository.archive(id);
+        return repository.find(id).orElseThrow();
+    }
+
+    public static class MissingMovie extends RuntimeException {}
+    public static class MovieConflict extends RuntimeException {}
+
+    private Movie save(UUID existing, Create input) {
         if (input == null) throw new InvalidMovie("Movie information is required.");
         String title = text(input.title(), 200, "Title"), slug = text(input.slug(), 200, "Slug");
         if (!slug.matches("[a-z0-9]+(?:-[a-z0-9]+)*")) throw new InvalidMovie("Slug must use lowercase letters, numbers and single hyphens.");
@@ -61,7 +85,14 @@ public class AdminMovies {
             if (genreSlug.isBlank()) throw new InvalidMovie("Genres must contain a letter or number usable in a URL.");
             genres.putIfAbsent(genreSlug, new Genre(name, genreSlug));
         }
-        UUID id = repository.insert(title, slug, description, duration, rating, poster, input.releaseDate());
+        UUID id;
+        if (existing == null) id = repository.insert(title, slug, description, duration, rating, poster, input.releaseDate());
+        else {
+            repository.lock(existing);
+            id = existing;
+            repository.edit(id, title, slug, description, duration, rating, poster, input.releaseDate());
+            repository.clearGenres(id);
+        }
         for (var genre : genres.values()) repository.attachGenre(id, genre);
         return repository.find(id).orElseThrow();
     }
