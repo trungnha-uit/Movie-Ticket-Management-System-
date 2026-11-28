@@ -777,7 +777,7 @@ export default function AdminDashboard({ user }: { user: SessionUser }) {
 	const [mobileMenu, setMobileMenu] = useState(false);
 	const { pathname } = useLocation();
 	const active =
-		pathname === "/admin/venues" ? "venues" : pathname === "/admin/settings" ? "settings" : pathname === "/admin/movies"
+		pathname === "/admin/showtimes" ? "showtimes" : pathname === "/admin/venues" ? "venues" : pathname === "/admin/settings" ? "settings" : pathname === "/admin/movies"
 			? "movies"
 			: pathname === "/admin/users"
 				? "users"
@@ -856,6 +856,7 @@ export default function AdminDashboard({ user }: { user: SessionUser }) {
 						},
 						{ id: "settings", label: "Settings", to: "/admin/settings", icon: Settings },
 						{ id: "venues", label: "Venues", to: "/admin/venues", icon: LayoutDashboard },
+						{ id: "showtimes", label: "Showtimes", to: "/admin/showtimes", icon: CalendarDays },
 					].map((item) => (
 						<Link
 							key={item.id}
@@ -941,7 +942,7 @@ export default function AdminDashboard({ user }: { user: SessionUser }) {
 										? "Movie"
 										: active === "users"
 											? "User"
-											: active === "venues" ? "Venues" : active === "settings" ? "Settings" : "Booking"}
+											: active === "showtimes" ? "Showtimes" : active === "venues" ? "Venues" : active === "settings" ? "Settings" : "Booking"}
 							</span>
 						</span>
 					</div>

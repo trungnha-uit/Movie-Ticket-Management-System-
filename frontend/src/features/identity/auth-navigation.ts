@@ -1,4 +1,4 @@
-const returnRoutes = new Set(["/", "/movie-list", "/movie-showtime", "/seat-selection", "/ticket-checkout", "/account", "/admin", "/admin/dashboard", "/admin/users", "/admin/bookings", "/admin/movies", "/admin/settings", "/admin/venues"]);
+const returnRoutes = new Set(["/", "/movie-list", "/movie-showtime", "/seat-selection", "/ticket-checkout", "/account", "/admin", "/admin/dashboard", "/admin/users", "/admin/bookings", "/admin/movies", "/admin/settings", "/admin/venues", "/admin/showtimes"]);
 
 export function safeReturnTo(value: string | null) {
 	if (!value) return "/";

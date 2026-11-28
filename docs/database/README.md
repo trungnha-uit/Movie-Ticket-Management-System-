@@ -1,3 +1,9 @@
+G4 item 1, 2026-11-28: **V9** adds server-controlled optimistic Showtime versions
+and permits rebuilding only unused inventory with no Booking history for a Hall
+move. Physical seats/lifetime Hall locks and historical allocations remain protected.
+Empty targets include V1-V9 (43 tables); inspected V8 databases apply V9 only after
+backup/rehearsal. No live deployment is performed. See [G4 contract](../design/g4-scheduling.md).
+
 G3 update 2026-11-28: **V8** tightens existing Catalog/Scheduling guards without
 changing application rows or adding tables. Archived Movies reject every newly
 inserted Showtime, including REMOVED. Archive/duration checks use current server

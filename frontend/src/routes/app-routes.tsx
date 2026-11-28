@@ -16,6 +16,7 @@ import AdminSettings from "../features/admin/admin-settings";
 import ErrorPage from "../shared/error-page";
 import PageErrorBoundary from "../shared/page-error-boundary";
 
+const AdminShowtimes = lazy(() => import("../features/admin/admin-showtimes"));
 const AdminVenues = lazy(() => import("../features/admin/admin-venues"));
 
 export default function AppRoutes() {
@@ -36,6 +37,7 @@ export default function AppRoutes() {
 				<Route path="bookings" element={<AdminBookingsPanel />} />
 				<Route path="movies" element={<AdminMoviesPanel />} />
 				<Route path="settings" element={<AdminSettings />} />
+				<Route path="showtimes" element={<Suspense fallback={<p role="status">Loading Showtimes...</p>}><AdminShowtimes /></Suspense>} />
 				<Route path="venues" element={<Suspense fallback={<p role="status">Loading venues...</p>}><AdminVenues /></Suspense>} />
 			</Route>
 			<Route element={<AuthLayout />}>

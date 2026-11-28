@@ -169,7 +169,7 @@ hồi quy 166 unit/security, 30 UI mock và 59 SQL cũng Pass. V8 giữ nguyên 
 
 Phụ thuộc: G1/G3.
 
-- [ ] Create/edit/remove Showtime đủ Movie/hierarchy/start timezone/giá dương; lưu buffer theo phiên bản, không hồi tố config.
+- [x] Create/edit/remove Showtime đủ Movie/hierarchy/start timezone/giá dương; lưu buffer theo phiên bản, không hồi tố config.
 - [ ] Chống chồng lịch cùng Hall ở DB lẫn application; trả thông tin xung đột. Hall khác được trùng giờ.
 - [ ] Khóa và kiểm tra confirmed Booking, HELD còn hiệu lực, Payment PENDING qua contract trước edit/remove theo QD27. Thiết kế transaction tránh race tạo hold/payment sau kiểm tra nhưng trước sửa suất. Không chỉ sửa nhánh DELETE của SQL.
 - [ ] Public query theo phim/Location/Cinema/ngày, dùng Showtime ID thật; availability nguồn Booking. Toàn BOOKED mới Sold Out; toàn HELD hiển thị tạm hết chỗ. Không thêm cờ “phim tại Location”.

@@ -1,4 +1,4 @@
-﻿import { ClientFunction, RequestLogger, RequestMock, Selector } from 'testcafe';
+import { ClientFunction, RequestLogger, RequestMock, Selector } from 'testcafe';
 import {publicCatalogFixture} from './public-catalog-fixture';
 const base = process.env.FRONTEND_URL || 'http://127.0.0.1:5173';
 const headers = { 'content-type': 'application/json' };
@@ -71,7 +71,7 @@ test.requestHooks(session(), revokedWarmData, cachedRequests)('A denied refresh 
 
 test.requestHooks(session(), data, writes, changes)('User tab suspends and restores access, with verification and self guards', async t => {
   await t.resizeWindow(1440, 1000).navigateTo(base + '/admin/users')
-    .expect(Selector('h1').innerText).eql('User management').expect(Selector('nav[aria-label="Workspace sections"] a').count).eql(6)
+    .expect(Selector('h1').innerText).eql('User management').expect(Selector('nav[aria-label="Workspace sections"] a').count).eql(7)
     .expect(Selector('nav a[href="/admin/settings"]').innerText).eql('Settings')
     .expect(Selector('nav a[href="/admin/venues"]').innerText).eql('Venues')
     .expect(Selector('aside a[href^="#"]').exists).notOk().expect(Selector('aside').innerText).contains('Overview')
