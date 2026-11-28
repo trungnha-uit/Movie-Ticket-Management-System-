@@ -1,5 +1,10 @@
 # Traceability
 
+2026-11-28: [G3 Catalog/Venue](g3-catalog-venue.md) maps SRS ID06-09 and
+NFR07/08 to native HTTP/DB/race cases and real-backend TestCafe. The
+[delivery report](../../docs/reports/g3-implementation.md) records final results,
+V8 populated-upgrade fingerprints and remaining rollout/G4-G11 limits.
+
 2026-11-25: [G2 Identity regression](g2-identity.md) records native backend,
 clock/security and TestCafe execution by case/layer. It supersedes older G2
 Not Run labels only for the explicitly executed scope; live-provider/deployment

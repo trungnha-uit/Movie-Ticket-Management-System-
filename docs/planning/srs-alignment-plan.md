@@ -155,9 +155,15 @@ Nghiệm thu: sai/hết hạn/gửi mail lỗi không đổi email; hai người
 - [x] Bổ sung edit/archive Movie, kiểm tra duration với Scheduling và archive không còn suất tương lai. Lưu snapshot lịch sử; không xóa phim làm mất vé cũ.
 - [x] Public API active catalog/search/genre/details; thay dữ liệu demo trên discovery/list/details bằng API. Phim mới từ Admin xuất hiện đúng, archived bị loại khỏi active, unknown ID trả 404.
 - [x] Admin quản lý hierarchy Location/Cinema/Hall và assign layout định sẵn; kiểm tra Hall thuộc Cinema và Cinema thuộc Location; materialize ghế đúng template.
-- [ ] Mỗi Cinema có hai offset check-in không âm bắt buộc; không có fallback toàn cục. Khóa layout vĩnh viễn sau Showtime đầu tiên, gồm draft/removed, cả ở server và persistence.
+- [x] Mỗi Cinema có hai offset check-in không âm bắt buộc; không có fallback toàn cục. Khóa layout vĩnh viễn sau Showtime đầu tiên, gồm draft/removed, cả ở server và persistence.
 
 Nghiệm thu: tạo phim rồi đọc qua catalog thật; edit invalid không ghi; archive có suất tương lai bị chặn; vé cũ còn nguyên thông tin; không thể đổi layout sau khi xóa suất cuối; Customer/Staff bị từ chối API Admin. TestCafe Admin → catalog qua backend thật, không dùng mock làm bằng chứng tích hợp.
+
+Đã triển khai và kiểm thử cô lập ngày 28/11/2026: [báo cáo G3](../reports/g3-implementation.md),
+[contract](../design/g3-catalog-venue.md), [traceability](../../tests/traceability/g3-catalog-venue.md).
+37 kiểm tra tập trung (20 native HTTP/DB/concurrency), 3 TestCafe backend thật đều Pass;
+hồi quy 166 unit/security, 30 UI mock và 59 SQL cũng Pass. V8 giữ nguyên fingerprint
+43 bảng khi nâng DB test có dữ liệu; chưa triển khai live trong gói này. G4–G11 vẫn riêng.
 
 ### G4 — Scheduling và tra cứu suất thật — P0/P1
 

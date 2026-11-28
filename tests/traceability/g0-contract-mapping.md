@@ -12,10 +12,10 @@ their specified API/UI/provider/concurrency scope is executed.
 | 03 | 04 | 10–12 | 07 | Identity recovery | [IAR](../test-cases/identity-role-boundaries.md), ID-T22; deny old Admin token |
 | 04 | 03,09–12,18 | 08–09 | Protected UCs | Server actor/role contracts | IAR, CFG-03, CTR-02/03; security/CSRF/ownership |
 | 05 | 05–06 | 13–15 | 09–10 | Identity profile/email change | IAR, [ACC](../test-cases/customer-account.md), [ECH-01–12](../test-cases/email-change.md); G2 implementation pending |
-| 06 | 07 | 16–18 | 19 | Catalog management + ShowtimeContext | [CAT-A](../test-cases/admin-movies.md); G3 edit/archive cases to add |
-| 07 | 08 | 19–20 | 11 | Catalog query + ShowtimeContext | G3 public catalog cases to add; [page recovery](../test-cases/page-recovery.md) |
-| 08 | 09 | 21–22 | 20 | VenueContext | G3 hierarchy cases to add; CTR-03/05, VAL windows |
-| 09 | 10 | 23–24 | 21 | Venue layout + ShowtimeContext | G3 immutable-layout cases to add; NFR-08 |
+| 06 | 07 | 16–18 | 19 | Catalog management + ShowtimeContext | [CAT-A](../test-cases/admin-movies.md), [G3-01–05/13–15](../test-cases/g3-catalog-venue.md) |
+| 07 | 08 | 19–20 | 11 | Catalog query + ShowtimeContext | [G3-06/07/10](../test-cases/g3-catalog-venue.md), [page recovery](../test-cases/page-recovery.md) |
+| 08 | 09 | 21–22 | 20 | VenueContext | [G3-08/09/11](../test-cases/g3-catalog-venue.md); CTR-03/05, VAL windows |
+| 09 | 10 | 23–24 | 21 | Venue layout + ShowtimeContext | [G3-08/09/12/13](../test-cases/g3-catalog-venue.md); NFR-08 |
 | 10 | 11 | 25–27 | 22 | ShowtimeContext + BookingSettings | [CFG-11–15](../test-cases/booking-scheduling-settings.md); G4 mutation cases to add |
 | 11 | 12 | 28–29 | 12 | ShowtimeContext + BookingPurchases | G4/G5 Sold Out versus HELD cases to add |
 | 12 | 13 | 30–31 | 13 | BookingPurchases availability | CFG-08/10; TestCafe + server validation |

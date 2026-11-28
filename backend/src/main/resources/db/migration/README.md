@@ -1,3 +1,9 @@
+G3 2026-11-28: V8 follows V7, preserving all application rows and installed sources.
+It rejects new Showtimes for archived Movies in every state, including REMOVED,
+and uses current server time for archive/duration guards. Empty targets use V1-V8;
+an inspected V7 DB receives V8 only, following backup/rehearsal and the migration
+protocol. V8 is not deployed live. Earlier delivery notes below are historical.
+
 G2 2026-11-25: V7 follows V6 and adds the RLS-protected Identity email-change
 operation results table. New empty databases use V1-V7; an installed V3-V5 bundle
 receives V6 then V7, an installed V6 receives V7 only after the documented migration

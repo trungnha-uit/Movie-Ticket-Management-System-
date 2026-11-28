@@ -25,8 +25,10 @@ Source ownership remains Catalog, Venue and Scheduling; no browser database acce
 These are concrete G3 revisions of the G0 design: offset pagination follows the
 existing Admin list convention rather than the planned cursor, edit uses PUT
 instead of PATCH, and archive uses a naturally idempotent state transition rather
-than a version/key request. The generated G0 OpenAPI remains a design baseline;
-this document describes the implemented operations and their actual payloads.
+than a version/key request. Generated G0 OpenAPI marks the actual Catalog/Venue
+operations `implemented-g3`; remaining packages keep their separate target status.
+Module errors carry `{code,message,requestId}` with no-store. Invalid path/query
+types are sanitized 400 responses; security checks remain in Spring's filter chain.
 
 ## Venue
 
@@ -66,10 +68,30 @@ shapes for implemented operations, like the Catalog revisions described above.
 
 ## Verification
 
+V1's lifetime `layout_locked_at` marker and physical-seat/template guards are
+retained, including after the last draft/removed Showtime is deleted. API layout
+changes hold the Hall lock before testing that marker. The lock is permanent;
+reassigning the exact same layout preserves seat identity without rebuilding.
+Cinema offsets remain independently editable after Hall layout locking, as
+required for each new arriving group's current admission window.
+
+V8 fixes an older persistence exception that allowed inserting a REMOVED Showtime
+for an archived Movie. A new BEFORE INSERT trigger runs after `prepare_showtime`,
+preserving its established lock order and rolling back all preparation effects
+on rejection. Existing archive/duration triggers use `clock_timestamp()` captured
+at invocation; a transaction crossing Showtime start cannot rewrite past timings
+or incorrectly apply its earlier transaction time. V8 adds no tables or data writes.
+Use it once after V7; preserve applied sources. No live upgrade is performed here.
+
 `node tests/test-data/run-g3-checks.mjs` prepares only disposable `g3_tests` and
 `g3_browser_tests` on the existing `movie-ticket-g1-tests` PostgreSQL container.
 It packages with Java 21, executes native backend tests, starts a separate backend
 and Vite, and runs `g3-live.test.js` with TestCafe/Chrome. `--backend-only` omits
 the browser. No live database, provider or external poster service is required.
-Evidence is under ignored `artifacts/g3-e2e/`; database/schema changes are not
-automatically applied to an already initialized database.
+Evidence is under ignored `artifacts/g3-e2e/`, including native/build logs, browser
+JSON/screenshots and populated V8 upgrade fingerprints for all 43 application tables.
+The guarded harness applies V8 only to its explicitly named disposable V7 databases;
+it refuses to replay earlier migrations. It never upgrades a deployed database.
+`--unit-regression` excludes startup/live-DB smoke and other integration/persistence
+suites. `--ui-regression` runs page-recovery/Admin Movie/dashboard with mocked APIs;
+those results establish frontend regression only, separately from real G3 acceptance.

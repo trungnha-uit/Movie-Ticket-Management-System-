@@ -1,5 +1,15 @@
 # Running tests
 
+G3 Catalog/Venue: with `movie-ticket-g1-tests` running, execute
+`node tests/test-data/run-g3-checks.mjs` from the root. It uses only fixed local
+`g3_tests` / `g3_browser_tests`, rehearses V8 over populated V7 databases with
+unchanged table fingerprints, packages with JDK 21 and runs native checks plus
+three real-backend TestCafe workflows. `--backend-only` omits the browser;
+`--unit-regression` runs isolated unit/security tests excluding the live-DB smoke;
+`--ui-regression` runs the mocked page-recovery/Admin Movie/dashboard regression.
+Logs, JSON and screenshots are in ignored `artifacts/g3-e2e/`.
+See [G3 contract](../design/g3-catalog-venue.md) and [delivery](../reports/g3-implementation.md).
+
 Run these commands in PowerShell. The backend requires JDK 21. If `java -version` does not use Java 21, select that JDK before installing dependencies or running Maven:
 
 ```powershell

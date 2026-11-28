@@ -25,19 +25,23 @@ const schemas = {
   EmailChangeConfirm: object({challengeId:uuid,code:{type:'string',pattern:'^[0-9]{6}$'}}),
   EmailChangeResend: object({challengeId:uuid}),
   EmailChanged: object({customerId:uuid,email:{type:'string',format:'email'},changedAt:instant}),
-  MovieInput: object({title: text, description: text, durationMinutes: positive, posterUrl: {type:'string',format:'uri'}, ageRating: text, releaseDate: date}),
-  Movie: object({id: uuid, title: str, description: str, durationMinutes: positive, posterUrl: str, ageRating: str, releaseDate: date, archived: {type:'boolean'}, version: positive}),
-  MovieUpdate: object({expectedVersion: positive, movie: ref('MovieInput')}),
+  MovieInput: object({title:{...text,maxLength:200},slug:{...text,maxLength:200,pattern:'^[a-z0-9]+(?:-[a-z0-9]+)*$'},description:{...text,maxLength:10000},durationMinutes:positive,
+    posterUrl:{type:'string',format:'uri',maxLength:2048,description:'Absolute HTTP(S) URL without credentials.'},ageRating:{...text,maxLength:20},
+    releaseDate:{...date,nullable:true},genres:{type:'array',minItems:1,maxItems:10,items:{...text,maxLength:80}}},['title','slug','description','durationMinutes','posterUrl','ageRating','genres']),
+  Movie: object({id:uuid,title:str,slug:str,description:str,durationMinutes:positive,posterUrl:str,ageRating:str,releaseDate:{...date,nullable:true},status:{type:'string',enum:['ACTIVE','ARCHIVED']},createdAt:instant,genres:{type:'array',items:str}}),
+  MovieUpdate: ref('MovieInput'),
   VersionInput: object({expectedVersion: positive}),
-  LocationInput: object({name: text,code:text}),
-  Location: object({id:uuid, name:str, version:positive}),
-  CinemaInput: object({locationId:uuid, name:text, address:text, openedOn:date, checkInOpensBeforeMinutes:integer, checkInClosesAfterMinutes:integer}),
-  Cinema: object({id:uuid, locationId:uuid, name:str, openedOn:date, checkInOpensBeforeMinutes:integer, checkInClosesAfterMinutes:integer, version:positive}),
-  CinemaUpdate: object({expectedVersion:positive, cinema:ref('CinemaInput')}),
+  Genre:object({name:str,slug:str}),
+  LocationInput: object({name:{...text,maxLength:200},code:{...text,maxLength:80}}),
+  Location: object({id:uuid,name:str,code:str}),
+  CinemaInput: object({locationId:uuid,name:{...text,maxLength:200},address:{...text,maxLength:1000},opensBeforeMinutes:{...integer,maximum:2147483647},closesAfterMinutes:{...integer,maximum:2147483647}}),
+  Cinema: object({id:uuid,locationId:uuid,name:str,address:str,opensBeforeMinutes:integer,closesAfterMinutes:integer}),
+  CinemaUpdate: ref('CinemaInput'),
   HallInput: object({cinemaId:uuid, name:text, layoutId:uuid}),
-  Hall: object({id:uuid, cinemaId:uuid, name:str, layoutId:uuid, layoutLocked:{type:'boolean'}, version:positive}),
-  LayoutAssignment: object({expectedVersion:positive, layoutId:uuid}),
-  Layout: object({id:uuid, name:str, positions:{type:'array',items:object({code:str,row:str,column:positive,x:integer,y:integer})}}),
+  Hall: object({id:uuid,cinemaId:uuid,name:str,layoutId:uuid,layoutLockedAt:{...instant,nullable:true},seatCount:integer}),
+  HallName:object({cinemaId:uuid,name:{...text,maxLength:200}}),
+  LayoutAssignment: object({cinemaId:uuid,layoutId:uuid}),
+  Layout: object({id:uuid,name:str,positions:{type:'array',items:object({seatCode:str,rowLabel:str,columnNumber:positive,x:{type:'number',minimum:0},y:{type:'number',minimum:0}})}}),
   ShowtimeInput: object({movieId:uuid, hallId:uuid, startsAt:instant, basePrice:money, status:{type:'string',enum:['DRAFT','PUBLISHED']}}),
   ShowtimeUpdate: object({expectedVersion:positive, showtime:ref('ShowtimeInput')}),
   Showtime: object({id:uuid,movieId:uuid,cinemaId:uuid,hallId:uuid,startsAt:instant,endsAt:instant,status:{type:'string',enum:['DRAFT','PUBLISHED','REMOVED']},basePrice:money,currency:{type:'string',enum:['VND']},capturedBufferMinutes:positive,settingsVersion:positive,version:positive}),
@@ -67,6 +71,9 @@ const schemas = {
   ArchiveRequest: object({id:uuid,bookingId:uuid,requestedAt:instant,retrievalDueAt:instant,status:str}),
 };
 for(const name of ['Movie','Location','Cinema','Hall','Layout','Showtime','Booking','Refund','Ticket','InputRecord']) schemas[`${name}Page`]=list(name);
+schemas.MoviePage=object({items:{type:'array',items:ref('Movie')},total:{type:'integer',format:'int64',minimum:0},page:integer,size:{...positive,maximum:100}});
+for(const [name,singular] of [['Locations','Location'],['Cinemas','Cinema'],['Halls','Hall'],['Layouts','Layout'],['Genres','Genre']])schemas[name]={type:'array',items:ref(singular)};
+schemas.VenueSnapshot=object({locations:ref('Locations'),cinemas:ref('Cinemas'),halls:ref('Halls'),layouts:ref('Layouts')});
 
 const parameters={
   RequestId:{name:'X-Request-ID',in:'header',required:false,schema:uuid,description:'Correlation only. Server generates UUID if omitted; not a business idempotency key.'},
@@ -77,6 +84,9 @@ const parameters={
 const pRef=name=>({$ref:`#/components/parameters/${name}`});
 const query=(name,schema,required=false)=>({name,in:'query',required,schema});
 const errorCodes={400:['VALIDATION_ERROR','INVALID_CURSOR','TIME_OVERFLOW','CHALLENGE_INVALID','CHALLENGE_EXPIRED'],401:['AUTHENTICATION_REQUIRED','INVALID_PROVIDER_AUTH'],403:['FORBIDDEN','CSRF_INVALID','CINEMA_SCOPE_DENIED'],404:['NOT_FOUND'],409:['VERSION_CONFLICT','IDEMPOTENCY_CONFLICT','SEAT_UNAVAILABLE','ACTIVE_ATTEMPT_EXISTS','HOLD_EXPIRED','SCHEDULE_CONFLICT','LAYOUT_LOCKED','REFUND_INELIGIBLE','REFUND_BUDGET_EXCEEDED','CHECKIN_REJECTED','REPORT_INCOMPLETE','REPORT_CLOSED','UNRESOLVED_PAYMENT','EMAIL_UNAVAILABLE_OR_IN_USE'],429:['RATE_LIMITED','CHALLENGE_ATTEMPTS_EXHAUSTED','RESEND_COOLDOWN'],503:['PROVIDER_UNAVAILABLE','EMAIL_UNAVAILABLE']};
+errorCodes[400].push('INVALID_MOVIE','INVALID_CATALOG_QUERY','INVALID_VENUE');
+errorCodes[401].push('UNAUTHENTICATED');errorCodes[403].push('ACCESS_DENIED');
+errorCodes[404].push('MOVIE_NOT_FOUND','VENUE_NOT_FOUND');errorCodes[409].push('MOVIE_CONFLICT','VENUE_CONFLICT');
 const response=(schema,description='Success')=>({description,headers:{'X-Request-ID':{schema:uuid},'Cache-Control':{schema:{type:'string',example:'no-store'}}},...(schema?{content:{'application/json':{schema:ref(schema)}}}:{})});
 const sharedResponses=Object.fromEntries(Object.entries(errorCodes).map(([code,codes])=>[`Error${code}`,{
  ...response('Error',codes.join(', ')), 'x-error-codes':codes,
@@ -85,8 +95,8 @@ const sharedResponses=Object.fromEntries(Object.entries(errorCodes).map(([code,c
 const trace={
  BookingSettings:{srs:['ID-22'],cases:['CFG-01–16','SRH-01–09','SRH-17–18']},
  Identity:{srs:['ID-05'],cases:['IAR-01–12','ECH-01–12']},
- Catalog:{srs:['ID-06','ID-07'],cases:['CAT-A01–12','G3 edit/archive/public cases pending']},
- VenueContext:{srs:['ID-08','ID-09'],cases:['CTR-03/05','NFR-08; G3 dedicated cases pending']},
+ Catalog:{srs:['ID-06','ID-07'],cases:['CAT-A01–12','G3-01-07/10/13-15']},
+ VenueContext:{srs:['ID-08','ID-09'],cases:['CTR-03/05','G3-08-12; NFR-08']},
  ShowtimeContext:{srs:['ID-10','ID-11'],cases:['CFG-11–15','G4 mutation/Sold Out cases pending']},
  BookingPurchases:{srs:['ID-12','ID-13','ID-14'],cases:['CFG-05–10/14','CTR-06','BTR-01–20 for archive retrieval']},
  PaymentOperations:{srs:['ID-15','ID-16'],cases:['CFG-06','G6 outcome/quote/security/replay cases pending']},
@@ -123,19 +133,28 @@ for (const path of ['/api/v1/identity/email-change','/api/v1/identity/email-chan
   paths[path].post['x-implementation-status']='implemented-g2';
 }
 
-op('/api/v1/movies','get','findMovies','Catalog','PUBLIC',null,'MoviePage','Active catalog; availability by Location is derived from Showtimes.',{page:true,queryParams:[query('search',str),query('locationId',uuid),query('genre',str)]});
-op('/api/v1/movies/{movieId}','get','movieDetails','Catalog','PUBLIC',null,'Movie','Normal active Movie details; unknown Movie 404. Archived historical references use authenticated purchase contracts.');
-op('/api/v1/admin/movies/{movieId}','patch','editMovie','Catalog','ADMIN','MovieUpdate','Movie','Preserve historical purchase snapshots; existing Movie list/create/poster endpoints remain unchanged.');
-op('/api/v1/admin/movies/{movieId}/archive','post','archiveMovie','Catalog','ADMIN','VersionInput','Movie','Reject any future Showtime, retain history.',{key:true});
-for(const [name,singular,input] of [['locations','Location','LocationInput'],['cinemas','Cinema','CinemaInput']]) {
- op(`/api/v1/${name}`,'get',`list${singular}s`,'VenueContext','PUBLIC',null,`${singular}Page`,'Configured venue hierarchy.',{page:true,queryParams:name==='cinemas'?[query('locationId',uuid)]:[]});
- op(`/api/v1/admin/${name}`,'post',`create${singular}`,'VenueContext','ADMIN',input,singular,'Manage configured venue hierarchy; no dynamic Hall assignment.',{key:true,status:201});
+const moviePages=[query('page',{...integer,default:0}),query('size',{...positive,maximum:100,default:20})];
+op('/api/v1/movies','get','findMovies','Catalog','PUBLIC',null,'MoviePage','Active catalog; Location membership derives from non-removed Showtimes through Venue/Scheduling contracts.',{queryParams:[...moviePages,query('search',{...str,maxLength:200}),query('locationId',uuid),query('genre',{...str,maxLength:80})]});
+op('/api/v1/movies/{movieId}','get','movieDetails','Catalog','PUBLIC',null,'Movie','ACTIVE Movie details by UUID or slug; missing/archived 404. Historical purchases use authenticated snapshot contracts.');
+paths['/api/v1/movies/{movieId}'].get.parameters.find(p=>p.name==='movieId').schema={type:'string',maxLength:200,description:'Movie UUID or slug'};
+op('/api/v1/genres','get','catalogGenres','Catalog','PUBLIC',null,'Genres','Genres linked to ACTIVE Movies.');
+op('/api/v1/admin/movies','get','adminMovieList','Catalog','ADMIN',null,'MoviePage','All states, newest first; literal title/slug search.',{queryParams:[query('page',{...integer,default:0}),query('size',{...positive,maximum:100,default:25}),query('q',{...str,maxLength:200})]});
+op('/api/v1/admin/movies','post','createMovie','Catalog','ADMIN','MovieInput','Movie','Validated complete metadata and genres, atomic creation.',{status:201});
+op('/api/v1/admin/movies/{movieId}','put','editMovie','Catalog','ADMIN','MovieInput','Movie','Complete validated metadata; preserve snapshots. Future duration conflicts roll back the whole change.');
+op('/api/v1/admin/movies/{movieId}/archive','post','archiveMovie','Catalog','ADMIN',null,'Movie','Naturally idempotent archive; reject future non-removed Showtimes, retain historical purchase references.');
+for(const [name,singular,input,output] of [['locations','Location','LocationInput','Locations'],['cinemas','Cinema','CinemaInput','Cinemas']]) {
+ op(`/api/v1/${name}`,'get',`list${singular}s`,'VenueContext','PUBLIC',null,output,'Configured venue hierarchy arrays.',{queryParams:name==='cinemas'?[query('locationId',uuid)]:[]});
+ op(`/api/v1/admin/${name}`,'post',`create${singular}`,'VenueContext','ADMIN',input,singular,'Manage configured project venues; no dynamic Hall assignment.',{status:201});
 }
-op('/api/v1/admin/cinemas/{cinemaId}','put','editCinema','VenueContext','ADMIN','CinemaUpdate','Cinema','Required per-Cinema nonnegative opening/closing offsets; no universal defaults.');
-op('/api/v1/cinemas/{cinemaId}/halls','get','listHalls','VenueContext','PUBLIC',null,'HallPage','Physical halls and assigned predefined layouts.',{page:true});
-op('/api/v1/admin/halls','post','createHall','VenueContext','ADMIN','HallInput','Hall','Assign a predefined layout before Showtime creation.',{key:true,status:201});
-op('/api/v1/admin/layouts','get','listLayouts','VenueContext','ADMIN',null,'LayoutPage','Predefined templates; no arbitrary dynamic seat generation.',{page:true});
-op('/api/v1/admin/halls/{hallId}/layout','put','assignHallLayout','VenueContext','ADMIN','LayoutAssignment','Hall','Reject forever after any Showtime use, including removed/draft.');
+op('/api/v1/admin/locations/{locationId}','put','editLocation','VenueContext','ADMIN','LocationInput','Location','Edit configured name/code, preserving identity.');
+op('/api/v1/admin/cinemas/{cinemaId}','put','editCinema','VenueContext','ADMIN','CinemaInput','Cinema','Required nonnegative int32 offsets, no global defaults; preserve Location identity.');
+op('/api/v1/cinemas/{cinemaId}/halls','get','listHalls','VenueContext','PUBLIC',null,'Halls','Configured physical halls, assigned layouts and seat counts.');
+op('/api/v1/admin/venues','get','adminVenues','VenueContext','ADMIN',null,'VenueSnapshot','Consistent configured hierarchy and predefined layout snapshot.');
+op('/api/v1/admin/halls','post','createHall','VenueContext','ADMIN','HallInput','Hall','Assign existing predefined template and materialize exactly its physical seats in one transaction.',{status:201});
+op('/api/v1/admin/halls/{hallId}','put','renameHall','VenueContext','ADMIN','HallName','Hall','Rename without changing Cinema or physical seat meaning.');
+op('/api/v1/admin/layouts','get','listLayouts','VenueContext','ADMIN',null,'Layouts','Predefined templates with positions; no dynamic layout creation.');
+op('/api/v1/admin/halls/{hallId}/layout','put','assignHallLayout','VenueContext','ADMIN','LayoutAssignment','Hall','Reject changes forever after any Showtime use, including draft/removed/deleted; identical layout is a no-op.');
+for(const item of Object.values(paths))for(const entry of Object.values(item))if(['Catalog','VenueContext'].includes(entry['x-owner']))entry['x-implementation-status']='implemented-g3';
 op('/api/v1/movies/{movieId}/showtimes','get','movieShowtimes','ShowtimeContext','PUBLIC',null,'ShowtimePage','Published Showtimes, visible Sold Out; held seats are temporarily unavailable.',{page:true,queryParams:[query('cinemaId',uuid),query('on',date)]});
 op('/api/v1/admin/showtimes','get','manageShowtimes','ShowtimeContext','ADMIN',null,'ShowtimePage','Admin schedule including drafts/removed.',{page:true,queryParams:[query('cinemaId',uuid),query('on',date)]});
 op('/api/v1/admin/showtimes','post','createShowtime','ShowtimeContext','ADMIN','ShowtimeInput','Showtime','Capture buffer/version, validate archived Movie, hierarchy, preceding captured buffer and overlap; materialize all physical seats.',{key:true,status:201});
@@ -172,8 +191,8 @@ paths['/api/v1/admin/reports/{reportId}/excel'].get.responses['200'].content={'a
 op('/api/v1/admin/bookings/{bookingId}/archive-retrieval','post','requestArchiveRetrieval','BookingPurchases','ADMIN',null,'ArchiveRequest','Read-only historical detail request with 24h deadline/actor audit. App role grants no storage/restore access or revived Ticket rights.',{key:true,status:201,gate:'G11 operator/storage/key configuration and verified archive transfer/retrieval required.'});
 const spec={openapi:'3.0.3',info:{title:'Movie Ticket G0 target contracts',version:'0.1.0-design',description:'DESIGN ONLY. New operations are not implemented. x-policy-gate marks blocked detail. Existing endpoints are not redefined except explicitly marked target revisions. See docs/design/g0-http-contracts.md and tests/traceability/g0-contract-mapping.md.'},servers:[{url:'/'}],paths,components:{securitySchemes:{sessionCookie:{type:'apiKey',in:'cookie',name:'JSESSIONID',description:'Spring HTTP-only secure session. Active role/verification/ownership and Staff assignment enforced server-side.'},csrfToken:{type:'apiKey',in:'header',name:'X-CSRF-TOKEN',description:'Obtain via existing GET /api/v1/identity/csrf; required for browser session mutations.'},providerAuthentication:{type:'apiKey',in:'header',name:'Authorization',description:'Placeholder transport only; each provider adapter must define and verify actual headers/signatures/raw bytes. Not a shared browser API key.'}},parameters,schemas,responses:sharedResponses},'x-mapping':'../../tests/traceability/g0-contract-mapping.md'};
 // Detect invalid internal references/duplicate operations and incomplete authorization.
-spec.info.version='0.2.0-g1';
-spec.info.description='G0 target contracts with G1 settings operations implemented. Other operations retain their declared implementation status. x-policy-gate marks blocked detail. See docs/design/g0-http-contracts.md and tests/traceability/g1-settings.md.';
+spec.info.version='0.3.0-g3';
+spec.info.description='Target contracts with G1 settings, G2 email change and G3 Catalog/Venue runtime schemas. Other operations retain their declared implementation status. See docs/design/g0-http-contracts.md and tests/traceability/g3-catalog-venue.md.';
 const operationIds=new Set();
 function visit(value){if(!value||typeof value!=='object')return;if(value.$ref){assert(value.$ref.startsWith('#/'));let target=spec;for(const part of value.$ref.slice(2).split('/'))target=target?.[part];assert(target,`Missing ${value.$ref}`);}for(const child of Object.values(value))visit(child);}
 visit(spec);

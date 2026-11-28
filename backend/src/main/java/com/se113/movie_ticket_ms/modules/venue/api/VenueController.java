@@ -3,6 +3,8 @@ package com.se113.movie_ticket_ms.modules.venue.api;
 import com.se113.movie_ticket_ms.modules.venue.application.VenueManagement;
 import com.se113.movie_ticket_ms.modules.venue.application.VenueManagement.*;
 import java.util.*;
+import jakarta.servlet.http.HttpServletRequest;
+import com.se113.movie_ticket_ms.shared.api.ApiErrors;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.*;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -35,9 +37,9 @@ public class VenueController {
     public record HallName(UUID cinemaId,String name) {}
     @PutMapping("/admin/halls/{id}") @PreAuthorize("hasRole('ADMIN')")
     public Hall rename(@PathVariable UUID id,@RequestBody HallName input) { return venues.renameHall(id,input.cinemaId(),input.name()); }
-    @ExceptionHandler({Invalid.class,HttpMessageNotReadableException.class})
-    public ResponseEntity<?> invalid(Exception ex) { return ResponseEntity.badRequest().body(Map.of("code","INVALID_VENUE","message",ex instanceof Invalid?ex.getMessage():"Check all required venue fields.")); }
-    @ExceptionHandler(Missing.class) public ResponseEntity<?> missing() { return ResponseEntity.status(404).body(Map.of("code","VENUE_NOT_FOUND","message","Venue or layout not found.")); }
+    @ExceptionHandler({Invalid.class,HttpMessageNotReadableException.class,org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<?> invalid(Exception ex,HttpServletRequest request) { return ApiErrors.response(400,"INVALID_VENUE",ex instanceof Invalid?ex.getMessage():"Check all required venue fields.",request); }
+    @ExceptionHandler(Missing.class) public ResponseEntity<?> missing(HttpServletRequest request) { return ApiErrors.response(404,"VENUE_NOT_FOUND","Venue or layout not found.",request); }
     @ExceptionHandler({Conflict.class,DataAccessException.class})
-    public ResponseEntity<?> conflict(Exception ex) { return ResponseEntity.status(409).body(Map.of("code","VENUE_CONFLICT","message",ex instanceof Conflict?ex.getMessage():"Venue change conflicts with an existing name, hierarchy or permanently locked layout.")); }
+    public ResponseEntity<?> conflict(Exception ex,HttpServletRequest request) { return ApiErrors.response(409,"VENUE_CONFLICT",ex instanceof Conflict?ex.getMessage():"Venue change conflicts with an existing name, hierarchy or permanently locked layout.",request); }
 }

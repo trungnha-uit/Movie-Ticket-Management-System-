@@ -1,4 +1,5 @@
 ﻿import { ClientFunction, RequestLogger, RequestMock, Selector } from 'testcafe';
+import {publicCatalogFixture} from './public-catalog-fixture';
 const base = process.env.FRONTEND_URL || 'http://127.0.0.1:5173';
 const headers = { 'content-type': 'application/json' };
 const admin = { id: 'aaaaaaaa-0000-0000-0000-000000000000', fullName: 'Alex Laurent', email: 'admin@example.test', role: 'ADMIN' };
@@ -19,7 +20,7 @@ const anonymous = RequestMock().onRequestTo(/\/api\/v1\/identity\/me$/).respond(
 const data = RequestMock().onRequestTo(userUrl).respond(users, 200, headers).onRequestTo(bookingsUrl).respond({ items: [booking], total: 1, page: 0, size: 25 }, 200, headers).onRequestTo(reportUrl).respond(reportData, 200, headers);
 const writes = RequestMock().onRequestTo(/\/api\/v1\/identity\/csrf$/).respond({ token: 'test-csrf' }, 200, headers).onRequestTo({ url: updateUrl, method: 'post' }).respond({ status: 'UPDATED' }, 200, headers);
 const changes = RequestLogger(updateUrl, { logRequestBody: true, logRequestHeaders: true });
-fixture('Admin User and Booking workspace').page(base).beforeEach(async t => { await t.resizeWindow(1440, 1000); });
+fixture('Admin User and Booking workspace').page(base).requestHooks(publicCatalogFixture).beforeEach(async t => { await t.resizeWindow(1440, 1000); });
 
 let slowReads = 0;
 const warmRequests = RequestLogger(userUrl);
@@ -70,8 +71,9 @@ test.requestHooks(session(), revokedWarmData, cachedRequests)('A denied refresh 
 
 test.requestHooks(session(), data, writes, changes)('User tab suspends and restores access, with verification and self guards', async t => {
   await t.resizeWindow(1440, 1000).navigateTo(base + '/admin/users')
-    .expect(Selector('h1').innerText).eql('User management').expect(Selector('nav[aria-label="Workspace sections"] a').count).eql(5)
+    .expect(Selector('h1').innerText).eql('User management').expect(Selector('nav[aria-label="Workspace sections"] a').count).eql(6)
     .expect(Selector('nav a[href="/admin/settings"]').innerText).eql('Settings')
+    .expect(Selector('nav a[href="/admin/venues"]').innerText).eql('Venues')
     .expect(Selector('aside a[href^="#"]').exists).notOk().expect(Selector('aside').innerText).contains('Overview')
     .expect(Selector('button[aria-label="Update admin@example.test"]').hasAttribute('disabled')).ok()
     .expect(Selector('button[aria-label="Update pending@example.test"]').hasAttribute('disabled')).ok()

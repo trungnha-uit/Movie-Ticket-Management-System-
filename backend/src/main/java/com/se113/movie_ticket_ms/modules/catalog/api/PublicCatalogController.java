@@ -2,6 +2,8 @@ package com.se113.movie_ticket_ms.modules.catalog.api;
 
 import com.se113.movie_ticket_ms.modules.catalog.application.*;
 import java.util.*;
+import jakarta.servlet.http.HttpServletRequest;
+import com.se113.movie_ticket_ms.shared.api.ApiErrors;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,7 +25,7 @@ public class PublicCatalogController {
     @GetMapping("/genres")
     public List<AdminMovies.Genre> genres() { return catalog.genres(); }
     @ExceptionHandler(AdminMovies.MissingMovie.class)
-    public ResponseEntity<?> missing() { return ResponseEntity.status(404).body(Map.of("code","MOVIE_NOT_FOUND","message","Movie not found.")); }
-    @ExceptionHandler(AdminMovies.InvalidMovie.class)
-    public ResponseEntity<?> invalid(Exception ex) { return ResponseEntity.badRequest().body(Map.of("code","INVALID_CATALOG_QUERY","message",ex.getMessage())); }
+    public ResponseEntity<?> missing(HttpServletRequest request) { return ApiErrors.response(404,"MOVIE_NOT_FOUND","Movie not found.",request); }
+    @ExceptionHandler({AdminMovies.InvalidMovie.class,org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<?> invalid(Exception ex,HttpServletRequest request) { return ApiErrors.response(400,"INVALID_CATALOG_QUERY",ex instanceof AdminMovies.InvalidMovie?ex.getMessage():"Check catalog page, size and Location.",request); }
 }

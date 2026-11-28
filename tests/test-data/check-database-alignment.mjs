@@ -10,7 +10,7 @@ const {PGlite}=await import(pathToFileURL(resolve(engineRoot,'dist/index.js')));
 const {btree_gist}=await import(pathToFileURL(resolve(engineRoot,'dist/contrib/btree_gist.js')));
 const migrationNames=['V1__movie_ticket_schema.sql','V2__account_suspense_status.sql',
   'V3__versioned_settings_and_counter_sales.sql','V4__refunds_and_admission_rights.sql','V5__reporting_and_retention_evidence.sql',
-  'V6__finite_settings_timestamps.sql','V7__email_change_operations.sql'];
+  'V6__finite_settings_timestamps.sql','V7__email_change_operations.sql','V8__catalog_time_and_archived_screening_guards.sql'];
 let db=new PGlite({extensions:{btree_gist}});
 const results=[];
 const one=async(sql,args=[]) => (await db.query(sql,args)).rows[0];
@@ -77,6 +77,14 @@ async function readSql(name){return readFile('backend/src/main/resources/db/migr
 try {
   for(const name of migrationNames) await check('apply '+name,async()=>db.exec(await readSql(name)));
   const f=await fixture();
+  await check('G3 archived Movie rejects new REMOVED Showtime without Hall side effects',async()=>{
+    const movie=(await one(`insert into movie_app.movies(slug,title,description,duration_minutes,age_rating,poster_url,status)
+      values('g3-archived','Archived','Synthetic',60,'P','fixture://poster','ARCHIVED') returning id`)).id;
+    const before=await one('select count(*)::int n from movie_app.showtimes');
+    await rejects(`insert into movie_app.showtimes(movie_id,hall_id,starts_at,base_price,status)
+      values($1,$2,clock_timestamp()+interval '10 days',100,'REMOVED')`,[movie,f.hall],/Archived Movie/);
+    assert.deepEqual(await one('select count(*)::int n from movie_app.showtimes'),before);
+  });
   await check('initial settings 10/10/15/180',async()=>{
     const row=await one('SELECT max_seats::int a,m_seat_holds::int b,m_movie_gap::int c,m_refund::int d FROM movie_app.system_setting_versions WHERE id=1');
     assert.deepEqual(row,{a:10,b:10,c:15,d:180});

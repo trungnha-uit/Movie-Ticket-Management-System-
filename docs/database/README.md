@@ -1,3 +1,13 @@
+G3 update 2026-11-28: **V8** tightens existing Catalog/Scheduling guards without
+changing application rows or adding tables. Archived Movies reject every newly
+inserted Showtime, including REMOVED. Archive/duration checks use current server
+time rather than transaction-start time, preserving past screening timing when
+a transaction crosses Showtime start. V1-V7 remain unchanged. The generated empty
+target includes V1-V8 and 43 RLS-enabled tables. An inspected V7 installation gets
+V8 only; installed V3-V5 bundles still need V6, V7, then V8 after backup/rehearsal.
+V8 is **not deployed live** by G3. See [G3 contract](../design/g3-catalog-venue.md).
+Earlier status paragraphs retain their original delivery context.
+
 G2 update 2026-11-25: **V7** adds Identity-owned `email_change_operations` with
 actor/key uniqueness and RLS. The generated empty target includes V1-V7, 43 tables.
 Installed V3-V5 bundles require V6 then V7 after inspection/backup/rehearsal; installed

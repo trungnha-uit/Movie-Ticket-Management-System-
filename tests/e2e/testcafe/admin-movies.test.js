@@ -1,5 +1,6 @@
 import { ClientFunction, RequestLogger, RequestMock, Selector } from 'testcafe';
 import { resolve } from 'node:path';
+import {publicCatalogFixture} from './public-catalog-fixture';
 
 const base = process.env.FRONTEND_URL || 'http://127.0.0.1:5173';
 const headers = { 'content-type': 'application/json' };
@@ -30,7 +31,7 @@ const posterEndpoint = /\/api\/v1\/admin\/movies\/posters$/;
 const posterUrl = 'https://storage.example.test/storage/v1/object/public/movie-posters/test.png';
 const posterFile = resolve('frontend/public/images/chronicles-of-dust.png');
 const posterImage = RequestMock().onRequestTo(posterUrl).respond(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV1sAAAAASUVORK5CYII=', 'base64'), 200, { 'content-type': 'image/png' });
-fixture('Admin Movie catalog').page(base).beforeEach(() => { rows = []; requests.clear(); });
+fixture('Admin Movie catalog').page(base).requestHooks(publicCatalogFixture).beforeEach(() => { rows = []; requests.clear(); });
 
 test.requestHooks(session(), reports, api)('Add movie dialog shows all borders and keeps fields inside the panel', async t => {
   await t.resizeWindow(1440, 1050).navigateTo(base + '/admin/movies')

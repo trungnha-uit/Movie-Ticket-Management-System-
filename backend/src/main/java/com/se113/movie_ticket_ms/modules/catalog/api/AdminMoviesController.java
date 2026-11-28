@@ -1,7 +1,8 @@
 package com.se113.movie_ticket_ms.modules.catalog.api;
 
 import com.se113.movie_ticket_ms.modules.catalog.application.AdminMovies;
-import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
+import com.se113.movie_ticket_ms.shared.api.ApiErrors;
 import java.util.UUID;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
@@ -35,16 +36,16 @@ public class AdminMoviesController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(movies.archive(id));
     }
     @ExceptionHandler(AdminMovies.MissingMovie.class)
-    public ResponseEntity<?> missing() {
-        return ResponseEntity.status(404).body(Map.of("code", "MOVIE_NOT_FOUND", "message", "Movie not found."));
+    public ResponseEntity<?> missing(HttpServletRequest request) {
+        return ApiErrors.response(404,"MOVIE_NOT_FOUND","Movie not found.",request);
     }
-    @ExceptionHandler({AdminMovies.InvalidMovie.class, HttpMessageNotReadableException.class})
-    public ResponseEntity<?> invalid(Exception ex) {
+    @ExceptionHandler({AdminMovies.InvalidMovie.class, HttpMessageNotReadableException.class, org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<?> invalid(Exception ex,HttpServletRequest request) {
         String message = ex instanceof AdminMovies.InvalidMovie ? ex.getMessage() : "Check the submitted movie information and date.";
-        return ResponseEntity.badRequest().body(Map.of("code", "INVALID_MOVIE", "message", message));
+        return ApiErrors.response(400,"INVALID_MOVIE",message,request);
     }
     @ExceptionHandler({DataAccessException.class, AdminMovies.MovieConflict.class})
-    public ResponseEntity<?> conflict() {
-        return ResponseEntity.status(409).body(Map.of("code", "MOVIE_CONFLICT", "message", "Movie change conflicts with its slug, future schedule or existing purchases. Check screenings and try again."));
+    public ResponseEntity<?> conflict(HttpServletRequest request) {
+        return ApiErrors.response(409,"MOVIE_CONFLICT","Movie change conflicts with its slug, future schedule or existing purchases. Check screenings and try again.",request);
     }
 }

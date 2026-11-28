@@ -1,4 +1,5 @@
 import { Route, Routes, useLocation } from "react-router-dom";
+import { lazy, Suspense } from "react";
 import Page from "../cinema-discovery";
 import MovieShowtime from "../movie-showtime";
 import MovieList from "../features/catalog/movie-list";
@@ -12,9 +13,10 @@ import { AdminOverviewPanel } from "../features/admin/admin-dashboard";
 import { AdminUsersPanel, AdminBookingsPanel } from "../features/admin/admin-workspace";
 import AdminMoviesPanel from "../features/admin/admin-movies";
 import AdminSettings from "../features/admin/admin-settings";
-import AdminVenues from "../features/admin/admin-venues";
 import ErrorPage from "../shared/error-page";
 import PageErrorBoundary from "../shared/page-error-boundary";
+
+const AdminVenues = lazy(() => import("../features/admin/admin-venues"));
 
 export default function AppRoutes() {
 	const location = useLocation();
@@ -34,7 +36,7 @@ export default function AppRoutes() {
 				<Route path="bookings" element={<AdminBookingsPanel />} />
 				<Route path="movies" element={<AdminMoviesPanel />} />
 				<Route path="settings" element={<AdminSettings />} />
-				<Route path="venues" element={<AdminVenues />} />
+				<Route path="venues" element={<Suspense fallback={<p role="status">Loading venues...</p>}><AdminVenues /></Suspense>} />
 			</Route>
 			<Route element={<AuthLayout />}>
 				<Route path="login" element={<AuthPage key="login" mode="login" />} />

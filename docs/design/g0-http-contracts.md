@@ -1,9 +1,11 @@
 # G0 HTTP contract baseline
 
-G3 runtime revisions are documented in [Catalog/Venue](g3-catalog-venue.md):
-complete Movie PUT, bodyless naturally idempotent archive, and bounded offset
-catalog pagination supersede the corresponding proposed G0 request shapes.
-The generated G0 document remains a design artifact for pending work packages.
+G3 runtime revisions are documented in [Catalog/Venue](g3-catalog-venue.md) and
+reflected in generated OpenAPI as `implemented-g3`: complete Movie PUT, bodyless
+naturally idempotent archive, bounded offset catalog pagination, and concrete
+Venue arrays/field names. G3 error envelopes include correlation IDs and no-store.
+Other operations retain their implementation status and gates; this generated
+document does not claim runtime introspection or implementation of pending packages.
 
 2026-11-18 design, [OpenAPI 3.0.3 JSON](../api/g0-openapi.json), generated from
 [contract source](../../tests/test-data/build-g0-openapi.mjs).
@@ -75,9 +77,9 @@ must not silently close only part of an all-Cinema selection.
   No public endpoint accepts “verified refund success”; completion is internal.
 - G11 archive retrieval depends on selected operator/storage/key recovery and
   verified full-group archive/restore. No public backup/restore/purge endpoint.
-- G3 richer Movie metadata and venue editing fields must retain existing validated
-  create contracts when implemented; the new target records describe the minimum
-  cross-workflow fields. Missing detailed case families remain explicit in mapping.
+- G3 retains validated Movie create metadata and adds concrete venue editing fields.
+  Runtime shapes/statuses and [G3 cases](../../tests/test-cases/g3-catalog-venue.md)
+  now replace the earlier minimum target records and missing-case placeholders.
 
 G0 verification checks design/schema consistency only. API authorization, state,
 replay, rollback, boundary, provider and TestCafe acceptance belong to G1–G11;

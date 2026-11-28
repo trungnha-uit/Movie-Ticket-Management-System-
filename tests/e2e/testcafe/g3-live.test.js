@@ -72,3 +72,33 @@ test('Admin configures Location, Cinema and Hall with exact predefined seats',as
   .expect(Selector('li').withText(hall+' renamed').exists).ok()
   .takeScreenshot('g3-venue-real-backend.png');
 });
+
+test('Cinema zero offsets persist and a Hall stays locked after its last Showtime is deleted',async t=>{
+ await t.navigateTo(base+'/login?returnTo=%2Fadmin%2Fvenues')
+  .typeText(Selector('input[type="email"]'),'g3-browser-admin@example.test')
+  .typeText(Selector('input[type="password"]'),'G3BrowserTests2026!')
+  .click(Selector('button[type="submit"]'))
+  .expect(Selector('h1').innerText).eql('Venue management');
+ await t.click(Selector('#venue-existing-hall')).click(Selector('#venue-existing-hall option').withText('G3 lifetime-locked Hall'))
+  .expect(Selector('#venue-replacement-layout').hasAttribute('disabled')).ok()
+  .expect(Selector('#layout-form button').withExactText('Assign layout').hasAttribute('disabled')).ok()
+  .expect(Selector('#layout-form [role="status"]').innerText).contains('permanently locked');
+ const cinemaRow=Selector('section').withText('Cinemas').find('li').withText('G3 locked Cinema');
+ await t.click(cinemaRow.find('button').withExactText('Edit'))
+  .expect(Selector('#venue-opens').value).eql('0').expect(Selector('#venue-closes').value).eql('0')
+  .typeText(Selector('#venue-opens'),'45',{replace:true}).typeText(Selector('#venue-closes'),'0',{replace:true})
+  .click(Selector('#cinema-form button').withExactText('Save Cinema'))
+  .expect(cinemaRow.innerText).contains('45 min before / 0 min after');
+ const outcome=await ClientFunction(()=>Promise.all([
+  fetch('/api/v1/admin/venues').then(r=>r.json()),fetch('/api/v1/identity/csrf').then(r=>r.json()),
+ ]).then(([data,csrf])=>{
+  const hall=data.halls.find(h=>h.name==='G3 lifetime-locked Hall');
+  return fetch(`/api/v1/admin/halls/${hall.id}/layout`,{method:'PUT',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':csrf.token},body:JSON.stringify({cinemaId:hall.cinemaId,layoutId:'ffffffff-ffff-ffff-ffff-ffffffffffff'})})
+   .then(response=>({status:response.status,seats:hall.seatCount,locked:Boolean(hall.layoutLockedAt)}));
+ }))();
+ await t.expect(outcome.status).eql(409).expect(outcome.seats).eql(2).expect(outcome.locked).ok();
+ // Restore this test's Cinema to its explicit zero window for repeatable runs.
+ await t.click(cinemaRow.find('button').withExactText('Edit')).typeText(Selector('#venue-opens'),'0',{replace:true})
+  .click(Selector('#cinema-form button').withExactText('Save Cinema'))
+  .expect(cinemaRow.innerText).contains('0 min before / 0 min after');
+});

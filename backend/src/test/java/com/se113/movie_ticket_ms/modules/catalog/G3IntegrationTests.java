@@ -4,6 +4,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -109,7 +111,11 @@ class G3IntegrationTests {
         mvc.perform(get("/api/v1/movies?size=101")).andExpect(status().isBadRequest());
         mvc.perform(post("/api/v1/admin/movies/"+id+"/archive").with(user("admin").roles("ADMIN")).with(csrf())).andExpect(status().isOk());
         mvc.perform(get("/api/v1/movies/"+id)).andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/movies/unknown-movie")).andExpect(status().isNotFound());
+        String requestId="11111111-1111-1111-1111-111111111111";
+        mvc.perform(get("/api/v1/movies/unknown-movie").header("X-Request-ID",requestId)).andExpect(status().isNotFound())
+            .andExpect(header().string("X-Request-ID",requestId)).andExpect(header().string("Cache-Control","no-store"))
+            .andExpect(jsonPath("$.requestId").value(requestId));
+        mvc.perform(get("/api/v1/movies").param("page","bad")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_CATALOG_QUERY"));
         mvc.perform(get("/api/v1/movies?search=Public")).andExpect(jsonPath("$.total").value(0));
     }
     tools.jackson.databind.JsonNode body(org.springframework.test.web.servlet.MvcResult result) throws Exception {
@@ -163,6 +169,55 @@ class G3IntegrationTests {
         assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.locations",Integer.class));
         create("halls","{\"cinemaId\":\""+UUID.randomUUID()+"\",\"layoutId\":\""+UUID.randomUUID()+"\",\"name\":\"Missing\"}",404);
         assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.halls",Integer.class));
+    }
+    @ParameterizedTest @ValueSource(strings={"null","-1","0.5","2147483648"})
+    void invalidCinemaOffsetsNeverCreateOrPartiallyUpdate(String invalid) throws Exception {
+        UUID cinema=jdbc.queryForObject("select id from movie_app.cinemas",UUID.class);
+        UUID location=jdbc.queryForObject("select location_id from movie_app.cinemas where id=?",UUID.class,cinema);
+        var before=jdbc.queryForMap("select * from movie_app.cinemas where id=?",cinema);
+        for(boolean opening:List.of(true,false)) {
+            String input="""
+                {"locationId":"%s","name":"Must rollback","address":"Must rollback","opensBeforeMinutes":%s,"closesAfterMinutes":%s}
+                """.formatted(location,opening?invalid:"30",opening?"15":invalid);
+            create("cinemas",input,400);
+            mvc.perform(put("/api/v1/admin/cinemas/"+cinema).with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json").content(input)).andExpect(status().isBadRequest());
+            assertEquals(before,jdbc.queryForMap("select * from movie_app.cinemas where id=?",cinema));
+        }
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.cinemas",Integer.class));
+    }
+    @Test void offsetsAreRequiredPerCinemaAllowZeroAndRemainEditableAfterLayoutLock() throws Exception {
+        UUID original=jdbc.queryForObject("select id from movie_app.cinemas",UUID.class);
+        UUID location=jdbc.queryForObject("select location_id from movie_app.cinemas where id=?",UUID.class,original);
+        create("cinemas","{\"locationId\":\""+location+"\",\"name\":\"Missing\",\"address\":\"Test\"}",400);
+        String input="""
+            {"locationId":"%s","name":"Zero window","address":"Synthetic","opensBeforeMinutes":0,"closesAfterMinutes":0}
+            """.formatted(location);
+        UUID cinema=UUID.fromString(body(create("cinemas",input,201)).get("id").asText());
+        UUID template=jdbc.queryForObject("select seat_layout_id from movie_app.halls where id=?",UUID.class,hall);
+        UUID otherHall=UUID.fromString(body(create("halls","{\"cinemaId\":\""+cinema+"\",\"layoutId\":\""+template+"\",\"name\":\"Zero Hall\"}",201)).get("id").asText());
+        jdbc.update("insert into movie_app.showtimes(movie_id,hall_id,starts_at,base_price,status) values (?,?,now()+interval '1 day',100,'DRAFT')",movie,otherHall);
+        mvc.perform(put("/api/v1/admin/cinemas/"+cinema).with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json")
+            .content(input.replace("\"closesAfterMinutes\":0","\"closesAfterMinutes\":2147483647"))).andExpect(status().isOk());
+        var reader=new com.se113.movie_ticket_ms.modules.venue.application.TicketVenues(new com.se113.movie_ticket_ms.modules.venue.infrastructure.TicketVenueRepository(jdbc));
+        assertEquals(0,reader.forHall(otherHall).opensBeforeMinutes());assertEquals(2147483647,reader.forHall(otherHall).closesAfterMinutes());
+        assertEquals(60,reader.forHall(hall).opensBeforeMinutes());assertEquals(60,reader.forHall(hall).closesAfterMinutes());
+        assertThrows(Exception.class,()->reader.forHall(UUID.randomUUID()));
+        assertThrows(Exception.class,()->jdbc.update("update movie_app.cinemas set check_in_opens_before_minutes=null where id=?",cinema));
+        assertThrows(Exception.class,()->jdbc.update("update movie_app.cinemas set check_in_closes_after_minutes=-1 where id=?",cinema));
+    }
+    @Test void layoutApiRejectsAfterDeletingLastDraftAndSameLayoutReplayPreservesSeatIds() throws Exception {
+        UUID cinema=jdbc.queryForObject("select cinema_id from movie_app.halls where id=?",UUID.class,hall);
+        UUID template=layout("Lifetime template",2),replacement=layout("Replacement template",3);
+        UUID room=UUID.fromString(body(create("halls","{\"cinemaId\":\""+cinema+"\",\"layoutId\":\""+template+"\",\"name\":\"Lifetime Hall\"}",201)).get("id").asText());
+        var seats=jdbc.queryForList("select id from movie_app.seats where hall_id=? order by id",room);
+        UUID draft=jdbc.queryForObject("insert into movie_app.showtimes(movie_id,hall_id,starts_at,base_price,status) values (?,?,now()+interval '1 day',100,'DRAFT') returning id",UUID.class,movie,room);
+        jdbc.update("update movie_app.showtimes set status='REMOVED' where id=?",draft);
+        jdbc.update("delete from movie_app.showtimes where id=?",draft);
+        mvc.perform(put("/api/v1/admin/halls/"+room+"/layout").with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json")
+            .content("{\"cinemaId\":\""+cinema+"\",\"layoutId\":\""+replacement+"\"}")).andExpect(status().isConflict());
+        mvc.perform(put("/api/v1/admin/halls/"+room+"/layout").with(user("admin").roles("ADMIN")).with(csrf()).contentType("application/json")
+            .content("{\"cinemaId\":\""+cinema+"\",\"layoutId\":\""+template+"\"}")).andExpect(status().isOk());
+        assertEquals(seats,jdbc.queryForList("select id from movie_app.seats where hall_id=? order by id",room));
     }
 }
 
