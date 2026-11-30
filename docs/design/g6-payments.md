@@ -110,3 +110,23 @@ keyset-scanning 100 unresolved Attempts per sweep with wraparound. Each external
 query is outside a local transaction; local application serializes by Booking.
 Failures remain durable work for the next sweep/restart. Configure
 `payment.reconciliation.enabled/interval-ms/initial-delay-ms` to operate it.
+
+## Late capture and system reversal
+
+An expired HELD purchase first releases its own allocation under the same locks;
+fulfillment then requires every original physical seat AVAILABLE and the captured
+screening revision still published/unchanged. Any other HELD or BOOKED seat fails
+the whole acquisition. Confirmed purchases never change identity or lose their
+Ticket due to a second Attempt's late capture; that extra capture gets its own
+system reversal. A purchase already resolving/reversed is never fulfilled later.
+
+Unfulfillable capture commits its verified collection and durable unique REFUND
+intent, using REVERSAL_PENDING for an unconfirmed Booking. Dispatch claims that
+intent once before provider I/O. UNKNOWN/PENDING queries the same refund reference
+or (fake only) operation key; it never submits a new refund. SePay's unsupported
+refund stays UNKNOWN with audit for operator/provider investigation; this does not
+invent manual-completion authority. A PayPal lost create/refund response without
+provider reference likewise needs recovery of the same operation, not a fresh key.
+Verified refund completion records evidence/original-VND refund fact and marks an
+unfulfilled purchase REVERSED atomically. V13 corrects full-system-refund VND
+accounting to the original collection, avoiding inverse-FX rounding drift.

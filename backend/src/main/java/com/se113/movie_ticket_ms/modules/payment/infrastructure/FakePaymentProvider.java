@@ -19,6 +19,10 @@ public final class FakePaymentProvider implements PaymentProvider {
     public Checkout create(Order order){return ProviderHttp.JSON.convertValue(call("POST","/orders",order),Checkout.class);}
     public Evidence query(Order order){return ProviderHttp.JSON.convertValue(call("GET","/orders/"+order.attemptId(),null),Evidence.class);}
     public Evidence cancel(Order order){return ProviderHttp.JSON.convertValue(call("POST","/orders/"+order.attemptId()+"/cancel",order),Evidence.class);}
-    public Reversal refund(Order order,UUID key){return ProviderHttp.JSON.convertValue(call("POST","/refunds/"+key,order),Reversal.class);}
-    public Reversal queryRefund(Order order,String reference){return ProviderHttp.JSON.convertValue(call("GET","/refunds/"+reference,null),Reversal.class);}
+    public Reversal refund(Order order,UUID key){return reversal(order,call("POST","/refunds/"+key,order));}
+    public Reversal queryRefund(Order order,String reference){return reversal(order,call("GET","/refunds/"+reference,null));}
+    private Reversal reversal(Order order,tools.jackson.databind.JsonNode result){
+        if(new java.math.BigDecimal(result.path("amount").asText()).compareTo(order.amount())!=0||!order.currency().equals(result.path("currency").asText()))throw new ProviderHttp.Uncertain();
+        return new Reversal(result.path("status").asText(),result.path("reference").asText(null),result.path("occurredAt").isNull()?null:java.time.Instant.parse(result.path("occurredAt").asText()));
+    }
 }

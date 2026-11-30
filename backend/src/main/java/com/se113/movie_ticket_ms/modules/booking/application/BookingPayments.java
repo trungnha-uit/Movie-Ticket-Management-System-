@@ -35,6 +35,7 @@ public class BookingPayments {
     }
     public void reconcile(UUID id){
         var attempt=payments.get(id);
+        if(attempt.status().equals("SUCCESS")){resolveReversal(id);return;}
         if(attempt.dispatchStartedAt()==null){dispatch(attempt);attempt=payments.get(id);}
         final var queried=attempt;
         PaymentProvider.Evidence evidence;
@@ -63,10 +64,33 @@ public class BookingPayments {
                     purchases.end(hold,result.status().equals("CANCELLED")?"CANCELLED":"EXPIRED");
                 return;
             }
-            if(hold.status().equals("CONFIRMED")&&current.status().equals("SUCCESS"))return;
-            if(!purchases.confirm(hold))return; // Late-result resolution is added by G6.6.
+            if(current.status().equals("SUCCESS"))return;
             payments.captured(current,verified,cinema(hold));
-            issue(hold);
+            if(purchases.confirm(hold))issue(hold);
+            else{
+                purchases.resolution(hold,"REVERSAL_PENDING");payments.requireReversal(payments.get(id));
+            }
+        });
+        resolveReversal(id);
+    }
+    private void resolveReversal(UUID id){
+        var a=payments.get(id);var pending=payments.reversal(id);
+        if(pending.isEmpty()||pending.get().status().equals("SUCCESS"))return;
+        var reversal=pending.get();PaymentProvider.Reversal result;
+        boolean claimed=Boolean.TRUE.equals(tx.execute(s->{purchases.lock(a.bookingId());return payments.claimReversal(reversal.id());}));
+        try{
+            var provider=providers.get(a.provider(),a.environment());
+            if(!provider.capabilities().refund())result=new PaymentProvider.Reversal("UNKNOWN",null,null);
+            else if(claimed)result=provider.refund(a.order(),reversal.key());
+            else if(provider.capabilities().queryRefund()&&(reversal.reference()!=null||a.provider().equals("FAKE")))
+                result=provider.queryRefund(a.order(),reversal.reference()==null?reversal.key().toString():reversal.reference());
+            else result=new PaymentProvider.Reversal("UNKNOWN",reversal.reference(),null);
+        }catch(RuntimeException ex){result=new PaymentProvider.Reversal("UNKNOWN",reversal.reference(),null);}
+        var outcome=result;
+        tx.executeWithoutResult(s->{
+            var hold=purchases.lock(a.bookingId());var current=payments.reversal(id).orElseThrow();
+            payments.reversalResult(a,current,outcome,cinema(hold));
+            if(payments.reversal(id).orElseThrow().status().equals("SUCCESS")&&hold.status().equals("REVERSAL_PENDING"))purchases.resolution(hold,"REVERSED");
         });
     }
     private UUID cinema(com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository.Hold hold){

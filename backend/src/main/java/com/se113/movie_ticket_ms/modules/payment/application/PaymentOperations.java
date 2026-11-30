@@ -93,8 +93,9 @@ public class PaymentOperations {
     @Transactional(propagation=Propagation.MANDATORY)
     public void uncertain(UUID id){jdbc.update("update movie_app.payment_attempts set status='UNKNOWN' where id=? and is_active and status in ('CREATED','PENDING','UNKNOWN')",id);}
     public List<UUID> unresolved(UUID after){return jdbc.query("""
-        select id from movie_app.payment_attempts where status in ('CREATED','PENDING','UNKNOWN')
-        and (cast(? as uuid) is null or id>cast(? as uuid)) order by id limit 100
+        select p.id from movie_app.payment_attempts p where
+        (status in ('CREATED','PENDING','UNKNOWN') or exists(select 1 from movie_app.payment_reversals r where r.payment_attempt_id=p.id and r.refund_request_id is null and r.status in ('REQUESTED','PENDING','UNKNOWN')))
+        and (cast(? as uuid) is null or p.id>cast(? as uuid)) order by p.id limit 100
         """,(r,n)->r.getObject(1,UUID.class),after,after);}
     public boolean otherUnresolved(UUID booking,UUID except){return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from movie_app.payment_attempts where booking_id=? and id<>? and status in ('CREATED','PENDING','UNKNOWN','SUCCESS'))",Boolean.class,booking,except));}
     @Transactional(propagation=Propagation.MANDATORY)
@@ -114,5 +115,34 @@ public class PaymentOperations {
             values(?,?,'COLLECTION',?,?,?,?,?,?,clock_timestamp())
             on conflict (payment_attempt_id) where kind='COLLECTION' do nothing
             """,a.bookingId(),cinema,a.id(),verified.eventId(),a.amount(),a.method(),a.environment(),Timestamp.from(e.occurredAt()));
+    }
+    public record SystemReversal(UUID id,UUID key,String status,String reference) {}
+    public Optional<SystemReversal> reversal(UUID attempt){return jdbc.query("select id,idempotency_key,status,provider_reference from movie_app.payment_reversals where payment_attempt_id=? and refund_request_id is null and operation_type='REFUND'",
+        (r,n)->new SystemReversal(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4)),attempt).stream().findFirst();}
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void requireReversal(Attempt a){
+        jdbc.update("""
+            insert into movie_app.payment_reversals(payment_attempt_id,operation_type,reason,amount,currency)
+            values(?,'REFUND','Verified capture cannot fulfill original purchase',?,?)
+            on conflict(payment_attempt_id,operation_type) where refund_request_id is null do nothing
+            """,a.id(),a.providerAmount(),a.providerCurrency());
+    }
+    @Transactional(propagation=Propagation.MANDATORY)
+    public boolean claimReversal(UUID id){return jdbc.update("update movie_app.payment_reversals set status='PENDING',retry_count=retry_count+1 where id=? and status='REQUESTED'",id)==1;}
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void reversalResult(Attempt a,SystemReversal reversal,PaymentProvider.Reversal result,UUID cinema){
+        if(reversal.status().equals("SUCCESS"))return;
+        String status=Set.of("SUCCESS","PENDING","UNKNOWN").contains(result.status())?result.status():"UNKNOWN";
+        if(status.equals("SUCCESS")&&(result.reference()==null||result.reference().isBlank()||result.occurredAt()==null))status="UNKNOWN";
+        if(status.equals("SUCCESS")){
+            jdbc.update("""
+                update movie_app.payment_reversals set status='SUCCESS',provider_reference=?,verified_at=clock_timestamp(),provider_occurred_at=?,
+                    verification_evidence=cast(? as jsonb),last_error=null where id=?
+                """,result.reference(),Timestamp.from(result.occurredAt()),json.writeValueAsString(Map.of("provider",a.provider(),"environment",a.environment(),"operation_key",reversal.key(),"reference",result.reference())),reversal.id());
+            jdbc.update("""
+                insert into movie_app.financial_events(booking_id,cinema_id,kind,payment_attempt_id,reversal_id,amount_vnd,payment_method,environment,occurred_at,verified_at)
+                values(?,?,'REFUND',?,?,?,?,?,?,clock_timestamp()) on conflict(reversal_id) do nothing
+                """,a.bookingId(),cinema,a.id(),reversal.id(),a.amount(),a.method(),a.environment(),Timestamp.from(result.occurredAt()));
+        }else jdbc.update("update movie_app.payment_reversals set status=?,provider_reference=coalesce(provider_reference,?),last_error='Provider reversal requires reconciliation' where id=?",status,result.reference(),reversal.id());
     }
 }

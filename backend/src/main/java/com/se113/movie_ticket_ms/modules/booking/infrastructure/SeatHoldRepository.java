@@ -41,6 +41,12 @@ public class SeatHoldRepository {
         jdbc.update("update movie_app.bookings set status='CONFIRMED',confirmed_at=clock_timestamp() where id=:id",Map.of("id",hold.id()));
         jdbc.update("update movie_app.showtime_seats set state='BOOKED',booking_id=:id,hold_expires_at=null where showtime_id=:showtime and seat_id in (:seats)",Map.of("id",hold.id(),"showtime",hold.showtimeId(),"seats",hold.seatIds()));
     }
+    public void resolution(Hold hold,String status){
+        if(hold.status().equals("CONFIRMED"))return;
+        lockSeats(hold.showtimeId(),hold.seatIds());
+        jdbc.update("update movie_app.bookings set status=:status where id=:id and status<>'CONFIRMED'",Map.of("id",hold.id(),"status",status));
+        jdbc.update("update movie_app.showtime_seats set state='AVAILABLE',booking_id=null,hold_expires_at=null where booking_id=:id and state='HELD'",Map.of("id",hold.id()));
+    }
     public boolean owns(UUID actor,UUID id){return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from movie_app.bookings where id=:id and customer_id=:actor and channel='ONLINE')",Map.of("id",id,"actor",actor),Boolean.class));}
     public List<Allocation> lockSeats(UUID showtime,List<UUID> seats){
         return jdbc.query("select seat_id,state,booking_id from movie_app.showtime_seats where showtime_id=:id and seat_id in (:seats) order by seat_id for update",

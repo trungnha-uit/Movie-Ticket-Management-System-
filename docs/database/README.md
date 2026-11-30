@@ -1,3 +1,7 @@
+G6 item 6, 2026-11-30: **V13** preserves original VND for a full system reversal
+despite provider-currency rounding. It changes no existing financial facts; apply
+after V12 inspection/rehearsal. Empty targets include V1–V13; no live rollout.
+
 G6 item 2, 2026-11-30: **V12** adds durable dispatch/checkout evidence and
 write-once provider references to Payment Attempts. Apply only after V11 inspection,
 backup and rehearsal; V1–V11 are preserved. The generated empty target includes

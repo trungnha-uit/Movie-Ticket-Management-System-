@@ -26,6 +26,9 @@ class G6IntegrationTests {
     static final Map<UUID,PaymentProvider.Order> orders=new ConcurrentHashMap<>();
     static final Map<UUID,PaymentProvider.Evidence> outcomes=new ConcurrentHashMap<>();
     static final AtomicInteger creates=new AtomicInteger();
+    static final AtomicInteger refunds=new AtomicInteger();
+    static final Map<String,Map<String,Object>> refunded=new ConcurrentHashMap<>();
+    static volatile boolean loseRefundResponse;
     static final com.sun.net.httpserver.HttpServer provider;
     static {
         try{
@@ -33,7 +36,17 @@ class G6IntegrationTests {
             provider.createContext("/",exchange->{
                 if(!"Bearer fixture-secret".equals(exchange.getRequestHeaders().getFirst("Authorization"))){exchange.sendResponseHeaders(401,-1);exchange.close();return;}
                 String path=exchange.getRequestURI().getPath();Object response;
-                if(path.equals("/orders")){
+                if(path.startsWith("/refunds/")){
+                    String key=path.split("/")[2];
+                    if(exchange.getRequestMethod().equals("POST")){
+                        refunds.incrementAndGet();var order=JSON.readValue(new String(exchange.getRequestBody().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8),PaymentProvider.Order.class);
+                        refunded.putIfAbsent(key,Map.of("status","SUCCESS","reference",key,"occurredAt",java.time.Instant.now(),"amount",order.amount(),"currency",order.currency()));
+                    }
+                    response=refunded.get(key);
+                    if(loseRefundResponse&&exchange.getRequestMethod().equals("POST")){
+                        var uncertain=new HashMap<>(refunded.get(key));uncertain.put("status","UNKNOWN");uncertain.remove("occurredAt");response=uncertain;
+                    }
+                }else if(path.equals("/orders")){
                     var order=JSON.readValue(new String(exchange.getRequestBody().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8),PaymentProvider.Order.class);
                     creates.incrementAndGet();orders.putIfAbsent(order.attemptId(),order);
                     response=new PaymentProvider.Checkout(order.attemptId().toString(),null,null);
@@ -70,9 +83,11 @@ class G6IntegrationTests {
         if(Boolean.FALSE.equals(jdbc.queryForObject("select exists(select 1 from pg_namespace where nspname='movie_app')",Boolean.class))){
             try(var paths=Files.list(Path.of("src/main/resources/db/migration"))){for(var p:paths.filter(p->p.toString().endsWith(".sql")).sorted(Comparator.comparingInt(p->Integer.parseInt(p.getFileName().toString().split("__")[0].substring(1)))).toList())jdbc.execute(Files.readString(p));}
         }
+        else if(!jdbc.queryForObject("select pg_get_functiondef('movie_app.guard_financial_source()'::regprocedure)",String.class).contains("ELSIF v.amount=p.provider_amount"))
+            jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V13__original_vnd_system_reversal.sql")));
     }
     @BeforeEach void fixture(){
-        creates.set(0);orders.clear();outcomes.clear();
+        creates.set(0);refunds.set(0);orders.clear();outcomes.clear();refunded.clear();loseRefundResponse=false;
         jdbc.execute("truncate movie_app.users,movie_app.movies,movie_app.locations,movie_app.seat_layouts cascade");
         jdbc.execute("with v as (insert into movie_app.system_setting_versions(max_seats,m_seat_holds,m_movie_gap,m_refund,source) values(10,10,15,180,'INITIAL_OWNER_POLICY') returning id) insert into movie_app.current_system_settings select true,id from v");
         actor=customer("buyer");
@@ -168,6 +183,67 @@ class G6IntegrationTests {
         }
         assertEquals(0,jdbc.queryForObject("select count(*) from movie_app.tickets",Integer.class));
         assertEquals(0,jdbc.queryForObject("select count(*) from movie_app.payment_reversals",Integer.class));
+    }
+    PaymentOperations.Attempt releasedAttempt(){
+        UUID booking=hold();var a=payments.start(actor,booking,UUID.randomUUID(),"FAKE");age(booking);payments.reconcile(a.id());
+        assertEquals("CANCELLED",holds.read(actor,booking).hold().status());return a;
+    }
+    @Test void lateSuccessReacquiresAllAvailableSeats(){
+        var a=releasedAttempt();outcomes.put(a.id(),evidence(a,"SUCCESS"));payments.reconcile(a.id());
+        assertEquals("CONFIRMED",holds.read(actor,a.bookingId()).hold().status());assertEquals(0,refunds.get());
+        assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.showtime_seats where state='BOOKED'",Integer.class));
+    }
+    @Test void lateSuccessNeverStealsAnotherHoldAndUnknownReversalQueriesSameOperation(){
+        var a=releasedAttempt();UUID other=customer("other-buyer");
+        var second=holds.confirm(other,UUID.randomUUID(),new SeatHolds.Selection(showtime,List.of(seats.getFirst())));
+        loseRefundResponse=true;outcomes.put(a.id(),evidence(a,"SUCCESS"));payments.reconcile(a.id());
+        assertEquals("REVERSAL_PENDING",holds.read(actor,a.bookingId()).hold().status());assertEquals(1,refunds.get());
+        assertEquals(0,jdbc.queryForObject("select count(*) from movie_app.tickets",Integer.class));
+        var before=operations.reversal(a.id()).orElseThrow();assertEquals("UNKNOWN",before.status());
+        payments.reconcile(a.id());payments.reconcile(a.id());
+        assertEquals(1,refunds.get());assertEquals(before.key(),operations.reversal(a.id()).orElseThrow().key());
+        assertEquals("REVERSED",holds.read(actor,a.bookingId()).hold().status());
+        assertEquals(second.id(),jdbc.queryForObject("select booking_id from movie_app.showtime_seats where seat_id=? and showtime_id=?",UUID.class,seats.getFirst(),showtime));
+        assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.financial_events",Integer.class));
+    }
+    @Test void lateSuccessCannotReplaceAmendedCapturedScreening(){
+        var a=releasedAttempt();jdbc.update("update movie_app.showtimes set starts_at=starts_at+interval '1 hour',ends_at=ends_at+interval '1 hour' where id=?",showtime);
+        outcomes.put(a.id(),evidence(a,"SUCCESS"));payments.reconcile(a.id());
+        assertEquals("REVERSED",holds.read(actor,a.bookingId()).hold().status());assertEquals(1,refunds.get());
+        assertEquals(0,jdbc.queryForObject("select count(*) from movie_app.tickets",Integer.class));
+    }
+    @Test void lateSuccessNeverStealsBookedSeatsOrDuplicatesAnotherTicket(){
+        var a=releasedAttempt();UUID other=customer("paid-other");var second=holds.confirm(other,UUID.randomUUID(),new SeatHolds.Selection(showtime,seats));
+        var paid=payments.start(other,second.id(),UUID.randomUUID(),"FAKE");outcomes.put(paid.id(),evidence(paid,"SUCCESS"));payments.reconcile(paid.id());
+        outcomes.put(a.id(),evidence(a,"SUCCESS"));payments.reconcile(a.id());payments.reconcile(a.id());
+        assertEquals("REVERSED",holds.read(actor,a.bookingId()).hold().status());assertEquals(1,refunds.get());
+        assertEquals(second.id(),jdbc.queryForObject("select booking_id from movie_app.tickets",UUID.class));
+        assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.showtime_seats where state='BOOKED' and booking_id=?",Integer.class,second.id()));
+    }
+    @Test void completeForeignCurrencyReversalKeepsOriginalVndDespiteRounding(){
+        UUID booking=hold();var tx=new org.springframework.transaction.support.TransactionTemplate(manager);
+        tx.executeWithoutResult(s->{
+            var h=purchaseContract.lock(booking);var quote=new PaymentProvider.Quote("PAYPAL","SANDBOX","CARD",new java.math.BigDecimal("9.99"),"USD",new java.math.BigDecimal("0.00003997"),"fixture",java.time.Instant.now());
+            var a=operations.create(booking,UUID.randomUUID(),new java.math.BigDecimal(h.total()),"VND",quote);
+            operations.checkout(a.id(),new PaymentProvider.Checkout("sandbox-order",null,null));a=operations.get(a.id());
+            var e=new PaymentProvider.Evidence("fx-capture",a.id(),booking,"sandbox-order","fx-capture",quote.amount(),"USD","SANDBOX","SUCCESS",java.time.Instant.now());
+            var verified=operations.record(a,e,"RECONCILIATION");UUID cinema=jdbc.queryForObject("select cinema_id from movie_app.halls limit 1",UUID.class);
+            operations.captured(a,verified,cinema);purchaseContract.resolution(h,"REVERSAL_PENDING");operations.requireReversal(a);
+            operations.reversalResult(a,operations.reversal(a.id()).orElseThrow(),new PaymentProvider.Reversal("SUCCESS","fx-refund",java.time.Instant.now()),cinema);
+            purchaseContract.resolution(h,"REVERSED");
+        });
+        assertEquals(new java.math.BigDecimal("0.00"),jdbc.queryForObject("select sum(case when kind='COLLECTION' then amount_vnd else -amount_vnd end) from movie_app.financial_events",java.math.BigDecimal.class));
+    }
+    @Autowired BookingPurchases purchaseContract;
+    @Test void expiryAndSuccessRaceHasOneConsistentPurchase()throws Exception{
+        UUID booking=hold();var a=payments.start(actor,booking,UUID.randomUUID(),"FAKE");age(booking);outcomes.put(a.id(),evidence(a,"SUCCESS"));
+        var barrier=new CyclicBarrier(2);
+        try(var pool=Executors.newFixedThreadPool(2)){
+            var x=pool.submit(()->{barrier.await();return expiration.expire(booking);});
+            var y=pool.submit(()->{barrier.await();payments.reconcile(a.id());return true;});
+            assertFalse(x.get(20,TimeUnit.SECONDS));assertTrue(y.get(20,TimeUnit.SECONDS));
+        }
+        assertEquals("CONFIRMED",holds.read(actor,booking).hold().status());assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.tickets",Integer.class));
     }
     org.springframework.test.web.servlet.request.RequestPostProcessor principal(UUID id){
         var version=jdbc.queryForObject("select updated_at from movie_app.users where id=?",java.sql.Timestamp.class,id).toInstant();

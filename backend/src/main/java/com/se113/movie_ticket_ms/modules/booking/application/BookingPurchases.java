@@ -27,9 +27,12 @@ public class BookingPurchases {
     public Purchase reference(UUID id){return repository.reference(id);}
     public String screening(UUID id){var h=repository.lock(id);return screenings.definition(h.showtimeId(),reference(id).version());}
     public boolean confirm(com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository.Hold hold){
-        if(!hold.status().equals("HELD")||!hold.deadline().isAfter(now())||!screenings.matches(hold.showtimeId(),reference(hold.id()).version()))return false;
+        if(!Set.of("HELD","EXPIRED","CANCELLED").contains(hold.status())||!screenings.matches(hold.showtimeId(),reference(hold.id()).version()))return false;
+        boolean live=hold.status().equals("HELD")&&hold.deadline().isAfter(now());
+        if(hold.status().equals("HELD")&&!live)repository.end(hold,"EXPIRED");
         var seats=repository.lockSeats(hold.showtimeId(),hold.seatIds());
-        if(seats.size()!=hold.seatIds().size()||seats.stream().anyMatch(s->!"HELD".equals(s.state())||!hold.id().equals(s.bookingId())))return false;
+        if(seats.size()!=hold.seatIds().size()||seats.stream().anyMatch(s->live?(!"HELD".equals(s.state())||!hold.id().equals(s.bookingId())):!"AVAILABLE".equals(s.state())))return false;
         repository.confirm(hold);return true;
     }
+    public void resolution(com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository.Hold hold,String status){repository.resolution(hold,status);}
 }
