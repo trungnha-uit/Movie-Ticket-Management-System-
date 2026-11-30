@@ -18,6 +18,15 @@ public final class PayPalSandboxProvider implements PaymentProvider {
         this.client=client;this.secret=secret;this.returnUrl=returnUrl;
     }
     public Capabilities capabilities(){return new Capabilities(true,false,true,true);}
+    public boolean verifyWebhook(Map<String,String> headers,String body,String webhookId){
+        if(webhookId.isBlank())return false;
+        var verification=new HashMap<String,Object>();
+        for(String key:List.of("auth_algo","cert_url","transmission_id","transmission_sig","transmission_time")){
+            String value=headers.get("paypal-"+key.replace('_','-'));if(value==null)return false;verification.put(key,value);
+        }
+        verification.put("webhook_id",webhookId);verification.put("webhook_event",ProviderHttp.JSON.readTree(body));
+        return "SUCCESS".equals(call("POST","/v1/notifications/verify-webhook-signature",verification,UUID.randomUUID().toString()).path("verification_status").asText());
+    }
     private JsonNode call(String method,String path,Object body,String key){
         var token=http.call("POST",BASE+"/v1/oauth2/token",Map.of("Authorization","Basic "+Base64.getEncoder().encodeToString((client+":"+secret).getBytes(StandardCharsets.UTF_8)),"Content-Type","application/x-www-form-urlencoded"),"grant_type=client_credentials").path("access_token").asText();
         return http.call(method,BASE+path,Map.of("Authorization","Bearer "+token,"Content-Type","application/json","PayPal-Request-Id",key),body);

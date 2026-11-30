@@ -40,11 +40,12 @@ public class IdentitySecurity {
         String publicOrigin = frontend.replaceAll("/$", "");
         http.securityContext(config -> config.securityContextRepository(contexts))
             .addFilterAfter(new ActiveAccountFilter(identity), org.springframework.security.web.context.SecurityContextHolderFilter.class)
-            .csrf(config -> config.csrfTokenRepository(csrf))
+            .csrf(config -> config.csrfTokenRepository(csrf).ignoringRequestMatchers("/api/v1/payments/webhooks/*"))
             .requestCache(cache -> cache.disable())
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/v1/health", "/login", "/error", "/oauth2/authorization/google", "/login/oauth2/code/google").permitAll()
                 .requestMatchers("/api/v1/identity/csrf").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/payments/webhooks/*").permitAll()
                 // These flows start before sign-in. IdentityService validates the
                 // target account/challenge/token and restricts recovery/verification to Customers.
                 .requestMatchers(org.springframework.http.HttpMethod.POST,

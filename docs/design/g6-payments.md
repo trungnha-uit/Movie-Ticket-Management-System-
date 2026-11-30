@@ -60,3 +60,20 @@ a new Attempt or assume an expired provider idempotency window is still safe.
 Install V12 only after inspecting/rehearsing an installed V11 database. Older
 baselines need all missing subsequent migrations. V1–V11 remain untouched; no
 live deployment is performed. `current_db.sql` is regenerated for empty DBs only.
+
+## Verification and callbacks
+
+Owned POST `/api/v1/bookings/{id}/payment-attempts/refresh` queries the configured
+provider, outside the local transaction. Every result checks Attempt/Booking,
+order/capture identity, immutable provider amount/currency, environment and known
+state; SUCCESS additionally requires provider occurrence time and capture reference.
+Rejected evidence is audited without changing purchase rights. Event identity
+deduplicates verified results; the provider capture reference is globally unique
+within provider/environment, preventing reuse for another purchase.
+
+POST `/api/v1/payments/webhooks/{fake|sepay|paypal}` is the sole CSRF exemption.
+Fake requires Bearer fixture secret; SePay requires configured `Apikey` secret;
+PayPal sends transmission headers/body to its authenticated webhook verification
+API (`payment.paypal.webhook-id`). Webhooks only trigger an authenticated status
+query: browser/event payload amounts and success flags never become settlement
+evidence. Separate Test Mode webhook secret/token/account scope SePay TEST.

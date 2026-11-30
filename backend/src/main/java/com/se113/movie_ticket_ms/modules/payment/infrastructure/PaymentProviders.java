@@ -13,6 +13,16 @@ public class PaymentProviders {
     private final Environment config;
     public PaymentProviders(Environment config){this.config=config;}
     String value(String name){return config.getProperty("payment."+name,"");}
+    public boolean webhookSecret(String provider,String header){
+        String secret=value(provider.equals("SEPAY")?"sepay.webhook-secret":"fake.secret");
+        String expected=(provider.equals("SEPAY")?"Apikey ":"Bearer ")+secret;
+        return !secret.isBlank()&&header!=null&&java.security.MessageDigest.isEqual(
+            expected.getBytes(java.nio.charset.StandardCharsets.UTF_8),header.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+    public boolean paypalWebhook(java.util.Map<String,String> headers,String body){
+        try{return ((PayPalSandboxProvider)get("PAYPAL","SANDBOX")).verifyWebhook(headers,body,value("paypal.webhook-id"));}
+        catch(RuntimeException ex){return false;}
+    }
     public List<String> methods(){
         var methods=new ArrayList<String>();
         if(Boolean.parseBoolean(value("fake.enabled"))&&!Arrays.asList(config.getActiveProfiles()).contains("prod"))methods.add("FAKE");

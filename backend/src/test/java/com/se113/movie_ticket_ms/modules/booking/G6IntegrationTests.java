@@ -83,6 +83,30 @@ class G6IntegrationTests {
     }
     UUID customer(String name){return jdbc.queryForObject("insert into movie_app.users(email,password_hash,full_name,role,status,email_verified_at) values(?,'synthetic-hash',?,'CUSTOMER','ACTIVE',now()) returning id",UUID.class,name+"@example.test",name);}
     UUID hold(){return holds.confirm(actor,UUID.randomUUID(),new SeatHolds.Selection(showtime,seats)).id();}
+    PaymentProvider.Evidence evidence(PaymentOperations.Attempt a,String status){
+        return new PaymentProvider.Evidence("event:"+status,a.id(),a.bookingId(),a.id().toString(),status.equals("SUCCESS")?"capture:"+a.id():null,a.providerAmount(),a.providerCurrency(),a.environment(),status,status.equals("SUCCESS")?java.time.Instant.now():null);
+    }
+    @Test void authenticProviderStatusMustMatchEveryImmutableField()throws Exception{
+        UUID booking=hold();var a=payments.start(actor,booking,UUID.randomUUID(),"FAKE");var valid=evidence(a,"SUCCESS");
+        var bad=List.of(
+            new PaymentProvider.Evidence("bad-amount",a.id(),booking,a.id().toString(),"capture",java.math.BigDecimal.ONE,"VND","TEST","SUCCESS",java.time.Instant.now()),
+            new PaymentProvider.Evidence("bad-currency",a.id(),booking,a.id().toString(),"capture",a.providerAmount(),"USD","TEST","SUCCESS",java.time.Instant.now()),
+            new PaymentProvider.Evidence("bad-environment",a.id(),booking,a.id().toString(),"capture",a.providerAmount(),"VND","LIVE","SUCCESS",java.time.Instant.now()),
+            new PaymentProvider.Evidence("bad-booking",a.id(),UUID.randomUUID(),a.id().toString(),"capture",a.providerAmount(),"VND","TEST","SUCCESS",java.time.Instant.now()),
+            new PaymentProvider.Evidence("bad-attempt",UUID.randomUUID(),booking,a.id().toString(),"capture",a.providerAmount(),"VND","TEST","SUCCESS",java.time.Instant.now()),
+            new PaymentProvider.Evidence("bad-order",a.id(),booking,"wrong","capture",a.providerAmount(),"VND","TEST","SUCCESS",java.time.Instant.now()),
+            new PaymentProvider.Evidence("missing-time",a.id(),booking,a.id().toString(),"capture",a.providerAmount(),"VND","TEST","SUCCESS",null));
+        for(var e:bad){outcomes.put(a.id(),e);payments.reconcile(a.id());}
+        assertEquals(bad.size(),jdbc.queryForObject("select count(*) from movie_app.payment_events where verification_status='REJECTED'",Integer.class));
+        assertEquals("HELD",holds.read(actor,booking).hold().status());assertEquals(0,jdbc.queryForObject("select count(*) from movie_app.tickets",Integer.class));
+        String path="/api/v1/payments/webhooks/fake",body="{\"attemptId\":\""+a.id()+"\",\"success\":true}";
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path).contentType("application/json").content(body))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
+        outcomes.put(a.id(),valid);
+        for(int n=0;n<2;n++)mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path).header("Authorization","Bearer fixture-secret").contentType("application/json").content(body))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.payment_events where verification_status='VERIFIED'",Integer.class));
+    }
     org.springframework.test.web.servlet.request.RequestPostProcessor principal(UUID id){
         var version=jdbc.queryForObject("select updated_at from movie_app.users where id=?",java.sql.Timestamp.class,id).toInstant();
         return org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication(

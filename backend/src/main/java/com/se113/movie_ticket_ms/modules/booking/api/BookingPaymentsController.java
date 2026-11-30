@@ -26,6 +26,8 @@ public class BookingPaymentsController {
     }
     @GetMapping("/api/v1/bookings/{id}/payment-attempts/latest")
     public ResponseEntity<?> read(@PathVariable UUID id,Authentication auth){return ok(new Latest(payments.read(((AccountIdentity)auth.getPrincipal()).accountId(),id)));}
+    @PostMapping("/api/v1/bookings/{id}/payment-attempts/refresh")
+    public ResponseEntity<?> refresh(@PathVariable UUID id,Authentication auth){return ok(new Latest(payments.refresh(((AccountIdentity)auth.getPrincipal()).accountId(),id)));}
     private ResponseEntity<?> ok(Object body){return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);}
     @ExceptionHandler(SeatHolds.Missing.class) ResponseEntity<?> missing(HttpServletRequest r){return ApiErrors.response(404,"BOOKING_NOT_FOUND","Booking not found.",r);}
     @ExceptionHandler(SeatHolds.Conflict.class) ResponseEntity<?> conflict(SeatHolds.Conflict e,HttpServletRequest r){return ApiErrors.response(409,"PAYMENT_CONFLICT",e.getMessage(),r);}

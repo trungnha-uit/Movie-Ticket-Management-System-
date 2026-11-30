@@ -34,6 +34,36 @@ public class PaymentOperations {
     public Optional<Attempt> byKey(UUID key){return find("idempotency_key=?",key).stream().findFirst();}
     public Optional<Attempt> latest(UUID booking){return find("booking_id=? order by created_at desc,id desc limit 1",booking).stream().findFirst();}
     public Optional<Attempt> active(UUID booking){return find("booking_id=? and is_active",booking).stream().findFirst();}
+    public Optional<Attempt> byOrder(String provider,String environment,String reference){return find("provider=? and provider_environment=? and provider_order_reference=?",provider,environment,reference).stream().findFirst();}
+    public record Verified(UUID eventId,boolean accepted,PaymentProvider.Evidence evidence) {}
+    /** Adapter-authenticated evidence still must match every immutable expectation. No browser input calls this port. */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public Verified record(Attempt attempt,PaymentProvider.Evidence e,String kind){
+        String expected=attempt.orderReference();
+        if(expected==null&&attempt.provider().equals("FAKE"))expected=attempt.id().toString();
+        if(expected==null&&attempt.provider().equals("SEPAY"))expected=com.se113.movie_ticket_ms.modules.payment.infrastructure.SePayTestProvider.code(attempt.order());
+        boolean accepted=e!=null&&Set.of("SUCCESS","FAILED","CANCELLED","PENDING","UNKNOWN").contains(e.status())
+            &&attempt.id().equals(e.attemptId())&&attempt.bookingId().equals(e.bookingId())
+            &&expected!=null&&expected.equals(e.orderReference())&&attempt.environment().equals(e.environment())
+            &&e.amount()!=null&&attempt.providerAmount().compareTo(e.amount())==0&&attempt.providerCurrency().equals(e.currency())
+            &&(attempt.captureReference()==null||attempt.captureReference().equals(e.captureReference()))
+            &&(!e.status().equals("SUCCESS")||(e.captureReference()!=null&&!e.captureReference().isBlank()&&e.occurredAt()!=null));
+        if(accepted&&e.status().equals("SUCCESS"))accepted=!Boolean.TRUE.equals(jdbc.queryForObject(
+            "select exists(select 1 from movie_app.payment_attempts where provider=? and provider_environment=? and provider_reference=? and id<>?)",
+            Boolean.class,attempt.provider(),attempt.environment(),e.captureReference(),attempt.id()));
+        String eventKey=accepted?e.eventId():"rejected:"+UUID.randomUUID();
+        var prior=eventKey==null?List.<UUID>of():jdbc.query("select id from movie_app.payment_events where payment_attempt_id=? and provider_event_id=?",(r,n)->r.getObject(1,UUID.class),attempt.id(),eventKey);
+        if(!prior.isEmpty())return new Verified(prior.getFirst(),accepted,e);
+        String status=e!=null&&Set.of("SUCCESS","FAILED","CANCELLED","PENDING","UNKNOWN").contains(e.status())?e.status():"UNKNOWN";
+        UUID event=jdbc.queryForObject("""
+            insert into movie_app.payment_events(payment_attempt_id,provider_event_id,event_type,reported_status,verification_status,
+                reported_reference,reported_amount,reported_currency,verification_reason,processed_at,provider_occurred_at)
+            values(?,?,?,?,?,?,?,?,?,clock_timestamp(),?) returning id
+            """,UUID.class,attempt.id(),eventKey,kind,status,accepted?"VERIFIED":"REJECTED",e==null?null:e.captureReference(),
+            e==null?null:e.amount(),e==null?null:e.currency(),accepted?"Authenticated provider status matched immutable Attempt":"Provider evidence did not match immutable Attempt",
+            e==null||e.occurredAt()==null?null:Timestamp.from(e.occurredAt()));
+        return new Verified(event,accepted,e);
+    }
     @Transactional(propagation=Propagation.MANDATORY)
     public Attempt create(UUID booking,UUID key,BigDecimal amount,String currency,PaymentProvider.Quote q){
         UUID id=jdbc.queryForObject("""

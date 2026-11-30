@@ -19,6 +19,17 @@ public class BookingPayments {
         this.purchases=purchases;this.payments=payments;this.providers=providers;this.tx=new TransactionTemplate(manager);
     }
     public PaymentOperations.Attempt read(UUID actor,UUID booking){return tx.execute(s->{purchases.owned(actor,booking);return payments.latest(booking).orElse(null);});}
+    public PaymentOperations.Attempt refresh(UUID actor,UUID booking){
+        var attempt=read(actor,booking);if(attempt!=null)reconcile(attempt.id());return read(actor,booking);
+    }
+    public void reconcile(UUID id){
+        var attempt=payments.get(id);
+        PaymentProvider.Evidence evidence;
+        try{evidence=providers.get(attempt.provider(),attempt.environment()).query(attempt.order());}
+        catch(RuntimeException ex){tx.executeWithoutResult(s->{purchases.lock(attempt.bookingId());payments.uncertain(id);});return;}
+        var result=evidence;
+        tx.executeWithoutResult(s->{purchases.lock(attempt.bookingId());payments.record(payments.get(id),result,"STATUS_QUERY");});
+    }
     public PaymentOperations.Attempt start(UUID actor,UUID booking,UUID key,String method){
         if(key==null||method==null)throw new SeatHolds.Invalid("Choose a payment method and request ID.");
         var attempt=tx.execute(s->{
