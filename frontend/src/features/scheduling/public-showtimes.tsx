@@ -33,7 +33,7 @@ export default function PublicShowtimes({movieId}:{movieId:string}){
  const current=state.key===key?state:undefined;
  return <section aria-label="Showtimes" className="mt-10">
   <h2>Showtimes</h2><p>Dates and times are in Vietnam (UTC+07:00).</p>
-  <div className="flex flex-wrap gap-4 mb-5">
+  <div className="showtime-filters flex flex-wrap gap-4 mb-5">
    <label>Location <select aria-label="Showtime Location" value={locationId} onChange={event=>change("locationId",event.target.value)}><option value="">All locations</option>{places.locations.map(place=><option key={place.id} value={place.id}>{place.name}</option>)}</select></label>
    <label>Cinema <select aria-label="Showtime Cinema" value={cinemaId} onChange={event=>change("cinemaId",event.target.value)}><option value="">All cinemas</option>{places.cinemas.filter(place=>!locationId||place.locationId===locationId).map(place=><option key={place.id} value={place.id}>{place.name}</option>)}</select></label>
    <label>Date <input aria-label="Showtime date" type="date" value={on} onChange={event=>change("on",event.target.value)} /></label>
@@ -45,7 +45,7 @@ export default function PublicShowtimes({movieId}:{movieId:string}){
    <ul className="list-none p-0 space-y-4">{current.data.items.map(row=><li key={row.id} data-public-showtime-id={row.id} className="rounded border border-[#ded7cd] p-4">
     <h3>{row.cinemaName} · {row.hallName}</h3><p>{row.locationName} · {screeningTime(row.startsAt)}</p>
     <p>{row.basePrice} {row.currency} / seat</p><p role="status">{availabilityLabel(row.availability)}</p>
-    {row.availability.status==="AVAILABLE"?<Link className="underline" to={screeningPath(row.id)}>Choose seats</Link>:<button type="button" disabled>{availabilityLabel(row.availability)}</button>}
+    {row.availability.status==="AVAILABLE"?<Link className="booking-action" to={screeningPath(row.id)}>Choose seats</Link>:<button type="button" disabled>{availabilityLabel(row.availability)}</button>}
    </li>)}</ul>
    <nav aria-label="Showtime pages" className="flex gap-4"><button disabled={page===0} onClick={()=>change("page",String(page-1))}>Previous</button><span>Page {page+1}</span><button disabled={(page+1)*current.data.size>=current.data.total} onClick={()=>change("page",String(page+1))}>Next</button></nav>
    <p>Availability can change. Choosing a showtime does not reserve seats.</p>

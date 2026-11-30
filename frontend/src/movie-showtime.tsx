@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CatalogNotFound, getMovie } from "./api/catalog-api";
 import type { AdminMovie } from "./api/admin-api";
-import SiteHeader from "./site-header";
+import CustomerBookingPage from "./shared/customer-booking-page";
 import BookingRecovery from "./shared/booking-recovery";
 import ErrorPage from "./shared/error-page";
 import PublicShowtimes from "./features/scheduling/public-showtimes";
@@ -22,9 +22,7 @@ export default function MovieShowtime() {
  if (!id) return <BookingRecovery params={params} />;
  if (state.id===id && state.missing) return <ErrorPage status={404} />;
  const movie = state.id===id ? state.movie : undefined;
- return <div className="showtime-page min-h-dvh bg-[#f7f4ed] text-[#171717]">
-  <SiteHeader currentStep={2} scrolled={false} />
-  <main className="mx-auto max-w-6xl px-6 pb-16 pt-32">
+ return <CustomerBookingPage step={2} className="showtime-page">
    {!movie ? <div role={state.error?"alert":"status"}>{state.error || "Loading movie..."}{state.error && <button onClick={()=>setRevision(value=>value+1)}>Try again</button>}</div> : <>
     <section className="showtime-hero grid gap-10 md:grid-cols-[260px_1fr]">
      <img className="w-full max-w-72 rounded-lg" src={movie.posterUrl} alt={`${movie.title} poster`} />
@@ -35,6 +33,5 @@ export default function MovieShowtime() {
      </div>
     </section>
    </>}
-  </main>
- </div>;
+ </CustomerBookingPage>;
 }

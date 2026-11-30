@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { BookingError, confirmHold, seatMap, type SeatMap, type HoldResult } from "../../api/seat-holds-api";
-import SiteHeader from "../../site-header";
+import CustomerBookingPage from "../../shared/customer-booking-page";
 import { screeningTime, vietnamDate } from "../../api/public-showtimes-api";
 
 type Pending = { key: string; seatIds: string[] };
@@ -56,7 +56,7 @@ export default function LiveSeatSelection({ id }: { id: string }) {
   if (alive) { setError(e.message); setUnauthorized(e instanceof BookingError && e.status === 401); }
  }); return () => { alive = false; }; }, [id]);
  const rows = [...new Set(map?.seats.map(s => s.row))].sort();
- return <><SiteHeader currentStep={3} scrolled={false} /><main className="mx-auto max-w-4xl p-8">
+ return <CustomerBookingPage step={3} className="seat-selection-page">
   <h1>{map?.screening.movieTitle || "Select seats"}</h1>
   {error && <p role="alert">{error} <button onClick={refresh}>Try again</button></p>}
   {unauthorized && <a href={`/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`}>Sign in to select seats</a>}
@@ -64,7 +64,7 @@ export default function LiveSeatSelection({ id }: { id: string }) {
   {map && <><p>{map.screening.cinemaName} · {map.screening.hallName}</p>
    <p>{screeningTime(map.screening.startsAt)} (Vietnam time) · {map.screening.basePrice} {map.screening.currency} / seat</p>
    <a href={`/movie-showtime?movie=${encodeURIComponent(map.screening.movieId)}&on=${vietnamDate(new Date(map.screening.startsAt))}&locationId=${map.screening.locationId}&cinemaId=${map.screening.cinemaId}`}>Change showtime</a>
-   <p>Screen</p><div className="space-y-2 overflow-auto" aria-label="Seat map">
+   <p className="booking-screen">Screen</p><div className="space-y-2 overflow-auto" aria-label="Seat map">
     {rows.map(row => <div key={row} className="grid gap-2" style={{gridTemplateColumns:`repeat(${map.seats.reduce((max,s)=>Math.max(max,s.column),0)}, 3.5rem)`}}>{map.seats.filter(s => s.row === row).sort((a,b) => a.column-b.column).map(s => {
      const chosen = selected.includes(s.id) || s.state === "SELECTED";
      return <button key={s.id} style={{gridColumn:s.column}} className={`seat-selection-seat rounded border p-3 ${chosen ? "selected bg-black text-white" : s.state === "HELD" ? "bg-amber-200 text-amber-950" : s.state === "BOOKED" ? "bg-slate-300 text-slate-600" : "bg-white text-black"} ${s.state.toLowerCase()}`}
@@ -72,15 +72,15 @@ export default function LiveSeatSelection({ id }: { id: string }) {
       disabled={busy || !!pending || s.state !== "AVAILABLE" || (!chosen && selected.length >= map.maxSeats)}
       onClick={() => setSelected(old => old.includes(s.id) ? old.filter(v => v !== s.id) : [...old,s.id])}>{s.code}</button>;
     })}</div>)}
-   </div><p className="flex gap-3"><span className="border bg-white px-2">Available</span><span className="bg-amber-200 px-2">Held</span><span className="bg-slate-300 px-2">Booked</span><span className="bg-black px-2 text-white">Selected</span></p><p id="seat-selection-limit">{selected.length}/{map.maxSeats} seats selected. Maximum {map.maxSeats} seats per booking.</p>
+   </div><p className="booking-legend flex gap-3"><span className="border bg-white px-2">Available</span><span className="bg-amber-200 px-2">Held</span><span className="bg-slate-300 px-2">Booked</span><span className="bg-black px-2 text-white">Selected</span></p><p id="seat-selection-limit">{selected.length}/{map.maxSeats} seats selected. Maximum {map.maxSeats} seats per booking.</p>
    {map.holds.map(h => <section key={h.id}><HoldSummary result={{hold:h,serverTime:map.serverTime}} />
-    <a href={`/ticket-checkout?booking=${encodeURIComponent(h.id)}`}>Resume Booking</a></section>)}
-   <button disabled={busy || unauthorized || (!pending && (!selected.length || selected.length > map.maxSeats))} onClick={confirm}>{pending ? "Retry confirmation" : "Confirm seats"}</button>
+    <a className="booking-action" href={`/ticket-checkout?booking=${encodeURIComponent(h.id)}`}>Resume Booking</a></section>)}
+   <button className="booking-primary" disabled={busy || unauthorized || (!pending && (!selected.length || selected.length > map.maxSeats))} onClick={confirm}>{pending ? "Retry confirmation" : "Confirm seats"}</button>
    {confirmed && !map.holds.some(h => h.id === confirmed.hold.id) && <HoldSummary result={confirmed} />}
    <p>Only seat prices are charged. A failed payment keeps the original hold deadline.</p>
    <button onClick={refresh}>Refresh availability</button>
   </>}
- </main></>;
+ </CustomerBookingPage>;
 }
 
 export function HoldSummary({ result }: { result: HoldResult }) {

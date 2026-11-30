@@ -1,5 +1,14 @@
 # Traceability
 
+2026-11-30: BKG-UI-01–03 in [page recovery cases](../test-cases/page-recovery.md)
+cover the presentation of ID11–15/BM12–15 on the real Showtime → seats → checkout
+routes. `booking-layout.test.js` uses mocked API responses to check desktop/mobile
+header clearance, scoped control styles, page scrolling and mobile seat selection.
+Three layout cases, two public Showtime filter/recovery cases and six existing
+page-recovery cases passed;
+frontend lint/build passed. This evidence does not replace G5/G6 API, transaction
+or provider acceptance. Screenshots are under ignored `artifacts/page-recovery-e2e/`.
+
 2026-11-28: [G5 Booking](g5-booking.md) maps ID12–14/BM13–14/QD30–35 to
 real seats, atomic acquisition/replay, expiry/end and browser recovery. Native,
 HTTP and real-browser evidence is recorded separately in the

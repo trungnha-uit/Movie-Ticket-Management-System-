@@ -3,6 +3,15 @@
 Status: G6 real checkout uses owned Payment Attempts and server-enabled methods;
 the separate demo interface remains a preview without purchase authority.
 
+Layout correction 2026-11-30: the real Movie Showtime, seat-selection and Booking
+checkout routes share `CustomerBookingPage`. Since the application root has a fixed
+viewport height and hides overflow, this shell owns vertical scrolling and clears
+the fixed SiteHeader. Scoped styles cover filters, seat legends, actions and
+hold/payment cards; a wide Hall scrolls horizontally inside its seat map on mobile.
+Hold/Attempt state transitions, captured prices and request recovery are unchanged.
+Browser acceptance: BKG-UI-01–03 in
+[page recovery cases](../../tests/test-cases/page-recovery.md).
+
 G6 update 2026-11-30: `/ticket-checkout?booking=...` reads the original Booking,
 enabled methods and latest Attempt. Pay submits only method/request identity,
 never price/environment/FX/card details. Bank QR comes from the stored provider

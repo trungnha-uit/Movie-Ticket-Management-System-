@@ -16,8 +16,14 @@ real frontend; authenticated session behavior is tested in the Identity suite.
 | PAY-NAV-01 | Open checkout with a valid screening and invalid seats; follow recovery link | Same screening opens for seat selection; invalid seats are removed |
 | CAT-NAV-01 | Open showtimes with an unknown movie | 404 screen appears |
 | UI-NAV-01 | Open booking recovery at 375px width | Content fits; required-step action remains accessible |
+| BKG-UI-01 | Open a real Movie's showtimes at 1440px and 375px with several results | Styled filters/actions, title below fixed header, results and pagination reachable by scrolling |
+| BKG-UI-02 | Open real seat selection with a wide Hall at both widths; select/deselect the last column on mobile | Title clears header, legend/actions styled, map scrolls horizontally, selection still works and page end remains reachable |
+| BKG-UI-03 | Open owned Booking checkout with server-enabled methods at both widths | Title clears header, hold/payment cards and controls styled, end/refresh/navigation reachable; no browser payment confirmation |
 
 Automation: `tests/e2e/testcafe/page-recovery.test.js`.
+Layout cases BKG-UI-01–03 use `tests/e2e/testcafe/booking-layout.test.js` with
+synthetic API responses and the real frontend; they do not verify provider behavior.
+Run with `PAGE_TEST_SUITES=booking-layout` through the same runner.
 Run `npm.cmd run test:e2e:pages` from the repository root. The runner starts and
 stops an isolated local Vite server automatically and supplies its URL to the tests.
 For an already running frontend, use `node tests/test-data/run-testcafe.mjs chrome:headless tests/e2e/testcafe/page-recovery.test.js --hostname 127.0.0.1 --disable-native-automation`.

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BookingError, endHold, readHold, type HoldResult } from "../../api/seat-holds-api";
 import { HoldSummary } from "./live-seat-selection";
-import SiteHeader from "../../site-header";
+import CustomerBookingPage from "../../shared/customer-booking-page";
 import { QRCodeSVG } from "qrcode.react";
 import { latestPayment, paymentMethods, refreshPayment, startPayment, type PaymentAttempt } from "../../api/payments-api";
 
@@ -87,7 +87,7 @@ export default function LiveCheckout({ id }: { id: string }) {
   },5000);
   return()=>window.clearInterval(timer);
  },[attempt,observe]);
- return <><SiteHeader currentStep={4} scrolled={false}/><main className="mx-auto max-w-3xl p-8"><h1>Booking checkout</h1>
+ return <CustomerBookingPage step={4} className="ticket-checkout-page"><h1>Booking checkout</h1>
   {error&&<p role="alert">{error}</p>}
   {unauthorized&&<a href={`/login?returnTo=${encodeURIComponent(window.location.pathname+window.location.search)}`}>Sign in to recover Booking</a>}
   {result&&<><HoldSummary result={result}/>
@@ -114,11 +114,11 @@ export default function LiveCheckout({ id }: { id: string }) {
     </select></label>
     {paymentReady&&!methods.length&&<p>No payment methods are enabled. Refresh after the service is configured.</p>}
     {pendingRequest&&<p>The previous request may still be processing. Retry the same payment request or refresh this Booking.</p>}
-    <button disabled={busy||unauthorized||!method||!paymentReady} onClick={pay}>{pendingRequest?"Retry payment request":attempt?.status==="FAILED"?"Retry payment":"Pay captured seat total"}</button>
+    <button className="booking-primary" disabled={busy||unauthorized||!method||!paymentReady} onClick={pay}>{pendingRequest?"Retry payment request":attempt?.status==="FAILED"?"Retry payment":"Pay captured seat total"}</button>
    </section>}
    {result.hold.status==="HELD"&&<button disabled={busy||unauthorized} onClick={end}>End Booking</button>}
   </>}
   <button disabled={busy} onClick={refresh}>Refresh Booking</button>
   <p><a href="/movie-list">Browse movies</a></p>
- </main></>;
+ </CustomerBookingPage>;
 }
