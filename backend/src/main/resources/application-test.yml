@@ -1,6 +1,10 @@
 # Prefer a dedicated test database when TEST_DB_* is configured. The current
 # context-load smoke test can fall back to the existing PostgreSQL connection.
 
+payment:
+  reconciliation:
+    enabled: false
+
 spring:
   datasource:
     url: ${TEST_DB_URL:jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES}?sslmode=require}

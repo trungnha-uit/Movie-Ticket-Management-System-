@@ -35,14 +35,34 @@ public class BookingPayments {
     }
     public void reconcile(UUID id){
         var attempt=payments.get(id);
+        if(attempt.dispatchStartedAt()==null){dispatch(attempt);attempt=payments.get(id);}
+        final var queried=attempt;
         PaymentProvider.Evidence evidence;
-        try{evidence=providers.get(attempt.provider(),attempt.environment()).query(attempt.order());}
-        catch(RuntimeException ex){tx.executeWithoutResult(s->{purchases.lock(attempt.bookingId());payments.uncertain(id);});return;}
+        try{
+            var provider=providers.get(attempt.provider(),attempt.environment());
+            evidence=provider.query(attempt.order());
+            boolean expired=Boolean.TRUE.equals(tx.execute(s->{var h=purchases.lock(queried.bookingId());return !h.deadline().isAfter(purchases.now());}));
+            if(expired&&evidence.status().equals("PENDING")&&provider.capabilities().cancel()&&payments.matches(attempt,evidence)){
+                // Query first; cancellation reuses the original persisted order, never requests a refund before capture.
+                evidence=provider.cancel(attempt.order());
+            }
+        }
+        catch(RuntimeException ex){tx.executeWithoutResult(s->{purchases.lock(queried.bookingId());payments.uncertain(id);});return;}
         var result=evidence;
         tx.executeWithoutResult(s->{
-            var hold=purchases.lock(attempt.bookingId());var current=payments.get(id);
+            var hold=purchases.lock(queried.bookingId());var current=payments.get(id);
             var verified=payments.record(current,result,"STATUS_QUERY");
-            if(!verified.accepted()||!result.status().equals("SUCCESS"))return;
+            if(!verified.accepted())return;
+            if(!result.status().equals("SUCCESS")){
+                if(current.status().equals("SUCCESS")||Set.of("FAILED","CANCELLED").contains(current.status()))return;
+                boolean expired=!hold.deadline().isAfter(purchases.now());
+                boolean timeout=expired&&result.status().equals("PENDING");
+                payments.outcome(current,result.status(),timeout);
+                if(hold.status().equals("HELD")&&!payments.otherUnresolved(hold.id(),current.id())&&
+                        (result.status().equals("CANCELLED")||(expired&&Set.of("PENDING","FAILED").contains(result.status()))))
+                    purchases.end(hold,result.status().equals("CANCELLED")?"CANCELLED":"EXPIRED");
+                return;
+            }
             if(hold.status().equals("CONFIRMED")&&current.status().equals("SUCCESS"))return;
             if(!purchases.confirm(hold))return; // Late-result resolution is added by G6.6.
             payments.captured(current,verified,cinema(hold));

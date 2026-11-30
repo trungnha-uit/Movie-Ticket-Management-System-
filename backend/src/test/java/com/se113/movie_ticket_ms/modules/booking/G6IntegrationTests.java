@@ -40,6 +40,10 @@ class G6IntegrationTests {
                 }else{
                     UUID id=UUID.fromString(path.split("/")[2]);var o=orders.get(id);
                     response=outcomes.getOrDefault(id,new PaymentProvider.Evidence(null,id,o.bookingId(),id.toString(),null,o.amount(),o.currency(),"TEST","PENDING",null));
+                    if(path.endsWith("/cancel")&&((PaymentProvider.Evidence)response).status().equals("PENDING")){
+                        response=new PaymentProvider.Evidence("cancel:"+id,id,o.bookingId(),id.toString(),null,o.amount(),o.currency(),"TEST","CANCELLED",null);
+                        outcomes.put(id,(PaymentProvider.Evidence)response);
+                    }
                 }
                 byte[] body=JSON.writeValueAsBytes(response);exchange.getResponseHeaders().set("Content-Type","application/json");
                 exchange.sendResponseHeaders(200,body.length);exchange.getResponseBody().write(body);exchange.close();
@@ -56,6 +60,7 @@ class G6IntegrationTests {
     @Autowired SeatHolds holds;
     @Autowired BookingPayments payments;
     @Autowired PaymentOperations operations;
+    @Autowired HoldExpiration expiration;
     @Autowired MockMvc mvc;
     @Autowired org.springframework.transaction.PlatformTransactionManager manager;
     @Autowired com.se113.movie_ticket_ms.modules.tickets.infrastructure.TicketQrTokens qr;
@@ -139,6 +144,30 @@ class G6IntegrationTests {
             assertEquals(0,jdbc.queryForObject("select count(*) from movie_app.payment_events",Integer.class));
         }finally{jdbc.execute("drop trigger g6_reject_ticket on movie_app.tickets");jdbc.execute("drop function movie_app.g6_reject_ticket()");}
         payments.reconcile(a.id());assertEquals("CONFIRMED",holds.read(actor,booking).hold().status());assertEquals(1,creates.get());
+    }
+    void age(UUID booking){
+        new org.springframework.transaction.support.TransactionTemplate(manager).executeWithoutResult(s->{
+            jdbc.execute("alter table movie_app.bookings disable trigger guard_booking_changes");
+            jdbc.update("update movie_app.bookings set hold_started_at=hold_started_at-interval '1 day',hold_expires_at=hold_expires_at-interval '1 day' where id=?",booking);
+            jdbc.update("update movie_app.showtime_seats set hold_expires_at=hold_expires_at-interval '1 day' where booking_id=?",booking);
+            jdbc.execute("set constraints all immediate");jdbc.execute("set constraints all deferred");
+            jdbc.execute("alter table movie_app.bookings enable trigger guard_booking_changes");
+        });
+    }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"FAILED","CANCELLED","UNKNOWN","PENDING"})
+    void allNonSuccessOutcomesRespectDeadlineAndNeverRefund(String status){
+        UUID booking=hold();var a=payments.start(actor,booking,UUID.randomUUID(),"FAKE");outcomes.put(a.id(),evidence(a,status));
+        payments.reconcile(a.id());assertEquals(status,operations.get(a.id()).status());
+        assertEquals(status.equals("CANCELLED")?"CANCELLED":"HELD",holds.read(actor,booking).hold().status());
+        if(!status.equals("CANCELLED")){
+            age(booking);payments.reconcile(a.id());
+            if(status.equals("UNKNOWN"))assertEquals("HELD",holds.read(actor,booking).hold().status());
+            else if(status.equals("PENDING"))assertEquals("CANCELLED",holds.read(actor,booking).hold().status());
+            else {assertTrue(expiration.expire(booking));assertEquals("EXPIRED",holds.read(actor,booking).hold().status());}
+        }
+        assertEquals(0,jdbc.queryForObject("select count(*) from movie_app.tickets",Integer.class));
+        assertEquals(0,jdbc.queryForObject("select count(*) from movie_app.payment_reversals",Integer.class));
     }
     org.springframework.test.web.servlet.request.RequestPostProcessor principal(UUID id){
         var version=jdbc.queryForObject("select updated_at from movie_app.users where id=?",java.sql.Timestamp.class,id).toInstant();

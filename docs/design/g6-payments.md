@@ -91,3 +91,22 @@ the QR. Stored snapshots include captured screening, Movie, Cinema, Hall, seat
 labels, Customer name, Booking ID and original seat-only VND price. No admission
 is consumed. A failure after capture evidence is obtained rolls back all local
 writes; the next query commits that same external capture, without another charge.
+
+## Non-success outcomes and reconciliation
+
+FAILED becomes inactive and preserves the hold until its original deadline;
+CANCELLED releases only that unpaid purchase, and cannot release seats while
+another unresolved/captured Attempt exists. UNKNOWN stays protected and queried.
+PENDING before deadline retains the hold. At timeout the workflow queries first,
+then cancels only where the adapter supports it; verified cancellation releases.
+Non-cancellable bank/hosted orders may release after a verified PENDING timeout,
+remaining durable status-query work for late capture. No cancellation result is
+fabricated and no refund is requested without verified capture. Transport errors
+retain UNKNOWN and the original order/key. Stale non-success never downgrades a
+capture or reactivates a terminal Attempt.
+
+The reconciliation worker runs every 10 seconds after 15 seconds by default,
+keyset-scanning 100 unresolved Attempts per sweep with wraparound. Each external
+query is outside a local transaction; local application serializes by Booking.
+Failures remain durable work for the next sweep/restart. Configure
+`payment.reconciliation.enabled/interval-ms/initial-delay-ms` to operate it.

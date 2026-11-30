@@ -37,23 +37,32 @@ public class PaymentOperations {
     public Optional<Attempt> byOrder(String provider,String environment,String reference){return find("provider=? and provider_environment=? and provider_order_reference=?",provider,environment,reference).stream().findFirst();}
     public record Verified(UUID eventId,boolean accepted,PaymentProvider.Evidence evidence) {}
     /** Adapter-authenticated evidence still must match every immutable expectation. No browser input calls this port. */
-    @Transactional(propagation=Propagation.MANDATORY)
-    public Verified record(Attempt attempt,PaymentProvider.Evidence e,String kind){
+    public boolean matches(Attempt attempt,PaymentProvider.Evidence e){
         String expected=attempt.orderReference();
         if(expected==null&&attempt.provider().equals("FAKE"))expected=attempt.id().toString();
         if(expected==null&&attempt.provider().equals("SEPAY"))expected=com.se113.movie_ticket_ms.modules.payment.infrastructure.SePayTestProvider.code(attempt.order());
-        boolean accepted=e!=null&&Set.of("SUCCESS","FAILED","CANCELLED","PENDING","UNKNOWN").contains(e.status())
+        return e!=null&&Set.of("SUCCESS","FAILED","CANCELLED","PENDING","UNKNOWN").contains(e.status())
             &&attempt.id().equals(e.attemptId())&&attempt.bookingId().equals(e.bookingId())
             &&expected!=null&&expected.equals(e.orderReference())&&attempt.environment().equals(e.environment())
             &&e.amount()!=null&&attempt.providerAmount().compareTo(e.amount())==0&&attempt.providerCurrency().equals(e.currency())
             &&(attempt.captureReference()==null||attempt.captureReference().equals(e.captureReference()))
             &&(!e.status().equals("SUCCESS")||(e.captureReference()!=null&&!e.captureReference().isBlank()&&e.occurredAt()!=null));
+    }
+    @Transactional(propagation=Propagation.MANDATORY)
+    public Verified record(Attempt attempt,PaymentProvider.Evidence e,String kind){
+        boolean accepted=matches(attempt,e);
         if(accepted&&e.status().equals("SUCCESS"))accepted=!Boolean.TRUE.equals(jdbc.queryForObject(
             "select exists(select 1 from movie_app.payment_attempts where provider=? and provider_environment=? and provider_reference=? and id<>?)",
             Boolean.class,attempt.provider(),attempt.environment(),e.captureReference(),attempt.id()));
         String eventKey=accepted?e.eventId():"rejected:"+UUID.randomUUID();
-        var prior=eventKey==null?List.<UUID>of():jdbc.query("select id from movie_app.payment_events where payment_attempt_id=? and provider_event_id=?",(r,n)->r.getObject(1,UUID.class),attempt.id(),eventKey);
-        if(!prior.isEmpty())return new Verified(prior.getFirst(),accepted,e);
+        var prior=eventKey==null?List.<Map<String,Object>>of():jdbc.queryForList("select * from movie_app.payment_events where payment_attempt_id=? and provider_event_id=?",attempt.id(),eventKey);
+        if(!prior.isEmpty()){
+            var old=prior.getFirst();
+            boolean same=Objects.equals(old.get("reported_status"),e.status())&&Objects.equals(old.get("reported_reference"),e.captureReference())
+                &&Objects.equals(old.get("reported_currency"),e.currency())&&((BigDecimal)old.get("reported_amount")).compareTo(e.amount())==0;
+            if(same)return new Verified((UUID)old.get("id"),accepted,e);
+            accepted=false;eventKey="rejected-replay:"+UUID.randomUUID();
+        }
         String status=e!=null&&Set.of("SUCCESS","FAILED","CANCELLED","PENDING","UNKNOWN").contains(e.status())?e.status():"UNKNOWN";
         UUID event=jdbc.queryForObject("""
             insert into movie_app.payment_events(payment_attempt_id,provider_event_id,event_type,reported_status,verification_status,
@@ -83,6 +92,18 @@ public class PaymentOperations {
     }
     @Transactional(propagation=Propagation.MANDATORY)
     public void uncertain(UUID id){jdbc.update("update movie_app.payment_attempts set status='UNKNOWN' where id=? and is_active and status in ('CREATED','PENDING','UNKNOWN')",id);}
+    public List<UUID> unresolved(UUID after){return jdbc.query("""
+        select id from movie_app.payment_attempts where status in ('CREATED','PENDING','UNKNOWN')
+        and (cast(? as uuid) is null or id>cast(? as uuid)) order by id limit 100
+        """,(r,n)->r.getObject(1,UUID.class),after,after);}
+    public boolean otherUnresolved(UUID booking,UUID except){return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from movie_app.payment_attempts where booking_id=? and id<>? and status in ('CREATED','PENDING','UNKNOWN','SUCCESS'))",Boolean.class,booking,except));}
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void outcome(Attempt a,String status,boolean timedOut){
+        if(a.status().equals("SUCCESS"))return;
+        if(Set.of("FAILED","CANCELLED").contains(a.status()))return;
+        boolean active=!timedOut&&Set.of("PENDING","UNKNOWN").contains(status);
+        jdbc.update("update movie_app.payment_attempts set status=?,is_active=? where id=?",status,active,a.id());
+    }
     @Transactional(propagation=Propagation.MANDATORY)
     public void captured(Attempt a,Verified verified,UUID cinema){
         if(!verified.accepted()||!"SUCCESS".equals(verified.evidence().status()))throw new IllegalArgumentException("Verified capture required");
