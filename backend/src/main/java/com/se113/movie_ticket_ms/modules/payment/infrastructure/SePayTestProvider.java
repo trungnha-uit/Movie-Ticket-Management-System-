@@ -18,12 +18,17 @@ public final class SePayTestProvider implements PaymentProvider {
     }
     public Capabilities capabilities(){return new Capabilities(true,false,false,false);}
     private static String encode(String text){return URLEncoder.encode(text,StandardCharsets.UTF_8);}
-    public static String code(Order o){return "MT"+o.attemptId().toString().replace("-","");}
+    public static String code(Order o){
+        // Unsigned 128-bit UUID in base36 needs at most 25 symbols. Preserve every bit; never truncate.
+        String suffix=new java.math.BigInteger(o.attemptId().toString().replace("-",""),16).toString(36).toUpperCase(Locale.ROOT);
+        return "MT"+"0".repeat(25-suffix.length())+suffix;
+    }
     public Checkout create(Order o){
         return new Checkout(code(o),null,"https://qr.sepay.vn/img?acc="+encode(account)+"&bank="+encode(bank)+
             "&amount="+o.amount().toPlainString()+"&des="+code(o));
     }
     public Evidence query(Order o){
+        String expectedCode=o.orderReference()==null?code(o):o.orderReference();
         String from=DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.of("Asia/Ho_Chi_Minh")).format(o.createdAt());
         // Exhaust all pages before reporting absence. Bounded work returns UNKNOWN on overflow or rate limiting.
         for(int page=1;page<=20;page++){
@@ -32,15 +37,15 @@ public final class SePayTestProvider implements PaymentProvider {
             var rows=response.path("data");
             if(!rows.isArray())throw new ProviderHttp.Uncertain();
             for(var row:rows){
-                if(account.equals(row.path("account_number").asText())&&code(o).equals(row.path("code").asText())
+                if(account.equals(row.path("account_number").asText())&&expectedCode.equals(row.path("code").asText())
                         &&new BigDecimal(row.path("amount_in").asText("0")).signum()>0){
                     var occurred=LocalDateTime.parse(row.path("transaction_date").asText(),DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
                         .atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toInstant();
-                    return new Evidence("sepay:"+row.path("id").asText(),o.attemptId(),o.bookingId(),code(o),
+                    return new Evidence("sepay:"+row.path("id").asText(),o.attemptId(),o.bookingId(),expectedCode,
                         row.path("reference_number").asText(),new BigDecimal(row.path("amount_in").asText()),"VND","TEST","SUCCESS",occurred);
                 }
             }
-            if(rows.size()<100)return new Evidence(null,o.attemptId(),o.bookingId(),code(o),null,o.amount(),o.currency(),"TEST","PENDING",null);
+            if(rows.size()<100)return new Evidence(null,o.attemptId(),o.bookingId(),expectedCode,null,o.amount(),o.currency(),"TEST","PENDING",null);
         }
         throw new ProviderHttp.Uncertain();
     }

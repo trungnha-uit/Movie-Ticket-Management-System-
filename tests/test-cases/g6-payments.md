@@ -20,5 +20,6 @@ Do not execute mutations on a development/live database.
 | G6-11 | Late SUCCESS, changed/removed captured screening, concurrent workers | No amended-screening purchase; one system reversal intent/key; UNKNOWN queries same operation; native |
 | G6-12 | Browser opens checkout, Pay/reload, failure/retry, confirmed Ticket | Seat-only price; server method/QR/hosted checkout; no raw card fields; recover same Attempt; TestCafe |
 | G6-13 | Configured SePay Test Mode and PayPal Sandbox credentials | Credentialed create/query/callback/capture/refund smoke, separately reported; never inferred from fake |
+| G6-14 | Encode minimum/maximum and random Attempt UUIDs; replay code; create SePay Test Mode incoming transaction with transfer content containing `MT` plus 25 uppercase base36 characters and no explicit provider `code` | 27 total characters, reversible full UUID, QR/order reference agree; provider extracts exact code and returns expected test account/amount; unit plus credentialed Sandbox query |
 
 Execution results are recorded in the delivery report, not inferred from this case list.

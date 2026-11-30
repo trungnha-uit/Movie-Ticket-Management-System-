@@ -38,6 +38,30 @@ collection; the application accepts no card number, expiry or security code.
 External smoke is Not Run until actual test credentials, SePay test bank account,
 public HTTPS callback/return URL and PayPal account eligibility are supplied.
 
+### SePay transfer code
+
+New SePay Attempts use `MT` followed by exactly 25 uppercase base36 characters
+encoding the complete unsigned 128-bit Attempt UUID, left-padded with zeros.
+No UUID bits are discarded. Replaying Pay keeps the stored order reference;
+a new retry Attempt gets a new code. Existing stored references are retained for
+status queries, including the earlier hexadecimal format; never rewrite dispatched
+payment identities to adopt the new format.
+
+In SePay **Test Mode**, enable recognition and configure prefix `MT`, minimum and
+maximum suffix length **25**, character type **letters and digits**, active.
+The QR `des` uses that exact code. This fits SePay's documented maximum suffix
+length of 30; the former 32-hex-character UUID suffix does not.
+[Provider configuration](https://developer.sepay.vn/vi/sepay-webhooks/cau-hinh-ma-thanh-toan).
+
+`tests/test-data/sepay-code-smoke.mjs` uses only the fixed Sandbox v2 host and
+credentials loaded from the local environment/root `.env`. Default mode performs
+read-only account preflight. `--simulate` creates one 10,000 VND simulated incoming
+transaction using a Java-generated code sample. It persists an intent/idempotency
+key before dispatch and reuses an existing result on restart. The request supplies
+only transfer content, not the provider `code`, to verify automatic recognition.
+Redacted evidence goes under ignored `artifacts/g6-sepay-smoke/`. This tests code
+extraction; it does not establish Booking/Ticket or webhook-delivery acceptance.
+
 ## Attempts and dispatch
 
 CUSTOMER + ownership + CSRF protect POST `/api/v1/bookings/{id}/payment-attempts`.
