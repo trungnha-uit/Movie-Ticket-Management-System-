@@ -1,5 +1,9 @@
 # Supabase deployment — 2026-11-17
 
+Subsequent deployment: [2026-11-30 V6–V13 upgrade](supabase-deployment-2026-11-30.md).
+The report below remains the historical V3–V5 record; the later report is the
+current installed-state reference. Neither bundle is safe to replay.
+
 Applied to project `leucrucxpewlycahddvt` (Movie-Ticket-Management-System, PostgreSQL 17.6) following the owner's explicit instruction to change the live database. No database recreation, application-row deletion or provider operation was performed.
 
 ## Applied migration

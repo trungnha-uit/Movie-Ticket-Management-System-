@@ -200,7 +200,9 @@ Các dấu hoàn tất dưới đây là code và kiểm thử trong phạm vi f
 không phải nghiệm thu toàn bộ provider/live. Chủ dự án yêu cầu **chưa làm PayPal**
 và **không cần thử webhook SePay localhost**; PayPal chỉ còn scaffold bị chặn bởi
 cấu hình, chưa nghiệm thu. SePay đã pass một giao dịch Test Mode nhận diện mã,
-chưa có bằng chứng toàn luồng webhook → Booking → Ticket. V12/V13 chưa rollout live.
+chưa có bằng chứng toàn luồng webhook → Booking → Ticket. V6–V13 đã rollout
+Supabase trong migration 20261130093955 sau backup/restore/rollback rehearsal;
+xem [deployment record](../database/supabase-deployment-2026-11-30.md).
 
 - [x] Provider contract create/query/cancel/refund theo capability; fake có kiểm thử deterministic, SePay TEST có adapter và smoke nhận diện mã. Cấu hình server quyết định provider/environment, không nhận môi trường live tùy ý từ client. PayPal Sandbox và capability SePay cancel/refund chưa được nghiệm thu, theo phạm vi/gate trên.
 - [x] Attempt bất biến về quote/reference/key, tối đa một active; Pay lặp trả Attempt cũ, FAILED retry tạo Attempt mới trên cùng Booking/deadline; xử lý mất response và request đồng thời.

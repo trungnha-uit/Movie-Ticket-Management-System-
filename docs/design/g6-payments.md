@@ -1,5 +1,10 @@
 # G6 electronic payments
 
+Live schema update 2026-11-30: V6–V13 are installed on Supabase as bundle
+20261130093955. See [deployment evidence](../database/supabase-deployment-2026-11-30.md).
+This supersedes delivery-time rollout notes below; provider/application gates
+remain separate from installed persistence.
+
 Delivery scope 2026-11-30: the owner deferred PayPal and requested no SePay
 localhost-webhook test. The application workflows/real checkout are delivered
 with deterministic fake evidence and a separate credentialed SePay Test Mode

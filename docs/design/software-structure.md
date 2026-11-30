@@ -2,6 +2,12 @@
 
 Status: approved
 
+Live schema update 2026-11-30: V6–V13 were applied as Supabase migration
+20261130093955 after native encrypted backup, restore and rollback rehearsal;
+45 application tables have RLS and all 42 original-table fingerprints match.
+See [deployment record](../database/supabase-deployment-2026-11-30.md).
+Earlier delivery-time "not a live rollout" notes below retain historical context.
+
 G6 application delivery 2026-11-30: Booking composes durable Payment Attempts,
 verified outcomes, atomic purchase/seat/Ticket confirmation and late-capture
 resolution through module contracts. Payment owns immutable quotes, external

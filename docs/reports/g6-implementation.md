@@ -1,5 +1,9 @@
 # G6 Payment application delivery — 2026-11-30
 
+Subsequent persistence deployment: [V6–V13 installed on Supabase](../database/supabase-deployment-2026-11-30.md)
+as migration 20261130093955. The no-live-rollout statements below describe the
+application delivery run; provider/application acceptance limits still apply.
+
 Scope: SRS ID-15/16/17, BM15/16/17, QD36–44, PAY-01/02 and TCK-01;
 NFR-01/03/06/07 consistency checks, ADR 0003/0005/0008/0014/0016/0018/0020.
 The owner deferred PayPal and asked not to test SePay webhooks through localhost.

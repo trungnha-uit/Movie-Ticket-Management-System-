@@ -1,3 +1,12 @@
+**Live update 2026-11-30:** project `leucrucxpewlycahddvt` now has V1–V13
+installed, with V6–V13 applied atomically as migration **20261130093955**.
+Native encrypted backup/application restore and exact-SQL rollback rehearsal
+passed; all 42 original-table fingerprints are preserved and all 45 application
+tables have RLS enabled. See [deployment record](supabase-deployment-2026-11-30.md).
+Do not replay V1–V13 or run current_db.sql on this project. Subsequent paragraphs
+retain delivery-time context; their earlier "not deployed" notes are superseded
+by this deployment record.
+
 G6 item 6, 2026-11-30: **V13** preserves original VND for a full system reversal
 despite provider-currency rounding. It changes no existing financial facts; apply
 after V12 inspection/rehearsal. Empty targets include V1–V13; no live rollout.
