@@ -1,5 +1,13 @@
 # G4 requirement mapping
 
+Owner filter refinement 2026-11-30: G4-10 is covered by
+`public-showtimes.test.js` (5 cases, mocked transport): Cinema-only filter,
+header Location synchronization, Cinema/page reset, invalid/past URL dates at
+Vietnam midnight, future year rollover, plus existing availability/retry checks.
+These five cases and all three `booking-layout.test.js` cases passed; frontend
+lint/build passed. The real-backend G4 browser selectors were updated to use the
+header/day tiles, but that native suite was not rerun for this UI-only change.
+
 Owner visual restoration 2026-11-30: Figma SE113 node 2:125 supplies the Showtime
 banner, columns, date shortcuts and Hall time cards. BKG-UI-01 checks responsive
 geometry/date changes in `booking-layout.test.js`; `public-showtimes.test.js`

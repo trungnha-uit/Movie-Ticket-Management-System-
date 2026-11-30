@@ -5,6 +5,17 @@ Scheduling owns Showtime mutations. Catalog exposes ScreeningMovies; Venue expos
 ScreeningVenues; Booking exposes ScreeningInventory and BookingSettings. All local
 writes join the Scheduling transaction; no cross-module repository/table reads.
 
+Owner UI refinement 2026-11-30: public Showtime filters contain only an accessible
+Cinema selector, without a visible label. Location comes from SiteHeader and its
+existing location-selection event; changing it resets Cinema/page while retaining
+Movie/date. Date selection uses the five day tiles only, with no duplicate date
+input or Refresh showtimes button. Dates before today in Vietnam or malformed
+date links are normalized to today before any query, resetting pagination. The
+day boundary is refreshed every minute and on tab visibility changes; future deep
+links remain usable. Query/Cinema failures retain explicit retry actions. These
+are public presentation rules; Admin scheduling and server purchase checks remain
+unchanged.
+
 ## Admin contract
 
 - ADMIN/CSRF POST `/api/v1/admin/showtimes` returns 201. Input is

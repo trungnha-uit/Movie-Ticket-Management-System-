@@ -1,6 +1,7 @@
 import {useEffect,useState} from "react";
 import {Link,useSearchParams} from "react-router-dom";
-import {getLocations,type VenueLocation,type VenueCinema} from "../../api/venue-api";
+import {type VenueCinema} from "../../api/venue-api";
+import {locationEvent,readLocation} from "../../api/venue-selection";
 import {availabilityLabel,getPublicShowtimes,screeningPath,screeningTime,vietnamDate,type ScreeningPage,type PublicScreening} from "../../api/public-showtimes-api";
 
 function nextDate(value:string,offset:number){
@@ -12,20 +13,42 @@ const timeLabel=(value:string)=>new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/
 
 export default function PublicShowtimes({movieId}:{movieId:string}){
  const [params,setParams]=useSearchParams();
- const locationId=params.get("locationId")||"",cinemaId=params.get("cinemaId")||"",on=params.get("on")||vietnamDate();
+ const [today,setToday]=useState(()=>vietnamDate());
+ const locationId=params.get("locationId")??readLocation(),cinemaId=params.get("cinemaId")||"";
+ const requestedDate=params.get("on")||today;
+ const on=/^\d{4}-\d{2}-\d{2}$/.test(requestedDate)&&nextDate(requestedDate,0)===requestedDate&&requestedDate>=today?requestedDate:today;
  const [dateAnchor,setDateAnchor]=useState(on);
- const dateStart=on>=dateAnchor&&on<=nextDate(dateAnchor,4)?dateAnchor:on;
+ const safeAnchor=dateAnchor>=today?dateAnchor:today;
+ const dateStart=on>=safeAnchor&&on<=nextDate(safeAnchor,4)?safeAnchor:on;
  const dates=Array.from({length:5},(_,offset)=>nextDate(dateStart,offset));
- const rawPage=Number(params.get("page")||0),page=Number.isSafeInteger(rawPage)&&rawPage>=0?rawPage:0;
+ const rawPage=Number(params.get("page")||0),page=on===requestedDate&&Number.isSafeInteger(rawPage)&&rawPage>=0?rawPage:0;
  const key=JSON.stringify([movieId,locationId,cinemaId,on,page]);
  const [revision,retry]=useState(0);
  const [state,setState]=useState<{key:string;data?:ScreeningPage;error?:string}>({key:""});
- const [places,setPlaces]=useState<{locations:VenueLocation[];cinemas:VenueCinema[];error?:string}>({locations:[],cinemas:[]});
+ const [places,setPlaces]=useState<{cinemas:VenueCinema[];error?:string}>({cinemas:[]});
+ useEffect(()=>{
+  const updateDay=()=>setToday(vietnamDate());
+  const timer=window.setInterval(updateDay,60000);
+  document.addEventListener("visibilitychange",updateDay);
+  return()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",updateDay);};
+ },[]);
+ useEffect(()=>{
+  if(on===requestedDate)return;
+  setParams(previous=>{const next=new URLSearchParams(previous);next.set("on",on);next.delete("page");return next;},{replace:true});
+ },[on,requestedDate,setParams]);
+ useEffect(()=>{
+  const changed=(event:Event)=>{
+   const value=(event as CustomEvent<string>).detail;
+   setParams(previous=>{const next=new URLSearchParams(previous);if(value)next.set("locationId",value);else next.delete("locationId");next.delete("cinemaId");next.delete("page");return next;});
+  };
+  window.addEventListener(locationEvent,changed);
+  return()=>window.removeEventListener(locationEvent,changed);
+ },[setParams]);
  useEffect(()=>{
   const controller=new AbortController();
-  Promise.all([getLocations(controller.signal),fetch("/api/v1/cinemas",{signal:controller.signal,cache:"no-store"}).then(response=>{if(!response.ok)throw new Error();return response.json() as Promise<VenueCinema[]>;})])
-   .then(([locations,cinemas])=>{if(!controller.signal.aborted)setPlaces({locations,cinemas});})
-   .catch(()=>{if(!controller.signal.aborted)setPlaces({locations:[],cinemas:[],error:"Venue filters could not be loaded."});});
+  fetch("/api/v1/cinemas",{signal:controller.signal,cache:"no-store"}).then(response=>{if(!response.ok)throw new Error();return response.json() as Promise<VenueCinema[]>;})
+   .then(cinemas=>{if(!controller.signal.aborted)setPlaces({cinemas});})
+   .catch(()=>{if(!controller.signal.aborted)setPlaces({cinemas:[],error:"Cinemas could not be loaded."});});
   return ()=>controller.abort();
  },[revision]);
  useEffect(()=>{
@@ -38,7 +61,7 @@ export default function PublicShowtimes({movieId}:{movieId:string}){
  const change=(name:string,value:string)=>{
   const next=new URLSearchParams(params);next.delete("page");
   if(value)next.set(name,value);else next.delete(name);
-  if(name==="locationId")next.delete("cinemaId");setParams(next);
+  setParams(next);
  };
  const current=state.key===key?state:undefined;
  const groups=new Map<string,PublicScreening[]>();
@@ -54,12 +77,9 @@ export default function PublicShowtimes({movieId}:{movieId:string}){
   </div>
   <h2>2. Choose Experience &amp; Showtime</h2>
   <div className="showtime-filters">
-   <label>Location <select aria-label="Showtime Location" value={locationId} onChange={event=>change("locationId",event.target.value)}><option value="">All locations</option>{places.locations.map(place=><option key={place.id} value={place.id}>{place.name}</option>)}</select></label>
-   <label>Cinema <select aria-label="Showtime Cinema" value={cinemaId} onChange={event=>change("cinemaId",event.target.value)}><option value="">All cinemas</option>{places.cinemas.filter(place=>!locationId||place.locationId===locationId).map(place=><option key={place.id} value={place.id}>{place.name}</option>)}</select></label>
-   <label>Date <input aria-label="Showtime date" type="date" value={on} onChange={event=>{setDateAnchor(event.target.value);change("on",event.target.value);}} /></label>
-   <button type="button" onClick={()=>retry(value=>value+1)}>Refresh showtimes</button>
+   <select aria-label="Showtime Cinema" value={cinemaId} onChange={event=>change("cinemaId",event.target.value)}><option value="">All cinemas</option>{places.cinemas.filter(place=>!locationId||place.locationId===locationId).map(place=><option key={place.id} value={place.id}>{place.name}</option>)}</select>
   </div>
-  {places.error&&<p role="alert">{places.error}</p>}
+  {places.error&&<p role="alert">{places.error} <button onClick={()=>retry(value=>value+1)}>Retry cinemas</button></p>}
   {current?.error?<p role="alert">{current.error} <button onClick={()=>retry(value=>value+1)}>Try again</button></p>:!current?.data?<p role="status">Loading showtimes...</p>:<>
    {!current.data.items.length&&<p role="status">No upcoming showtimes match these filters.</p>}
    <ul className="showtime-list">{[...groups].map(([key,rows])=><li key={key} className="cinema-showtimes">

@@ -63,16 +63,16 @@ test('Anonymous buyer filters real screenings, distinguishes booked and held, an
   .then(movie=>fetch('/api/v1/showtimes?movieId='+movie.id+'&on=2037-08-01').then(r=>r.json())))(slug);
  const first=observed.items.find(row=>row.availability.status==='AVAILABLE');
  await t.expect(available.find('a').getAttribute('href')).eql('/seat-selection?showtime='+first.id);
- await t.click(Selector('select[aria-label="Showtime Location"]')).click(Selector('select[aria-label="Showtime Location"] option').withExactText('G4 browser district'))
+ await t.click(Selector('.location-button')).click(Selector('.location-menu button').withExactText('G4 browser district'))
   .click(Selector('select[aria-label="Showtime Cinema"]')).click(Selector('select[aria-label="Showtime Cinema"] option').withExactText('G4 browser Cinema'))
   .expect(rows.count).eql(3).click(available.find('a'))
   .expect(Selector('a').withExactText('Sign in to select seats').exists).ok()
   .expect(Selector('.seat-selection-seat').exists).notOk()
   .navigateTo(base+'/movie-showtime?movie='+slug+'&on=2037-08-01')
   .expect(rows.count).eql(3);
- await t.typeText(Selector('input[aria-label="Showtime date"]'),'2037-08-02',{replace:true})
+ await t.click(Selector('button[aria-label="Showtimes on 2037-08-02"]'))
   .expect(Selector('section[aria-label="Showtimes"]').innerText).contains('No upcoming showtimes match these filters.')
-  .typeText(Selector('input[aria-label="Showtime date"]'),'2037-08-01',{replace:true})
+  .click(Selector('button[aria-label="Showtimes on 2037-08-01"]'))
   .expect(rows.count).eql(3);
  const after=await ClientFunction(id=>fetch('/api/v1/showtimes/'+id).then(r=>r.json()))(first.id);
  await t.expect(after.screening.availability.available).eql(2);

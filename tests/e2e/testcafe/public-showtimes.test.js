@@ -19,7 +19,33 @@ const api=RequestMock()
    {...row,id:'44444444-4444-4444-8444-444444444444',startsAt:'2037-07-31T21:00:00Z',availability:{total:2,available:0,held:2,booked:0,status:'TEMPORARILY_UNAVAILABLE'}}]:[row];
   response.setBody(JSON.stringify({items:params.locationId==='south'?[]:rows,total:mixed?3:41,page:Number(params.page),size:20,serverTime:'2037-07-01T00:00:00Z'}));
  },200,headers);
-fixture('Public Showtime UI failure and filter regression (mocked transport only)').page(base).requestHooks(api).beforeEach(()=>{fail=false;mixed=false;seen=[];});
+// Vietnam has crossed midnight while UTC is still July 31.
+const fixedClock=`const NativeDate=Date;const fixedNow=NativeDate.parse('2037-07-31T17:00:00Z');window.Date=class extends NativeDate{constructor(...args){super(...(args.length?args:[fixedNow]));}static now(){return fixedNow;}};`;
+fixture('Public Showtime UI failure and filter regression (mocked transport only)').page(base).requestHooks(api)
+ .clientScripts({content:fixedClock}).beforeEach(()=>{fail=false;mixed=false;seen=[];});
+
+test('Only Cinema remains in filters; past and invalid date links use today in Vietnam',async t=>{
+ for(const on of ['2000-01-01','2037-07-31','2038-02-30','invalid']){
+  await t.navigateTo(base+'/movie-showtime?movie=public-film&on='+on+'&page=2')
+   .expect(Selector('[data-public-showtime-id]').count).eql(1)
+   .expect(Selector('.date-options button').nth(0).getAttribute('aria-label')).eql('Showtimes on 2037-08-01')
+   .expect(Selector('.date-options button').nth(0).getAttribute('aria-pressed')).eql('true');
+  const query=await ClientFunction(()=>Object.fromEntries(new URLSearchParams(location.search)))();
+  await t.expect(query.on).eql('2037-08-01').expect(query.page).eql(undefined);
+ }
+ await t.expect(seen.every(query=>query.on==='2037-08-01'&&query.page==='0')).ok()
+  .expect(Selector('.showtime-filters select').count).eql(1)
+  .expect(Selector('.showtime-filters label, .showtime-filters input, .showtime-filters button').count).eql(0);
+});
+
+test('Future dates cross year boundaries and keep Cinema when changing day',async t=>{
+ await t.navigateTo(base+'/movie-showtime?movie=public-film&on=2037-12-31&cinemaId=cinema&page=1')
+  .expect(Selector('.date-options button').nth(1).getAttribute('aria-label')).eql('Showtimes on 2038-01-01')
+  .click(Selector('.date-options button').nth(1))
+  .expect(Selector('.date-options button').nth(1).getAttribute('aria-pressed')).eql('true');
+ const query=await ClientFunction(()=>Object.fromEntries(new URLSearchParams(location.search)))();
+ await t.expect(query.on).eql('2038-01-01').expect(query.cinemaId).eql('cinema').expect(query.page).eql(undefined);
+});
 
 test('Grouped Hall times retain separate availability and real Showtime IDs',async t=>{
  mixed=true;
@@ -50,8 +76,10 @@ test('Pagination and Location changes preserve Movie/date and reset Cinema/page'
   .expect(Selector('nav[aria-label="Showtime pages"]').innerText).contains('Page 2')
   .click(Selector('nav[aria-label="Showtime pages"] button').withExactText('Next'))
   .expect(Selector('nav[aria-label="Showtime pages"]').innerText).contains('Page 3')
-  .click(Selector('select[aria-label="Showtime Location"]')).click(Selector('select[aria-label="Showtime Location"] option').withExactText('South'))
+  .click(Selector('.location-button')).click(Selector('.location-menu button').withExactText('South'))
   .expect(Selector('select[aria-label="Showtime Cinema"]').value).eql('')
+  .expect(Selector('select[aria-label="Showtime Cinema"] option').withExactText('Cinema').exists).notOk()
+  .expect(Selector('select[aria-label="Showtime Cinema"] option').withExactText('Other cinema').exists).ok()
   .expect(Selector('[data-public-showtime-id]').count).eql(0)
   .expect(Selector('nav[aria-label="Showtime pages"]').innerText).contains('Page 1');
  const params=await ClientFunction(()=>Object.fromEntries(new URLSearchParams(location.search)))();

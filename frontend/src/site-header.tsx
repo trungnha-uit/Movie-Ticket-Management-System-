@@ -13,7 +13,7 @@ type SiteHeaderProps = {
 
 export default function SiteHeader({ currentStep, scrolled, showtimeHref, seatSelectionHref }: SiteHeaderProps) {
 	const [locations,setLocations]=useState<VenueLocation[]>([]);
-	const [location, setLocation] = useState(readLocation);
+	const [location, setLocation] = useState(()=>new URLSearchParams(window.location.search).get("locationId")??readLocation());
 	const [locationError,setLocationError]=useState(false);
 	const [revision,setRevision]=useState(0);
 	useEffect(()=>{

@@ -18,6 +18,9 @@ attributes on the left, synopsis/date shortcuts/grouped Hall times on the right.
 This supersedes the generic Showtime presentation from the layout correction;
 real APIs, ownership, prices and the shared scrolling fix remain intact.
 Detailed reference files are cached locally in ignored `docs/figma/`.
+Further owner refinement: Location is selected in the header, dates only through
+the day tiles (today or later in Vietnam), and the filter row contains just the
+Cinema selector. See [G4 public UI rules](g4-scheduling.md).
 
 G6 update 2026-11-30: `/ticket-checkout?booking=...` reads the original Booking,
 enabled methods and latest Attempt. Pay submits only method/request identity,

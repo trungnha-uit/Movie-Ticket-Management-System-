@@ -51,8 +51,9 @@ for(const [name,path] of [['showtimes',`/movie-showtime?movie=${movieId}&on=2037
     .expect(Math.abs(columns.gap-48)<1).ok().expect(columns.aligned).ok()
     .expect(Selector('.date-options button').count).eql(5);
    const tomorrow=Selector('.date-options button').nth(1);
-   await t.click(tomorrow).expect(tomorrow.getAttribute('aria-pressed')).eql('true')
-    .expect(Selector('input[aria-label="Showtime date"]').value).eql('2037-08-02');
+   await t.click(tomorrow).expect(tomorrow.getAttribute('aria-pressed')).eql('true');
+   const selectedDay=await ClientFunction(()=>new URLSearchParams(location.search).get('on'))();
+   await t.expect(selectedDay).eql('2037-08-02');
    await t.click(Selector('.date-options button').nth(0));
   }
   await t.resizeWindow(375,667);const mobile=await layout();

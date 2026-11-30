@@ -13,6 +13,7 @@ SRS ID04/10/11; BM11/12; QD25-29; UC22/12. Related CFG11-15, SRH workspace cases
 | G4-07 | Race mutation against hold/payment creation or transition | One serialized result; no protected purchase can appear between check/write | Independent PostgreSQL connections; observed advisory blocking |
 | G4-08 | Public Movie/Location/Cinema/Vietnam-date query | Only applicable published upcoming screenings, real IDs, no independent location flag | Native anonymous HTTP + real TestCafe; mocked filter/retry regression |
 | G4-09 | All BOOKED versus all HELD, then real Showtime navigation | Sold Out stays visible/disabled only for all BOOKED; all HELD temporary; no fake hold | Native inventory/API + real TestCafe |
+| G4-10 | Header Location change; Cinema/day change; past/invalid date link at Vietnam midnight; future year rollover | Only Cinema selector in filters; no labels/Date/Refresh duplicates. Header updates query and Cinema choices, resets Cinema/page; day changes retain Cinema. No past-day query; invalid/past links use today; future tiles cross year boundary | Mocked TestCafe |
 
 Items 1-2: seven native tests (six HTTP, one independent-connection persistence)
 and two real-backend TestCafe workflows pass on 2026-11-28. Planned rows remain
