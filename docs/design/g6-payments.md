@@ -77,3 +77,17 @@ PayPal sends transmission headers/body to its authenticated webhook verification
 API (`payment.paypal.webhook-id`). Webhooks only trigger an authenticated status
 query: browser/event payload amounts and success flags never become settlement
 evidence. Separate Test Mode webhook secret/token/account scope SePay TEST.
+
+## Successful capture and Ticket
+
+One local transaction locks the purchase, verifies/deduplicates the provider event,
+records the inactive SUCCESS Attempt and original-VND financial collection, confirms
+Booking/all seats and inserts exactly one Ticket. Ticket issuance uses 32 random
+bytes encoded base64url, SHA-256 hash, AES-256-GCM with random 12-byte nonce and
+key-version AAD. Configure `tickets.qr-active-version` plus `tickets.qr-keys` JSON;
+missing/invalid keys fail the transaction instead of issuing an unrecoverable QR.
+Recovery uses the existing authenticated My Tickets contract and never regenerates
+the QR. Stored snapshots include captured screening, Movie, Cinema, Hall, seat
+labels, Customer name, Booking ID and original seat-only VND price. No admission
+is consumed. A failure after capture evidence is obtained rolls back all local
+writes; the next query commits that same external capture, without another charge.

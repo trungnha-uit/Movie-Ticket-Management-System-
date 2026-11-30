@@ -18,4 +18,6 @@ public class PurchaseScreenings {
             (r,n)->new Screening(r.getObject(1,UUID.class),r.getBigDecimal(2),r.getString(3),r.getString(4),r.getTimestamp(5).toInstant()),id)
             .stream().findFirst().orElseThrow(PublicShowtimes.Missing::new);
     }
+    public String definition(UUID id,long version){return jdbc.queryForObject("select definition::text from movie_app.showtime_revisions where showtime_id=? and version=?",String.class,id,version);}
+    public boolean matches(UUID id,long version){return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from movie_app.showtimes where id=? and version=? and status='PUBLISHED')",Boolean.class,id,version));}
 }

@@ -9,6 +9,10 @@ import org.springframework.stereotype.Repository;
 public class TicketVenueRepository {
     private final JdbcTemplate jdbc;
     public TicketVenueRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public com.se113.movie_ticket_ms.modules.venue.application.TicketVenues.Place place(UUID hallId){
+        return jdbc.queryForObject("select c.id,c.name,h.name from movie_app.halls h join movie_app.cinemas c on c.id=h.cinema_id where h.id=?",
+            (r,n)->new com.se113.movie_ticket_ms.modules.venue.application.TicketVenues.Place(r.getObject(1,UUID.class),r.getString(2),r.getString(3)),hallId);
+    }
     public AdmissionWindow forHall(UUID hallId) {
         return jdbc.queryForObject("""
             select c.check_in_opens_before_minutes, c.check_in_closes_after_minutes

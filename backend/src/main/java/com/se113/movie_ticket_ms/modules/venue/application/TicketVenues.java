@@ -10,6 +10,8 @@ public class TicketVenues {
     private final TicketVenueRepository repository;
     public TicketVenues(TicketVenueRepository repository) { this.repository = repository; }
     public record AdmissionWindow(int opensBeforeMinutes, int closesAfterMinutes) {}
+    public record Place(UUID cinemaId,String cinema,String hall) {}
+    public Place place(UUID hallId){return repository.place(hallId);}
     public AdmissionWindow forHall(UUID hallId) {
         return repository.forHall(hallId);
     }

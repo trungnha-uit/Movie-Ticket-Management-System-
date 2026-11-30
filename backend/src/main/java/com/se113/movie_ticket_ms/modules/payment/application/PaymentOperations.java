@@ -83,4 +83,15 @@ public class PaymentOperations {
     }
     @Transactional(propagation=Propagation.MANDATORY)
     public void uncertain(UUID id){jdbc.update("update movie_app.payment_attempts set status='UNKNOWN' where id=? and is_active and status in ('CREATED','PENDING','UNKNOWN')",id);}
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void captured(Attempt a,Verified verified,UUID cinema){
+        if(!verified.accepted()||!"SUCCESS".equals(verified.evidence().status()))throw new IllegalArgumentException("Verified capture required");
+        var e=verified.evidence();
+        jdbc.update("update movie_app.payment_attempts set status='SUCCESS',is_active=false,provider_order_reference=?,provider_reference=? where id=?",e.orderReference(),e.captureReference(),a.id());
+        jdbc.update("""
+            insert into movie_app.financial_events(booking_id,cinema_id,kind,payment_attempt_id,payment_event_id,amount_vnd,payment_method,environment,occurred_at,verified_at)
+            values(?,?,'COLLECTION',?,?,?,?,?,?,clock_timestamp())
+            on conflict (payment_attempt_id) where kind='COLLECTION' do nothing
+            """,a.bookingId(),cinema,a.id(),verified.eventId(),a.amount(),a.method(),a.environment(),Timestamp.from(e.occurredAt()));
+    }
 }

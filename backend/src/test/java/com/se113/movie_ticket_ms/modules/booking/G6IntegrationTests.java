@@ -58,6 +58,7 @@ class G6IntegrationTests {
     @Autowired PaymentOperations operations;
     @Autowired MockMvc mvc;
     @Autowired org.springframework.transaction.PlatformTransactionManager manager;
+    @Autowired com.se113.movie_ticket_ms.modules.tickets.infrastructure.TicketQrTokens qr;
     UUID actor,showtime;List<UUID> seats;
     @BeforeAll static void schema(@Autowired JdbcTemplate jdbc)throws Exception{
         assertEquals("g6_tests",jdbc.queryForObject("select current_database()",String.class));
@@ -106,6 +107,38 @@ class G6IntegrationTests {
         for(int n=0;n<2;n++)mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path).header("Authorization","Bearer fixture-secret").contentType("application/json").content(body))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
         assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.payment_events where verification_status='VERIFIED'",Integer.class));
+    }
+    @Test void concurrentSuccessCommitsOneTicketAndRecoverableEncryptedQr()throws Exception{
+        UUID booking=hold();var a=payments.start(actor,booking,UUID.randomUUID(),"FAKE");outcomes.put(a.id(),evidence(a,"SUCCESS"));
+        var barrier=new CyclicBarrier(2);
+        try(var pool=Executors.newFixedThreadPool(2)){
+            var x=pool.submit(()->{barrier.await();payments.reconcile(a.id());return true;});
+            var y=pool.submit(()->{barrier.await();payments.reconcile(a.id());return true;});
+            assertTrue(x.get(20,TimeUnit.SECONDS));assertTrue(y.get(20,TimeUnit.SECONDS));
+        }
+        assertEquals("CONFIRMED",holds.read(actor,booking).hold().status());
+        assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.showtime_seats where state='BOOKED'",Integer.class));
+        assertFalse(operations.get(a.id()).active());assertEquals("SUCCESS",operations.get(a.id()).status());
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.financial_events",Integer.class));
+        var ticket=jdbc.queryForMap("select * from movie_app.tickets where booking_id=?",booking);
+        String token=qr.recover((byte[])ticket.get("qr_token_ciphertext"),(String)ticket.get("qr_key_version"),(String)ticket.get("qr_token_hash"));
+        assertNotNull(token);assertTrue(token.length()>=43);assertEquals(0,ticket.get("admitted_count"));
+        var details=JSON.readTree(ticket.get("ticket_details_snapshot").toString());
+        assertEquals("G6 film",details.path("movie").asText());assertEquals("G6 cinema",details.path("cinema").asText());
+        assertEquals(2,details.path("seats").size());assertEquals(250000,details.path("price").asInt());assertEquals("buyer",ticket.get("customer_name_snapshot"));
+        payments.reconcile(a.id());assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.tickets",Integer.class));
+    }
+    @Test void ticketFailureRollsBackCaptureBookingSeatsAndFact(){
+        UUID booking=hold();var a=payments.start(actor,booking,UUID.randomUUID(),"FAKE");outcomes.put(a.id(),evidence(a,"SUCCESS"));
+        jdbc.execute("create function movie_app.g6_reject_ticket() returns trigger language plpgsql as $$ begin raise exception 'injected issuance failure'; end $$");
+        jdbc.execute("create trigger g6_reject_ticket before insert on movie_app.tickets for each row execute function movie_app.g6_reject_ticket()");
+        try{
+            assertThrows(org.springframework.dao.DataAccessException.class,()->payments.reconcile(a.id()));
+            assertEquals("HELD",holds.read(actor,booking).hold().status());assertEquals("PENDING",operations.get(a.id()).status());
+            assertEquals(0,jdbc.queryForObject("select count(*) from movie_app.financial_events",Integer.class));
+            assertEquals(0,jdbc.queryForObject("select count(*) from movie_app.payment_events",Integer.class));
+        }finally{jdbc.execute("drop trigger g6_reject_ticket on movie_app.tickets");jdbc.execute("drop function movie_app.g6_reject_ticket()");}
+        payments.reconcile(a.id());assertEquals("CONFIRMED",holds.read(actor,booking).hold().status());assertEquals(1,creates.get());
     }
     org.springframework.test.web.servlet.request.RequestPostProcessor principal(UUID id){
         var version=jdbc.queryForObject("select updated_at from movie_app.users where id=?",java.sql.Timestamp.class,id).toInstant();

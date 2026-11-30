@@ -23,4 +23,13 @@ public class BookingPurchases {
     }
     public java.time.Instant now(){return repository.now();}
     public void end(SeatHoldRepository.Hold hold,String status){repository.end(hold,status);}
+    public record Purchase(UUID customerId,long version) {}
+    public Purchase reference(UUID id){return repository.reference(id);}
+    public String screening(UUID id){var h=repository.lock(id);return screenings.definition(h.showtimeId(),reference(id).version());}
+    public boolean confirm(com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository.Hold hold){
+        if(!hold.status().equals("HELD")||!hold.deadline().isAfter(now())||!screenings.matches(hold.showtimeId(),reference(hold.id()).version()))return false;
+        var seats=repository.lockSeats(hold.showtimeId(),hold.seatIds());
+        if(seats.size()!=hold.seatIds().size()||seats.stream().anyMatch(s->!"HELD".equals(s.state())||!hold.id().equals(s.bookingId())))return false;
+        repository.confirm(hold);return true;
+    }
 }
