@@ -1,6 +1,9 @@
 # Generated test output
 /artifacts/
 
+# Local Figma design reference cache
+/docs/figma/
+
 # Frontend dependencies and build output
 /frontend/node_modules/
 /frontend/dist/
