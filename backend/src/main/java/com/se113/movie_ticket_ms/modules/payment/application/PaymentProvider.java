@@ -11,7 +11,9 @@ public interface PaymentProvider {
                  String currency, BigDecimal rate, String source, Instant quotedAt) {}
     record Order(UUID attemptId, UUID bookingId, UUID key, BigDecimal amount, String currency,
                  String orderReference, String captureReference, Instant createdAt) {}
-    record Checkout(String orderReference, String redirectUrl, String qrUrl) {}
+    record Checkout(String orderReference, String redirectUrl, String qrUrl, String qrPayload) {
+        public Checkout(String orderReference,String redirectUrl,String qrUrl){this(orderReference,redirectUrl,qrUrl,null);}
+    }
     record Evidence(String eventId, UUID attemptId, UUID bookingId, String orderReference,
                     String captureReference, BigDecimal amount, String currency,
                     String environment, String status, Instant occurredAt) {}

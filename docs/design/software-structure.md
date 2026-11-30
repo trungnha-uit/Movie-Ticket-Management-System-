@@ -2,6 +2,17 @@
 
 Status: approved
 
+G6 application delivery 2026-11-30: Booking composes durable Payment Attempts,
+verified outcomes, atomic purchase/seat/Ticket confirmation and late-capture
+resolution through module contracts. Payment owns immutable quotes, external
+adapters/evidence, collection/refund facts and reversal intent; Tickets issues one
+encrypted recoverable QR. The real checkout uses enabled server methods and
+captured seat-only totals. V12/V13 are subsequent migrations, not a live rollout.
+See [runtime contract](g6-payments.md), [delivery](../reports/g6-implementation.md)
+and [traceability](../../tests/traceability/g6-payments.md). Fake workflows and
+SePay code extraction have separate evidence. The owner deferred PayPal and
+SePay localhost-webhook smoke; no complete provider E2E acceptance is claimed.
+
 G5 application delivery 2026-11-28: Booking now owns real physical-seat reads,
 atomic all-seat acquisition/replay, captured-price/policy/deadline responses and
 scheduled expiry/owned explicit end. Scheduling and Venue supply narrow purchase

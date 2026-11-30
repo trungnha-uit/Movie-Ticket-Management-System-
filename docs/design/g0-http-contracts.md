@@ -1,5 +1,16 @@
 # G0 HTTP contract baseline
 
+G6 runtime revisions are marked `implemented-g6`: CUSTOMER-only GET
+`/payment-methods`, owned POST `/bookings/{bookingId}/payment-attempts` (200 on
+creation/replay), owned GET `/{bookingId}/payment-attempts/latest` and CSRF-protected
+POST `/{bookingId}/payment-attempts/refresh`, all under `/api/v1`.
+These replace the target generic Attempt-ID GET and Staff buyer authorization;
+counter integration remains G8. The webhook path has provider authentication and
+an independent status query, never a trusted generic browser-success body.
+Payment amounts/rates use JSON numbers; original Booking total remains its string
+representation. [G6 contract](g6-payments.md) describes exact fields, nullable
+checkout, provider capability and deferred external acceptance.
+
 G5 runtime revisions are marked `implemented-g5`: CUSTOMER-only real seat map,
 POST `/api/v1/bookings/holds`, owned GET `/api/v1/bookings/{id}` and naturally
 idempotent POST `/api/v1/bookings/{id}/end`. Hold writes use CSRF and a persisted

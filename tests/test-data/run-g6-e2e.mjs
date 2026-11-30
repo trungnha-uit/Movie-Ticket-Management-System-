@@ -1,0 +1,64 @@
+import {spawn,execFileSync} from 'node:child_process';
+import {mkdir,open,readFile,writeFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {join} from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {prepareTestCafeRuntime} from './testcafe-runtime.mjs';
+import {startFakePaymentProvider} from './fake-payment-provider.mjs';
+
+await prepareTestCafeRuntime();
+const {default:createTestCafe}=await import('testcafe');
+const root=fileURLToPath(new URL('../../',import.meta.url)),output=join(root,'artifacts/g6-e2e');
+await mkdir(output,{recursive:true});
+const children=[],logs=[];let cafe,provider,exitStatus=1;
+async function launch(command,args,cwd,env,name){
+ const log=await open(join(output,name),'w');logs.push(log);
+ const child=spawn(command,args,{cwd,env:{...process.env,...env},windowsHide:true,stdio:['ignore',log.fd,log.fd]});
+ children.push(child);child.on('error',error=>console.error(error.message));return child;
+}
+async function ready(url,child){
+ for(let n=0;n<160;n++){
+  if(child.exitCode!==null)throw new Error('Service exited: '+output);
+  try{if((await fetch(url)).ok)return;}catch{/* startup */}
+  await new Promise(resolve=>setTimeout(resolve,250));
+ }
+ throw new Error('Service unavailable: '+url);
+}
+const command=(database,sql)=>execFileSync('docker',['exec','movie-ticket-g1-tests','psql','-U','g1_tests','-d',database,'-v','ON_ERROR_STOP=1','-tAc',sql],{encoding:'utf8',windowsHide:true}).trim();
+const install=async(database,path)=>execFileSync('docker',['exec','-i','movie-ticket-g1-tests','psql','-U','g1_tests','-d',database,'-v','ON_ERROR_STOP=1'],{input:await readFile(join(root,path)),windowsHide:true,stdio:['pipe','ignore','pipe']});
+try{
+ if(!command('g1_tests',"select 1 from pg_database where datname='g6_browser_tests'"))command('g1_tests','create database g6_browser_tests');
+ if(!command('g6_browser_tests',"select 1 from pg_namespace where nspname='movie_app'"))await install('g6_browser_tests','docs/database/current_db.sql');
+ if(!command('g6_browser_tests',"select 1 from information_schema.columns where table_schema='movie_app' and table_name='payment_attempts' and column_name='dispatch_started_at'"))throw new Error('G6 browser DB requires reviewed V12/V13; never replay installed migrations');
+ command('g6_browser_tests','create extension if not exists pgcrypto with schema extensions');
+ const run=randomUUID();
+ const seed=(await readFile(join(root,'tests/test-data/g5-browser-seed.sql'),'utf8')).replaceAll("current_database()<>'g5_browser_tests'","current_database()<>'g6_browser_tests'").replaceAll('__RUN__',run);
+ command('g6_browser_tests',seed);
+ process.env.G6_CUSTOMER_EMAIL='g5-customer-'+run+'@example.test';
+ process.env.G6_SHOWTIMES=command('g6_browser_tests',`select string_agg(s.id::text,',' order by starts_at) from movie_app.showtimes s join movie_app.movies m on m.id=s.movie_id where m.slug='g5-${run}'`);
+ provider=await startFakePaymentProvider();
+ const java=join(process.env.JAVA_HOME||'C:/Program Files/Eclipse Adoptium/jdk-21.0.12.101-hotspot','bin/java.exe');
+ const backend=await launch(java,['-jar','target/demo-0.0.1-SNAPSHOT.jar','--spring.profiles.active=test','--server.address=127.0.0.1','--server.port=18088','--identity.frontend-url=http://127.0.0.1:15181'],join(root,'backend'),{
+  TEST_DB_URL:'jdbc:postgresql://127.0.0.1:15433/g6_browser_tests',TEST_DB_USER:'g1_tests',TEST_DB_PASSWORD:'g1_tests_local_only',
+  PAYMENT_FAKE_ENABLED:'true',PAYMENT_FAKE_URL:'http://127.0.0.1:18089',PAYMENT_FAKE_SECRET:provider.secret,
+  PAYMENT_SEPAY_ENABLED:'false',PAYMENT_PAYPAL_ENABLED:'false',
+  TICKETS_QR_KEYS:JSON.stringify({g6:Buffer.alloc(32,7).toString('base64')}),TICKETS_QR_ACTIVE_VERSION:'g6',
+ },'browser-backend.log');
+ await ready('http://127.0.0.1:18088/api/v1/health',backend);
+ const vite=fileURLToPath(new URL('../../bin/vite.js',import.meta.resolve('vite')));
+ const frontend=await launch(process.execPath,[vite,'--host','127.0.0.1','--port','15181','--strictPort'],join(root,'frontend'),{BACKEND_PROXY_URL:'http://127.0.0.1:18088',VITE_IDENTITY_API_URL:'',VITE_GOOGLE_AUTH_URL:''},'browser-frontend.log');
+ await ready('http://127.0.0.1:15181/',frontend);process.env.FRONTEND_URL='http://127.0.0.1:15181';
+ cafe=await createTestCafe('127.0.0.1');
+ const failures=await cafe.createRunner().src(join(root,'tests/e2e/testcafe/g6-live.test.js')).browsers(process.env.PAGE_TEST_BROWSER||'chrome:headless')
+  .reporter([{name:'spec'},{name:'json',output:join(output,'testcafe-results.json')}]).screenshots({path:output,takeOnFails:true})
+  .run({disableNativeAutomation:true,browserInitTimeout:30000});
+ if(!failures){
+  const state=JSON.parse(command('g6_browser_tests',`select json_build_object('bookings',count(*),'confirmed',count(*) filter(where b.status='CONFIRMED'),'attempts',(select count(*) from movie_app.payment_attempts p where p.booking_id in (select id from movie_app.bookings where customer_id=b.customer_id)),'tickets',(select count(*) from movie_app.tickets t where t.booking_id in(select id from movie_app.bookings where customer_id=b.customer_id))) from movie_app.bookings b where b.customer_id=(select id from movie_app.users where email='g5-customer-${run}@example.test') group by b.customer_id`));
+  await writeFile(join(output,'database-final-state.json'),JSON.stringify({run,...state,providerCreates:provider.stats.creates},null,2));
+  if(state.bookings!==3||state.confirmed!==2||state.attempts!==4||state.tickets!==2||provider.stats.creates!==4)throw new Error('Unexpected browser/native DB state');
+  console.log('PASS native DB reconciliation: 3 Bookings, 4 Attempts/dispatches, 2 confirmed Tickets.');
+ }
+ exitStatus=failures?1:0;
+}catch(error){console.error(error);}
+finally{if(cafe)await cafe.close();for(const child of children.reverse())child.kill();for(const log of logs)await log.close();if(provider)await provider.close();}
+process.exit(exitStatus);

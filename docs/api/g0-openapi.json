@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Movie Ticket G0 target contracts",
-    "version": "0.4.0-g4",
-    "description": "Target contracts with G1 settings, G2 email change, G3 Catalog/Venue and G4 Admin/public Scheduling runtime schemas. Other operations retain their declared implementation status. Seat acquisition/payment integration remains G5/G6. See docs/design/g0-http-contracts.md and tests/traceability/g4-scheduling.md."
+    "version": "0.6.0-g6",
+    "description": "Target contracts with G1-G6 runtime schemas, including owned online payment methods/Attempts/status/refresh and authenticated provider hints. Other operations retain their declared implementation status. PayPal Sandbox acceptance is deferred by the owner; implementation markers do not claim provider smoke success or deployment. See docs/design/g0-http-contracts.md and docs/reports/g6-implementation.md."
   },
   "servers": [
     {
@@ -3337,49 +3337,26 @@
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
     },
-    "/api/v1/bookings/{bookingId}/payment-attempts": {
-      "post": {
-        "operationId": "startPaymentAttempt",
+    "/api/v1/payment-methods": {
+      "get": {
+        "operationId": "paymentMethods",
         "tags": [
           "PaymentOperations"
         ],
-        "summary": "startPaymentAttempt",
-        "description": "Verified Customer owns online Booking; current assigned Staff uses counter BANK_TRANSFER only. One active attempt. Backend chooses provider/environment and immutable quote; no client amount/rate. Same key replays same Attempt, new retry only after failure within original hold.",
+        "summary": "paymentMethods",
+        "description": "Server-enabled methods only. FAKE is unavailable in prod; no client provider/environment or conversion input.",
         "security": [
           {
-            "sessionCookie": [],
-            "csrfToken": []
+            "sessionCookie": []
           }
         ],
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
-          },
-          {
-            "name": "bookingId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/Idempotency"
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AttemptInput"
-              }
-            }
-          }
-        },
         "responses": {
-          "201": {
+          "200": {
             "description": "Success",
             "headers": {
               "X-Request-ID": {
@@ -3398,7 +3375,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Attempt"
+                  "$ref": "#/components/schemas/PaymentMethods"
                 }
               }
             }
@@ -3432,26 +3409,26 @@
           "ID-04"
         ],
         "x-acceptance-cases": [
-          "CFG-06",
-          "G6 outcome/quote/security/replay cases pending"
+          "G6-01-14; provider smoke scopes recorded separately"
         ],
-        "x-role": "BUYER_OR_ASSIGNED_STAFF",
-        "x-implementation-status": "not-implemented",
+        "x-role": "CUSTOMER",
+        "x-implementation-status": "implemented-g6",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
     },
-    "/api/v1/payment-attempts/{attemptId}": {
-      "get": {
-        "operationId": "paymentStatus",
+    "/api/v1/bookings/{bookingId}/payment-attempts": {
+      "post": {
+        "operationId": "startPaymentAttempt",
         "tags": [
           "PaymentOperations"
         ],
-        "summary": "paymentStatus",
-        "description": "Ownership/Cinema scope enforced; browser return never establishes SUCCESS.",
+        "summary": "startPaymentAttempt",
+        "description": "Verified Customer owns online Booking. One active attempt. Backend chooses provider/environment and immutable quote; no client amount/rate. Same key replays same Attempt, new retry only after failure within original hold. Counter authorization remains G8.",
         "security": [
           {
-            "sessionCookie": []
+            "sessionCookie": [],
+            "csrfToken": []
           }
         ],
         "parameters": [
@@ -3459,15 +3436,28 @@
             "$ref": "#/components/parameters/RequestId"
           },
           {
-            "name": "attemptId",
+            "name": "bookingId",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttemptInput"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Success",
@@ -3522,11 +3512,189 @@
           "ID-04"
         ],
         "x-acceptance-cases": [
-          "CFG-06",
-          "G6 outcome/quote/security/replay cases pending"
+          "G6-01-14; provider smoke scopes recorded separately"
         ],
-        "x-role": "BUYER_OR_ASSIGNED_STAFF",
-        "x-implementation-status": "not-implemented",
+        "x-role": "CUSTOMER",
+        "x-implementation-status": "implemented-g6",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
+    "/api/v1/bookings/{bookingId}/payment-attempts/latest": {
+      "get": {
+        "operationId": "paymentStatus",
+        "tags": [
+          "PaymentOperations"
+        ],
+        "summary": "paymentStatus",
+        "description": "Owned latest Attempt, null when none exists. No provider I/O; browser return never establishes SUCCESS.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LatestAttempt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "PaymentOperations",
+        "x-srs-ids": [
+          "ID-15",
+          "ID-16",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "G6-01-14; provider smoke scopes recorded separately"
+        ],
+        "x-role": "CUSTOMER",
+        "x-implementation-status": "implemented-g6",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
+    "/api/v1/bookings/{bookingId}/payment-attempts/refresh": {
+      "post": {
+        "operationId": "refreshPaymentStatus",
+        "tags": [
+          "PaymentOperations"
+        ],
+        "summary": "refreshPaymentStatus",
+        "description": "Owned CSRF-protected query/reconciliation. Provider I/O outside transaction; verified outcomes apply atomically to the original purchase.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LatestAttempt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "PaymentOperations",
+        "x-srs-ids": [
+          "ID-15",
+          "ID-16",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "G6-01-14; provider smoke scopes recorded separately"
+        ],
+        "x-role": "CUSTOMER",
+        "x-implementation-status": "implemented-g6",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -3538,7 +3706,7 @@
           "PaymentOperations"
         ],
         "summary": "providerWebhook",
-        "description": "Provider-specific raw bytes; no browser cookie/CSRF. Adapter verifies actual signature/auth, environment, reference/attempt, expected quoted amount/currency/state and stable event identity before recording VERIFIED. Persist receipt before acknowledgement; provider-specific acknowledgement/retry mapping required.",
+        "description": "Fake/SePay configured Authorization authentication; PayPal Sandbox transmission verification. Authenticated hints only trigger an independent authoritative provider query. JSON acknowledgement success=true after handling; invalid authentication returns 401. No browser cookie/CSRF. Counter scope and external provider acceptance retain their separate gates.",
         "security": [
           {
             "providerAuthentication": []
@@ -3556,7 +3724,8 @@
               "type": "string",
               "enum": [
                 "sepay",
-                "paypal"
+                "paypal",
+                "fake"
               ]
             }
           }
@@ -3607,12 +3776,11 @@
           "ID-16"
         ],
         "x-acceptance-cases": [
-          "CFG-06",
-          "G6 outcome/quote/security/replay cases pending"
+          "G6-01-14; provider smoke scopes recorded separately"
         ],
         "x-role": "PROVIDER",
-        "x-implementation-status": "not-implemented",
-        "x-policy-gate": "G6 adapter capability/security/acknowledgement contracts; raw request schema is provider-specific and intentionally not a trusted generic success body.",
+        "x-implementation-status": "implemented-g6",
+        "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
     },
@@ -7048,8 +7216,56 @@
             "type": "string",
             "enum": [
               "BANK_TRANSFER",
-              "CARD"
+              "CARD",
+              "FAKE"
             ]
+          }
+        }
+      },
+      "AttemptCheckout": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orderReference",
+          "redirectUrl",
+          "qrUrl",
+          "qrPayload"
+        ],
+        "properties": {
+          "orderReference": {
+            "type": "string"
+          },
+          "redirectUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "qrUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "qrPayload": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "PaymentMethods": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "methods"
+        ],
+        "properties": {
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "BANK_TRANSFER",
+                "CARD",
+                "FAKE"
+              ]
+            }
           }
         }
       },
@@ -7059,6 +7275,8 @@
         "required": [
           "id",
           "bookingId",
+          "key",
+          "method",
           "status",
           "active",
           "provider",
@@ -7067,11 +7285,14 @@
           "currency",
           "providerAmount",
           "providerCurrency",
-          "quoteSource",
+          "rate",
+          "rateSource",
           "quotedAt",
-          "exchangeRate",
-          "observedAt",
-          "nextAction"
+          "orderReference",
+          "captureReference",
+          "createdAt",
+          "dispatchStartedAt",
+          "checkout"
         ],
         "properties": {
           "id": {
@@ -7082,9 +7303,22 @@
             "type": "string",
             "format": "uuid"
           },
+          "key": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "BANK_TRANSFER",
+              "CARD",
+              "FAKE"
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
+              "CREATED",
               "PENDING",
               "UNKNOWN",
               "SUCCESS",
@@ -7106,63 +7340,67 @@
           "environment": {
             "type": "string",
             "enum": [
-              "LIVE",
               "SANDBOX",
               "TEST"
             ]
           },
           "amount": {
-            "type": "string",
-            "pattern": "^-?[0-9]+(\\.[0-9]{1,2})?$",
-            "description": "Exact decimal; VND original purchase/report value. No floating point repricing."
+            "type": "number"
           },
           "currency": {
             "type": "string"
           },
           "providerAmount": {
-            "type": "string",
-            "pattern": "^-?[0-9]+(\\.[0-9]{1,2})?$",
-            "description": "Exact decimal; VND original purchase/report value. No floating point repricing."
+            "type": "number"
           },
           "providerCurrency": {
             "type": "string"
           },
-          "quoteSource": {
-            "type": "string"
+          "rate": {
+            "type": "number"
+          },
+          "rateSource": {
+            "type": "string",
+            "nullable": true
           },
           "quotedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "nullable": true
           },
-          "exchangeRate": {
-            "type": "string"
+          "orderReference": {
+            "type": "string",
+            "nullable": true
           },
-          "observedAt": {
+          "captureReference": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
             "type": "string",
             "format": "date-time"
           },
-          "nextAction": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "kind"
-            ],
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "TRANSFER_INSTRUCTIONS",
-                  "PROVIDER_HOSTED",
-                  "WAIT",
-                  "NONE"
-                ]
-              },
-              "url": {
-                "type": "string",
-                "format": "uri",
-                "nullable": true
-              }
-            }
+          "dispatchStartedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "checkout": {
+            "$ref": "#/components/schemas/AttemptCheckout",
+            "nullable": true
+          }
+        }
+      },
+      "LatestAttempt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attempt"
+        ],
+        "properties": {
+          "attempt": {
+            "$ref": "#/components/schemas/Attempt",
+            "nullable": true
           }
         }
       },

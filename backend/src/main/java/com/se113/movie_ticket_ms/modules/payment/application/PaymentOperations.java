@@ -102,7 +102,7 @@ public class PaymentOperations {
     public void outcome(Attempt a,String status,boolean timedOut){
         if(a.status().equals("SUCCESS"))return;
         if(Set.of("FAILED","CANCELLED").contains(a.status()))return;
-        boolean active=!timedOut&&Set.of("PENDING","UNKNOWN").contains(status);
+        boolean active=a.active()&&!timedOut&&Set.of("PENDING","UNKNOWN").contains(status);
         jdbc.update("update movie_app.payment_attempts set status=?,is_active=? where id=?",status,active,a.id());
     }
     @Transactional(propagation=Propagation.MANDATORY)

@@ -64,6 +64,7 @@ class G6IntegrationTests {
         }catch(Exception ex){throw new ExceptionInInitializerError(ex);}
     }
     @DynamicPropertySource static void config(DynamicPropertyRegistry r){
+        r.add("payment.sepay.enabled",()->"false");r.add("payment.paypal.enabled",()->"false");
         r.add("spring.datasource.url",()->System.getenv("G6_TEST_DB_URL"));r.add("spring.datasource.username",()->"g1_tests");r.add("spring.datasource.password",()->"g1_tests_local_only");
         r.add("booking.expiration.enabled",()->"false");r.add("payment.reconciliation.enabled",()->"false");
         r.add("payment.fake.enabled",()->"true");r.add("payment.fake.url",()->"http://127.0.0.1:"+provider.getAddress().getPort());r.add("payment.fake.secret",()->"fixture-secret");
@@ -235,6 +236,16 @@ class G6IntegrationTests {
         assertEquals(new java.math.BigDecimal("0.00"),jdbc.queryForObject("select sum(case when kind='COLLECTION' then amount_vnd else -amount_vnd end) from movie_app.financial_events",java.math.BigDecimal.class));
     }
     @Autowired BookingPurchases purchaseContract;
+    @Test void uncertainQueryAfterReleasedPendingTimeoutNeverReactivatesExpiredAttempt(){
+        UUID booking=hold();var a=payments.start(actor,booking,UUID.randomUUID(),"FAKE");age(booking);
+        new org.springframework.transaction.support.TransactionTemplate(manager).executeWithoutResult(s->{
+            var h=purchaseContract.lock(booking);operations.outcome(operations.get(a.id()),"PENDING",true);purchaseContract.end(h,"EXPIRED");
+        });
+        outcomes.put(a.id(),evidence(a,"UNKNOWN"));payments.reconcile(a.id());
+        assertEquals("UNKNOWN",operations.get(a.id()).status());assertFalse(operations.get(a.id()).active());
+        assertEquals("EXPIRED",holds.read(actor,booking).hold().status());
+        assertEquals(0,jdbc.queryForObject("select count(*) from movie_app.tickets",Integer.class));
+    }
     @Test void expiryAndSuccessRaceHasOneConsistentPurchase()throws Exception{
         UUID booking=hold();var a=payments.start(actor,booking,UUID.randomUUID(),"FAKE");age(booking);outcomes.put(a.id(),evidence(a,"SUCCESS"));
         var barrier=new CyclicBarrier(2);

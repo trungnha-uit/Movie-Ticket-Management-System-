@@ -1,13 +1,27 @@
 # Checkout frontend
 
-Status: real Booking hold summary plus separate demo interface; Payment Provider integration is not implemented.
+Status: G6 real checkout uses owned Payment Attempts and server-enabled methods;
+the separate demo interface remains a preview without purchase authority.
+
+G6 update 2026-11-30: `/ticket-checkout?booking=...` reads the original Booking,
+enabled methods and latest Attempt. Pay submits only method/request identity,
+never price/environment/FX/card details. Bank QR comes from the stored provider
+checkout; FAKE QR is visibly test-only. Refresh/polling query authoritative status;
+FAILED permits a new Attempt on the same hold, UNKNOWN offers reconciliation,
+SUCCESS links to the original Ticket/QR, and reversal states explain resolution.
+An uncertain submission persists its request UUID and method before dispatch,
+freezes the method and recovers the server Attempt after reload. Price is the
+captured seat-only total, with no fee/concession inputs. PayPal hosted-checkout
+code is configuration-gated; the owner deferred its acceptance. See
+[G6 runtime](g6-payments.md) and [verification](../reports/g6-implementation.md).
 
 G5 update 2026-11-28: real-ID selection confirms a server-owned atomic hold.
 `/ticket-checkout?booking=...` restores its original total/settings/deadline, offers
 refresh and safe explicit end, and collects no demo fees/extras/card fields. A
 real Showtime URL without a Booking cannot become a demo checkout. See
 [G5 contract](g5-booking.md) and [executed evidence](../reports/g5-implementation.md).
-The descriptions below retain their demo-only scope; actual payment remains G6.
+The descriptions below retain their demo-only scope; real payment follows the G6
+update above and cannot be initiated from a demo selection.
 
 Price target accepted 2026-11-17, D07:
 [ADR 0014](../adr/0014-reporting-scope-and-price-sources.md) limits actual

@@ -1,5 +1,11 @@
 # G6 electronic payments
 
+Delivery scope 2026-11-30: the owner deferred PayPal and requested no SePay
+localhost-webhook test. The application workflows/real checkout are delivered
+with deterministic fake evidence and a separate credentialed SePay Test Mode
+code-extraction smoke. See [delivery report](../reports/g6-implementation.md).
+Provider E2E acceptance and live migration rollout retain their separate gates.
+
 Payment owns provider adapters, Attempts, verified events, reversals and financial
 facts. Booking owns allocation/confirmation; Tickets owns issuance. All local
 confirmation writes join one transaction. Provider I/O happens after durable intent,
@@ -37,6 +43,10 @@ collection; the application accepts no card number, expiry or security code.
 
 External smoke is Not Run until actual test credentials, SePay test bank account,
 public HTTPS callback/return URL and PayPal account eligibility are supplied.
+
+Update: SePay account/token and exact `MT` code recognition were verified in one
+credentialed Test Mode simulation; see [scoped report](../reports/g6-sepay-code-smoke.md).
+That result does not establish Booking/Ticket or webhook-delivery acceptance.
 
 ### SePay transfer code
 
@@ -115,6 +125,15 @@ the QR. Stored snapshots include captured screening, Movie, Cinema, Hall, seat
 labels, Customer name, Booking ID and original seat-only VND price. No admission
 is consumed. A failure after capture evidence is obtained rolls back all local
 writes; the next query commits that same external capture, without another charge.
+
+The real checkout reads enabled methods/latest Attempt and submits only method
+and request UUID. It persists both before dispatch and freezes the submitted
+method during response uncertainty. Reload recovers server state or retries that
+same command. Provider bank QR and hosted redirect come from stored checkout;
+fake QR is clearly labelled as test-only. No raw card fields, concession inputs or
+service fee appear in the real purchase. Failed requests can retry on the same
+Booking/deadline; unknown status offers refresh/polling, confirmed purchase links
+to its existing Ticket, and pending/completed reversals retain distinct messages.
 
 ## Non-success outcomes and reconciliation
 

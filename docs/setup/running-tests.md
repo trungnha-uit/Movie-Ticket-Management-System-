@@ -1,5 +1,18 @@
 # Running tests
 
+G6 Payment: with `movie-ticket-g1-tests` running, execute
+`node tests/test-data/run-g6-checks.mjs` to package the backend and run native
+API/transaction/concurrency checks on fixed loopback `g6_tests`. Then run
+`node tests/test-data/run-g6-e2e.mjs` for TestCafe against `g6_browser_tests`, real
+backend and authenticated external fake provider. Provider selection is isolated
+from real `.env` settings. `--unit-regression` on the checks runner runs backend
+unit/security tests excluding integration/persistence/live-DB smoke and writes a
+separate log. SQL regression: `node tests/test-data/check-database-alignment.mjs`.
+Evidence goes under ignored `artifacts/g6-e2e/` and `artifacts/schema-validation/`.
+SePay code-extraction smoke has its own [report](../reports/g6-sepay-code-smoke.md);
+PayPal and SePay localhost-webhook smoke are deferred by the owner. These commands
+do not deploy migrations or prove live provider processing.
+
 G4 Scheduling: `node tests/test-data/run-g4-checks.mjs` packages with JDK 21,
 runs native HTTP/transaction checks on fixed local `g4_tests`, then TestCafe on
 `g4_browser_tests` (Docker container `movie-ticket-g1-tests`, port 15433). Public

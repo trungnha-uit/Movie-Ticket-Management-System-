@@ -194,13 +194,21 @@ Nghiệm thu: A/B tranh E5 chỉ một thành công; bộ nhiều ghế có mộ
 
 Phụ thuộc: G5; Tickets issuance contract cần làm cùng transaction confirmation.
 
-- [ ] Provider contract create/query/cancel/refund theo capability; fake trước, sau đó SePay test và PayPal Sandbox. Cấu hình server quyết định provider/environment, không nhận môi trường live tùy ý từ client.
-- [ ] Attempt bất biến về quote/reference/key, tối đa một active; Pay lặp trả Attempt cũ, FAILED retry tạo Attempt mới trên cùng Booking/deadline; xử lý mất response và request đồng thời.
-- [ ] Webhook/status verification theo provider, Booking/Attempt/order/capture/amount/currency/environment/state và dedup/replay. Booking VND và provider quote giữ riêng; browser không cấp tỷ giá.
-- [ ] SUCCESS hợp lệ: event verified + Attempt inactive + Booking CONFIRMED + toàn ghế BOOKED + đúng một Ticket/QR commit nhất quán. Tạo QR ngẫu nhiên, lưu hash/ciphertext/key version bằng cơ chế có sẵn; snapshot đủ dữ liệu QD44.
-- [ ] FAILED giữ hold; CANCELLED release theo trạng thái authoritative; UNKNOWN query; PENDING theo dõi/timeout/query/cancel và release khi phù hợp. Chưa capture không tạo refund.
-- [ ] Late SUCCESS: acquire lại toàn bộ chỉ nếu AVAILABLE; có ghế BOOKED hoặc HELD của người khác không chiếm; tạo resolution/reversal có audit theo capability, không bỏ callback. UNKNOWN reversal giữ đang xử lý, không gửi lệnh mới mù quáng.
-- [ ] Thay nhãn E-wallet bằng phương thức đúng cấu hình; hiển thị QR Attempt server, hosted fields/tokenization thẻ, trạng thái có thể retry. Theo D07/ADR 0014, tổng thật chỉ gồm giá ghế snapshot, không demo extras/service fee; cả UI và server phải loại các khoản này, không tin browser total. Doanh thu đồ ăn ngoài là input báo cáo, không checkout charge.
+Bàn giao ứng dụng 30/11/2026: [runtime contract](../design/g6-payments.md),
+[báo cáo kiểm chứng](../reports/g6-implementation.md), [traceability](../../tests/traceability/g6-payments.md).
+Các dấu hoàn tất dưới đây là code và kiểm thử trong phạm vi fake + SePay hiện tại,
+không phải nghiệm thu toàn bộ provider/live. Chủ dự án yêu cầu **chưa làm PayPal**
+và **không cần thử webhook SePay localhost**; PayPal chỉ còn scaffold bị chặn bởi
+cấu hình, chưa nghiệm thu. SePay đã pass một giao dịch Test Mode nhận diện mã,
+chưa có bằng chứng toàn luồng webhook → Booking → Ticket. V12/V13 chưa rollout live.
+
+- [x] Provider contract create/query/cancel/refund theo capability; fake có kiểm thử deterministic, SePay TEST có adapter và smoke nhận diện mã. Cấu hình server quyết định provider/environment, không nhận môi trường live tùy ý từ client. PayPal Sandbox và capability SePay cancel/refund chưa được nghiệm thu, theo phạm vi/gate trên.
+- [x] Attempt bất biến về quote/reference/key, tối đa một active; Pay lặp trả Attempt cũ, FAILED retry tạo Attempt mới trên cùng Booking/deadline; xử lý mất response và request đồng thời.
+- [x] Webhook/status verification theo provider, Booking/Attempt/order/capture/amount/currency/environment/state và dedup/replay. Booking VND và provider quote giữ riêng; browser không cấp tỷ giá. Webhook chỉ kích hoạt query độc lập; fake có kiểm chứng thực thi, smoke provider giữ gate riêng.
+- [x] SUCCESS hợp lệ: event verified + Attempt inactive + Booking CONFIRMED + toàn ghế BOOKED + đúng một Ticket/QR commit nhất quán. Tạo QR ngẫu nhiên, lưu hash/ciphertext/key version bằng cơ chế có sẵn; snapshot đủ dữ liệu QD44.
+- [x] FAILED giữ hold; CANCELLED release theo trạng thái authoritative; UNKNOWN query; PENDING theo dõi/timeout/query/cancel và release khi phù hợp. Chưa capture không tạo refund. Attempt đã inactive sau timeout không bị query UNKNOWN kích hoạt lại.
+- [x] Late SUCCESS: acquire lại toàn bộ chỉ nếu AVAILABLE; có ghế BOOKED hoặc HELD của người khác không chiếm; tạo resolution/reversal có audit theo capability, không bỏ callback. UNKNOWN reversal giữ đang xử lý, không gửi lệnh mới mù quáng.
+- [x] Checkout thật dùng phương thức đúng cấu hình và QR Attempt server, trạng thái có thể retry; hosted-checkout thẻ giữ scaffold/gate PayPal nêu trên. Theo D07/ADR 0014, tổng thật chỉ gồm giá ghế snapshot, không demo extras/service fee; cả UI và server loại các khoản này, không tin browser total. Doanh thu đồ ăn ngoài là input báo cáo, không checkout charge. Demo tách riêng không có quyền tạo giao dịch.
 
 Nghiệm thu: Pay/callback lặp không nhân charge/Attempt active/Ticket; callback giả/sai tiền/currency/reference không xác nhận; test tất cả outcome và expiry race; fake tái lập được. Sandbox smoke tách khỏi kiểm thử deterministic; không tuyên bố SePay có refund API khi chưa xác minh capability thực tế.
 
