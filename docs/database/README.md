@@ -1,3 +1,8 @@
+G6 item 2, 2026-11-30: **V12** adds durable dispatch/checkout evidence and
+write-once provider references to Payment Attempts. Apply only after V11 inspection,
+backup and rehearsal; V1–V11 are preserved. The generated empty target includes
+V1–V12. No live migration is performed. See [G6 contract](../design/g6-payments.md).
+
 G4 item 3, 2026-11-28: **V10** serializes Scheduling mutations with Booking/Payment
 writes and adds immutable screening revisions plus Booking references. Existing
 records get explicit G4_BASELINE evidence; original application rows are unchanged.

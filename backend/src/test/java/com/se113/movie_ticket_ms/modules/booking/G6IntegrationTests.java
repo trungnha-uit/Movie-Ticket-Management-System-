@@ -1,0 +1,132 @@
+package com.se113.movie_ticket_ms.modules.booking;
+
+import com.se113.movie_ticket_ms.modules.booking.application.*;
+import com.se113.movie_ticket_ms.modules.payment.application.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.*;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@EnabledIfEnvironmentVariable(named="G6_TEST_DB_URL",matches="jdbc:postgresql://127\\.0\\.0\\.1:15433/g6_tests")
+class G6IntegrationTests {
+    static final JsonMapper JSON=JsonMapper.builder().build();
+    static final Map<UUID,PaymentProvider.Order> orders=new ConcurrentHashMap<>();
+    static final Map<UUID,PaymentProvider.Evidence> outcomes=new ConcurrentHashMap<>();
+    static final AtomicInteger creates=new AtomicInteger();
+    static final com.sun.net.httpserver.HttpServer provider;
+    static {
+        try{
+            provider=com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
+            provider.createContext("/",exchange->{
+                if(!"Bearer fixture-secret".equals(exchange.getRequestHeaders().getFirst("Authorization"))){exchange.sendResponseHeaders(401,-1);exchange.close();return;}
+                String path=exchange.getRequestURI().getPath();Object response;
+                if(path.equals("/orders")){
+                    var order=JSON.readValue(new String(exchange.getRequestBody().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8),PaymentProvider.Order.class);
+                    creates.incrementAndGet();orders.putIfAbsent(order.attemptId(),order);
+                    response=new PaymentProvider.Checkout(order.attemptId().toString(),null,null);
+                }else{
+                    UUID id=UUID.fromString(path.split("/")[2]);var o=orders.get(id);
+                    response=outcomes.getOrDefault(id,new PaymentProvider.Evidence(null,id,o.bookingId(),id.toString(),null,o.amount(),o.currency(),"TEST","PENDING",null));
+                }
+                byte[] body=JSON.writeValueAsBytes(response);exchange.getResponseHeaders().set("Content-Type","application/json");
+                exchange.sendResponseHeaders(200,body.length);exchange.getResponseBody().write(body);exchange.close();
+            });provider.start();
+        }catch(Exception ex){throw new ExceptionInInitializerError(ex);}
+    }
+    @DynamicPropertySource static void config(DynamicPropertyRegistry r){
+        r.add("spring.datasource.url",()->System.getenv("G6_TEST_DB_URL"));r.add("spring.datasource.username",()->"g1_tests");r.add("spring.datasource.password",()->"g1_tests_local_only");
+        r.add("booking.expiration.enabled",()->"false");r.add("payment.reconciliation.enabled",()->"false");
+        r.add("payment.fake.enabled",()->"true");r.add("payment.fake.url",()->"http://127.0.0.1:"+provider.getAddress().getPort());r.add("payment.fake.secret",()->"fixture-secret");
+        r.add("tickets.qr-keys",()->"{\"g6\":\""+Base64.getEncoder().encodeToString(new byte[32])+"\"}");r.add("tickets.qr-active-version",()->"g6");
+    }
+    @Autowired JdbcTemplate jdbc;
+    @Autowired SeatHolds holds;
+    @Autowired BookingPayments payments;
+    @Autowired PaymentOperations operations;
+    @Autowired MockMvc mvc;
+    @Autowired org.springframework.transaction.PlatformTransactionManager manager;
+    UUID actor,showtime;List<UUID> seats;
+    @BeforeAll static void schema(@Autowired JdbcTemplate jdbc)throws Exception{
+        assertEquals("g6_tests",jdbc.queryForObject("select current_database()",String.class));
+        if(Boolean.FALSE.equals(jdbc.queryForObject("select exists(select 1 from pg_namespace where nspname='movie_app')",Boolean.class))){
+            try(var paths=Files.list(Path.of("src/main/resources/db/migration"))){for(var p:paths.filter(p->p.toString().endsWith(".sql")).sorted(Comparator.comparingInt(p->Integer.parseInt(p.getFileName().toString().split("__")[0].substring(1)))).toList())jdbc.execute(Files.readString(p));}
+        }
+    }
+    @BeforeEach void fixture(){
+        creates.set(0);orders.clear();outcomes.clear();
+        jdbc.execute("truncate movie_app.users,movie_app.movies,movie_app.locations,movie_app.seat_layouts cascade");
+        jdbc.execute("with v as (insert into movie_app.system_setting_versions(max_seats,m_seat_holds,m_movie_gap,m_refund,source) values(10,10,15,180,'INITIAL_OWNER_POLICY') returning id) insert into movie_app.current_system_settings select true,id from v");
+        actor=customer("buyer");
+        UUID location=jdbc.queryForObject("insert into movie_app.locations(name,code) values('G6','g6') returning id",UUID.class);
+        UUID cinema=jdbc.queryForObject("insert into movie_app.cinemas(location_id,name,address,check_in_opens_before_minutes,check_in_closes_after_minutes) values(?,'G6 cinema','Test',60,60) returning id",UUID.class,location);
+        UUID layout=jdbc.queryForObject("insert into movie_app.seat_layouts(name) values('G6 layout') returning id",UUID.class);
+        for(int n=1;n<=2;n++)jdbc.update("insert into movie_app.seat_layout_positions(seat_layout_id,seat_code,row_label,column_number,position_x,position_y) values(?,?,'A',?,?,0)",layout,"A"+n,n,n);
+        UUID hall=jdbc.queryForObject("insert into movie_app.halls(cinema_id,seat_layout_id,name) values(?,?,'G6 Hall') returning id",UUID.class,cinema,layout);
+        jdbc.update("insert into movie_app.seats(hall_id,seat_layout_id,seat_layout_position_id,seat_code) select ?,seat_layout_id,id,seat_code from movie_app.seat_layout_positions where seat_layout_id=?",hall,layout);
+        UUID movie=jdbc.queryForObject("insert into movie_app.movies(slug,title,description,duration_minutes,age_rating,poster_url) values('g6','G6 film','Test',120,'P','https://example.test/poster') returning id",UUID.class);
+        showtime=jdbc.queryForObject("insert into movie_app.showtimes(movie_id,hall_id,starts_at,ends_at,base_price,currency,status) values(?,?,clock_timestamp()+interval '1 day',clock_timestamp()+interval '1 day 2 hours',125000,'VND','PUBLISHED') returning id",UUID.class,movie,hall);
+        jdbc.update("insert into movie_app.showtime_seats(showtime_id,hall_id,seat_id) select ?,hall_id,id from movie_app.seats where hall_id=?",showtime,hall);
+        seats=jdbc.query("select seat_id from movie_app.showtime_seats where showtime_id=? order by seat_id",(r,n)->r.getObject(1,UUID.class),showtime);
+    }
+    UUID customer(String name){return jdbc.queryForObject("insert into movie_app.users(email,password_hash,full_name,role,status,email_verified_at) values(?,'synthetic-hash',?,'CUSTOMER','ACTIVE',now()) returning id",UUID.class,name+"@example.test",name);}
+    UUID hold(){return holds.confirm(actor,UUID.randomUUID(),new SeatHolds.Selection(showtime,seats)).id();}
+    org.springframework.test.web.servlet.request.RequestPostProcessor principal(UUID id){
+        var version=jdbc.queryForObject("select updated_at from movie_app.users where id=?",java.sql.Timestamp.class,id).toInstant();
+        return org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication(
+            new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                new com.se113.movie_ticket_ms.modules.identity.application.AccountIdentity.SessionUser(id,version),null,
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_CUSTOMER"))));
+    }
+    @Test void ownedApiRequiresCustomerAndCsrf()throws Exception{
+        UUID booking=hold();String path="/api/v1/bookings/"+booking+"/payment-attempts";
+        var post=org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path);
+        mvc.perform(post.with(principal(actor)).header("Idempotency-Key",UUID.randomUUID()).contentType("application/json").content("{\"method\":\"FAKE\"}"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path).with(principal(actor))
+            .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+            .header("Idempotency-Key",UUID.randomUUID()).contentType("application/json").content("{\"method\":\"FAKE\",\"amount\":1,\"environment\":\"LIVE\"}"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.amount").value(250000))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.environment").value("TEST"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path+"/latest").with(principal(customer("other"))))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound());
+    }
+    @Test void failedRetryUsesNewAttemptAndSameOriginalDeadline(){
+        UUID booking=hold(),key=UUID.randomUUID();var first=payments.start(actor,booking,key,"FAKE");
+        var original=holds.read(actor,booking).hold();
+        jdbc.update("update movie_app.payment_attempts set status='FAILED',is_active=false where id=?",first.id());
+        var retry=payments.start(actor,booking,UUID.randomUUID(),"FAKE");
+        assertNotEquals(first.id(),retry.id());assertEquals(original,holds.read(actor,booking).hold());
+        assertEquals(first.id(),payments.start(actor,booking,key,"FAKE").id());assertEquals(2,creates.get());
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.payment_attempts where is_active",Integer.class));
+    }
+    @Test void repeatedAndConcurrentPayHaveOneDurableDispatch()throws Exception{
+        UUID booking=hold(),key=UUID.randomUUID();
+        var barrier=new CyclicBarrier(2);
+        try(var pool=Executors.newFixedThreadPool(2)){
+            var a=pool.submit(()->{barrier.await();return payments.start(actor,booking,key,"FAKE");});
+            var b=pool.submit(()->{barrier.await();return payments.start(actor,booking,UUID.randomUUID(),"FAKE");});
+            assertEquals(a.get(20,TimeUnit.SECONDS).id(),b.get(20,TimeUnit.SECONDS).id());
+        }
+        assertEquals(1,creates.get());assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.payment_attempts",Integer.class));
+        var attempt=payments.read(actor,booking);var deadline=holds.read(actor,booking).hold().deadline();
+        assertEquals(attempt.id(),payments.start(actor,booking,key,"FAKE").id());
+        assertEquals(deadline,holds.read(actor,booking).hold().deadline());assertEquals(new java.math.BigDecimal("250000.00"),attempt.amount());
+        assertThrows(SeatHolds.Missing.class,()->payments.start(customer("intruder"),booking,UUID.randomUUID(),"FAKE"));
+        assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update("update movie_app.payment_attempts set provider_amount=1 where id=?",attempt.id()));
+        assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update("update movie_app.payment_attempts set provider_order_reference='forged' where id=?",attempt.id()));
+    }
+}

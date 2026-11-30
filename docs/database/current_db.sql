@@ -1,6 +1,6 @@
--- Generated target schema from V1..V11; NOT an observation of the live database.
--- Run ONLY on a new empty application database. Existing V1+V2: apply V3, V4, V5, V6, V7, V8, V9, V10, V11 in order.
--- Existing installed V3-V5 bundle: rehearse and apply V6 then V7 then V8 then V9 then V10 then V11; preserve existing snapshots.
+-- Generated target schema from V1..V12; NOT an observation of the live database.
+-- Run ONLY on a new empty application database. Existing V1+V2: apply V3, V4, V5, V6, V7, V8, V9, V10, V11, V12 in order.
+-- Existing installed V3-V5 bundle: rehearse and apply V6 then V7 then V8 then V9 then V10 then V11 then V12; preserve existing snapshots.
 -- Original context-only export is preserved in current_db.before-alignment.sql.
 -- Source of truth: backend/src/main/resources/db/migration/*.sql.
 -- Regenerate: node tests/test-data/build-database-schema.mjs
@@ -2242,4 +2242,27 @@ ALTER TABLE movie_app.showtime_revisions
  ADD COLUMN hall_id uuid GENERATED ALWAYS AS ((definition->>'hall_id')::uuid) STORED NOT NULL REFERENCES movie_app.halls(id);
 CREATE INDEX screening_revisions_movie ON movie_app.showtime_revisions(movie_id);
 CREATE INDEX screening_revisions_hall ON movie_app.showtime_revisions(hall_id);
+COMMIT;
+
+-- ===== V12__payment_dispatch_evidence.sql =====
+-- Subsequent migration only. Never replay V1-V11 on an installed database.
+BEGIN;
+SET LOCAL search_path=movie_app,pg_temp;
+ALTER TABLE payment_attempts ADD COLUMN dispatch_started_at timestamptz,
+    ADD COLUMN checkout jsonb;
+CREATE FUNCTION guard_attempt_dispatch() RETURNS trigger LANGUAGE plpgsql
+SET search_path=movie_app,pg_temp AS $$
+BEGIN
+    IF TG_OP='UPDATE' AND (
+        (OLD.provider_order_reference IS NOT NULL AND NEW.provider_order_reference IS DISTINCT FROM OLD.provider_order_reference) OR
+        (OLD.provider_reference IS NOT NULL AND NEW.provider_reference IS DISTINCT FROM OLD.provider_reference) OR
+        (OLD.checkout IS NOT NULL AND NEW.checkout IS DISTINCT FROM OLD.checkout) OR
+        (OLD.dispatch_started_at IS NOT NULL AND NEW.dispatch_started_at IS DISTINCT FROM OLD.dispatch_started_at)) THEN
+        RAISE EXCEPTION 'Attempt references and durable dispatch identity are immutable';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER guard_attempt_dispatch BEFORE UPDATE ON payment_attempts
+FOR EACH ROW EXECUTE FUNCTION guard_attempt_dispatch();
+REVOKE ALL ON FUNCTION guard_attempt_dispatch() FROM PUBLIC;
 COMMIT;

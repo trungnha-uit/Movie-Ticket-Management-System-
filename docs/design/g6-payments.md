@@ -37,3 +37,26 @@ collection; the application accepts no card number, expiry or security code.
 
 External smoke is Not Run until actual test credentials, SePay test bank account,
 public HTTPS callback/return URL and PayPal account eligibility are supplied.
+
+## Attempts and dispatch
+
+CUSTOMER + ownership + CSRF protect POST `/api/v1/bookings/{id}/payment-attempts`.
+`Idempotency-Key` is a UUID; JSON contains only `method`. GET
+`/api/v1/payment-methods` returns server-enabled methods. Owned GET
+`/api/v1/bookings/{id}/payment-attempts/latest` recovers after reload/lost response.
+Responses use no-store. Gate → Booking → Attempt → ordered seats is the write
+lock order. A repeated key returns its original Attempt even when terminal;
+another active Attempt wins over a concurrent new key. FAILED retry needs a new
+key, same Booking, unexpired original deadline. No quote or hold is refreshed.
+
+V12 adds dispatch-start and checkout evidence to existing Attempts. Immutable
+references are filled once. The transaction commits identity/quote before a
+conditional dispatch claim; only the claimant calls create, outside local locks.
+Uncertain dispatch is not blindly recreated. Fake can query by Attempt identity;
+SePay uses a deterministic transfer code. PayPal create-response loss without an
+order ID requires provider investigation/recovery of that same order; do not start
+a new Attempt or assume an expired provider idempotency window is still safe.
+
+Install V12 only after inspecting/rehearsing an installed V11 database. Older
+baselines need all missing subsequent migrations. V1–V11 remain untouched; no
+live deployment is performed. `current_db.sql` is regenerated for empty DBs only.
