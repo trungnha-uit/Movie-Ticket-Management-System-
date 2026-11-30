@@ -6,6 +6,7 @@ import CustomerBookingPage from "./shared/customer-booking-page";
 import BookingRecovery from "./shared/booking-recovery";
 import ErrorPage from "./shared/error-page";
 import PublicShowtimes from "./features/scheduling/public-showtimes";
+import "./movie-showtime.css";
 
 export default function MovieShowtime() {
  const [params] = useSearchParams();
@@ -24,14 +25,22 @@ export default function MovieShowtime() {
  const movie = state.id===id ? state.movie : undefined;
  return <CustomerBookingPage step={2} className="showtime-page">
    {!movie ? <div role={state.error?"alert":"status"}>{state.error || "Loading movie..."}{state.error && <button onClick={()=>setRevision(value=>value+1)}>Try again</button>}</div> : <>
-    <section className="showtime-hero grid gap-10 md:grid-cols-[260px_1fr]">
-     <img className="w-full max-w-72 rounded-lg" src={movie.posterUrl} alt={`${movie.title} poster`} />
-     <div><h1 className="text-4xl font-normal">{movie.title}</h1><p>{movie.genres.join(" / ")}</p>
-      <dl><dt>Runtime</dt><dd>{movie.durationMinutes} minutes</dd><dt>Age rating</dt><dd>{movie.ageRating}</dd>{movie.releaseDate && <><dt>Release date</dt><dd>{movie.releaseDate}</dd></>}</dl>
-      <h2>The Synopsis</h2><p className="whitespace-pre-wrap leading-7">{movie.description}</p>
+    <section className="showtime-hero" aria-label="Movie introduction">
+     <div><small>IN THEATERS</small><h1>{movie.title}</h1></div>
+    </section>
+    <div className="showtime-content">
+     <aside className="showtime-movie" aria-label="Movie details">
+      <img src={movie.posterUrl} alt={`${movie.title} poster`} />
+      <dl><div><dt>Rating</dt><dd>{movie.ageRating}</dd></div>
+       <div><dt>Runtime</dt><dd>{Math.floor(movie.durationMinutes/60)}h {movie.durationMinutes%60}m ({movie.durationMinutes} Min)</dd></div>
+       {movie.releaseDate && <div><dt>Release date</dt><dd>{movie.releaseDate}</dd></div>}
+      </dl>
+     </aside>
+     <div className="showtime-details">
+      <section className="showtime-synopsis"><h2>The Synopsis</h2><p>{movie.description}</p></section>
       <PublicShowtimes key={movie.id} movieId={movie.id} />
      </div>
-    </section>
+    </div>
    </>}
  </CustomerBookingPage>;
 }

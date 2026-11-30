@@ -16,7 +16,7 @@ real frontend; authenticated session behavior is tested in the Identity suite.
 | PAY-NAV-01 | Open checkout with a valid screening and invalid seats; follow recovery link | Same screening opens for seat selection; invalid seats are removed |
 | CAT-NAV-01 | Open showtimes with an unknown movie | 404 screen appears |
 | UI-NAV-01 | Open booking recovery at 375px width | Content fits; required-step action remains accessible |
-| BKG-UI-01 | Open a real Movie's showtimes at 1440px and 375px with several results | Styled filters/actions, title below fixed header, results and pagination reachable by scrolling |
+| BKG-UI-01 | Open a real Movie's showtimes at 1440px and 375px with several results; choose another date | Figma 2:125 banner, poster/details columns and five date shortcuts; date/query update together, real-ID actions, title below header, results and pagination reachable by scrolling |
 | BKG-UI-02 | Open real seat selection with a wide Hall at both widths; select/deselect the last column on mobile | Title clears header, legend/actions styled, map scrolls horizontally, selection still works and page end remains reachable |
 | BKG-UI-03 | Open owned Booking checkout with server-enabled methods at both widths | Title clears header, hold/payment cards and controls styled, end/refresh/navigation reachable; no browser payment confirmation |
 

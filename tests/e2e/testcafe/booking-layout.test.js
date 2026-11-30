@@ -40,8 +40,24 @@ for(const [name,path] of [['showtimes',`/movie-showtime?movie=${movieId}&on=2037
   await t.takeScreenshot('booking-layout-'+name+'-desktop.png');
   const desktop=await layout();await t.expect(desktop.headerPosition).eql('fixed').expect(desktop.contentTop>=desktop.headerBottom+16).ok('Content is covered by the fixed site header')
    .expect(desktop.scrollHost).ok('Booking content has no scrollable page container');
+  if(name==='showtimes'){
+   const columns=await ClientFunction(()=>{
+    const hero=document.querySelector('.showtime-hero').getBoundingClientRect(),poster=document.querySelector('.showtime-movie').getBoundingClientRect(),details=document.querySelector('.showtime-details').getBoundingClientRect();
+    const content=document.querySelector('.showtime-content'),style=getComputedStyle(content);
+    const expectedPoster=(content.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight))*.304878;
+    return {heroHeight:hero.height,posterWidth:poster.width,expectedPoster,gap:details.left-poster.right,aligned:Math.abs(poster.top-details.top)<1};
+   })();
+   await t.expect(Math.abs(columns.heroHeight-320)<1).ok().expect(Math.abs(columns.posterWidth-columns.expectedPoster)<1).ok()
+    .expect(Math.abs(columns.gap-48)<1).ok().expect(columns.aligned).ok()
+    .expect(Selector('.date-options button').count).eql(5);
+   const tomorrow=Selector('.date-options button').nth(1);
+   await t.click(tomorrow).expect(tomorrow.getAttribute('aria-pressed')).eql('true')
+    .expect(Selector('input[aria-label="Showtime date"]').value).eql('2037-08-02');
+   await t.click(Selector('.date-options button').nth(0));
+  }
   await t.resizeWindow(375,667);const mobile=await layout();
   await t.expect(mobile.fits).ok('Booking page overflows the viewport').expect(mobile.scrollHost&&mobile.overflows).ok('Long booking page is clipped instead of scrollable');
+  if(name==='showtimes')await t.expect(await ClientFunction(()=>document.querySelector('.showtime-hero').getBoundingClientRect().top>=document.querySelector('.site-header').getBoundingClientRect().bottom)()).ok('Mobile header covers the banner');
   const action=Selector(name==='showtimes'?'.booking-action':'.booking-primary');
   await t.expect(action.getStyleProperty('min-height')).eql('44px');
   await t.takeScreenshot('booking-layout-'+name+'-mobile.png');

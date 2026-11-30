@@ -1,5 +1,16 @@
 # G4 requirement mapping
 
+Owner visual restoration 2026-11-30: Figma SE113 node 2:125 supplies the Showtime
+banner, columns, date shortcuts and Hall time cards. BKG-UI-01 checks responsive
+geometry/date changes in `booking-layout.test.js`; `public-showtimes.test.js`
+covers filtering/retry and independent availability/real IDs within a grouped
+Hall card. Design details are cached locally in ignored `docs/figma/`; the tracked
+[checkout design](../../docs/design/checkout-frontend.md) links the source.
+Restoration verification: frontend lint/build passed; three booking layout cases
+and three public Showtime cases passed using mocked API transport. Banner/header
+clearance and date selection were checked on desktop/mobile; no live provider or
+database mutations are part of this UI evidence.
+
 | Requirement | Contracts / implementation | Cases |
 |---|---|---|
 | ID10 / BM11 / QD25-27 / UC22 | Showtimes, ScreeningMovies, ScreeningVenues, ScreeningInventory, BookingSettings | G4-01-07 |

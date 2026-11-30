@@ -2,9 +2,11 @@ import {ClientFunction,RequestMock,Selector} from 'testcafe';
 const base=process.env.FRONTEND_URL;
 const headers={'content-type':'application/json'};
 const movie={id:'11111111-1111-1111-1111-111111111111',slug:'public-film',title:'Public film',genres:[],durationMinutes:120,ageRating:'P',posterUrl:'/images/chronicles-of-dust.png',description:'UI fixture'};
-let fail=false,seen=[];
+let fail=false,mixed=false,seen=[];
 const row={id:'22222222-2222-2222-2222-222222222222',movieId:movie.id,movieTitle:movie.title,locationId:'north',locationName:'North',cinemaId:'cinema',cinemaName:'Cinema',hallId:'hall',hallName:'Hall',startsAt:'2037-07-31T17:00:00Z',endsAt:'2037-07-31T19:00:00Z',basePrice:'100000.00',currency:'VND',availability:{total:2,available:2,held:0,booked:0,status:'AVAILABLE'}};
 const api=RequestMock()
+ .onRequestTo(/\/api\/v1\/movies\?/).respond({items:[],total:0,page:0,size:20},200,headers)
+ .onRequestTo(/\/api\/v1\/genres$/).respond([],200,headers)
  .onRequestTo(/\/api\/v1\/identity\/me$/).respond({},401,headers)
  .onRequestTo(/\/api\/v1\/movies\/public-film$/).respond(movie,200,headers)
  .onRequestTo(/\/api\/v1\/locations$/).respond([{id:'north',name:'North'},{id:'south',name:'South'}],200,headers)
@@ -12,9 +14,25 @@ const api=RequestMock()
  .onRequestTo(/\/api\/v1\/showtimes\?/).respond((request,response)=>{
   const params=Object.fromEntries(new URL(request.url).searchParams);seen.push(params);
   if(fail){response.statusCode=503;response.setBody('{}');return;}
-  response.setBody(JSON.stringify({items:params.locationId==='south'?[]:[row],total:41,page:Number(params.page),size:20,serverTime:'2037-07-01T00:00:00Z'}));
+  const rows=mixed?[row,
+   {...row,id:'33333333-3333-4333-8333-333333333333',startsAt:'2037-07-31T19:00:00Z',availability:{total:2,available:0,held:0,booked:2,status:'SOLD_OUT'}},
+   {...row,id:'44444444-4444-4444-8444-444444444444',startsAt:'2037-07-31T21:00:00Z',availability:{total:2,available:0,held:2,booked:0,status:'TEMPORARILY_UNAVAILABLE'}}]:[row];
+  response.setBody(JSON.stringify({items:params.locationId==='south'?[]:rows,total:mixed?3:41,page:Number(params.page),size:20,serverTime:'2037-07-01T00:00:00Z'}));
  },200,headers);
-fixture('Public Showtime UI failure and filter regression (mocked transport only)').page(base).requestHooks(api).beforeEach(()=>{fail=false;seen=[];});
+fixture('Public Showtime UI failure and filter regression (mocked transport only)').page(base).requestHooks(api).beforeEach(()=>{fail=false;mixed=false;seen=[];});
+
+test('Grouped Hall times retain separate availability and real Showtime IDs',async t=>{
+ mixed=true;
+ await t.navigateTo(base+'/movie-showtime?movie=public-film&on=2037-08-01')
+  .expect(Selector('[data-public-showtime-id]').count).eql(3)
+  .expect(Selector('.cinema-showtimes').count).eql(1);
+ const rows=Selector('[data-public-showtime-id]');
+ await t.expect(rows.withText('Sold Out').find('button').hasAttribute('disabled')).ok()
+  .expect(rows.withText('Sold Out').find('a').exists).notOk()
+  .expect(rows.withText('Temporarily unavailable').find('button').hasAttribute('disabled')).ok()
+  .expect(rows.withText('Temporarily unavailable').innerText).notContains('Sold Out')
+  .expect(rows.withText('2 seats available').find('a').getAttribute('href')).eql('/seat-selection?showtime='+row.id);
+});
 
 test('Query failure shows retry and recovers without stale links',async t=>{
  fail=true;

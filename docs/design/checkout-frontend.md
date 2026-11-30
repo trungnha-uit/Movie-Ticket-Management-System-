@@ -12,6 +12,13 @@ Hold/Attempt state transitions, captured prices and request recovery are unchang
 Browser acceptance: BKG-UI-01–03 in
 [page recovery cases](../../tests/test-cases/page-recovery.md).
 
+Owner visual correction 2026-11-30: restore Movie Showtime from
+[SE113 Movie Showtime, node 2:125](https://www.figma.com/design/HL8cQZrvg0Sk0MJksdVs16/SE113?node-id=2-125): full-width banner, poster and
+attributes on the left, synopsis/date shortcuts/grouped Hall times on the right.
+This supersedes the generic Showtime presentation from the layout correction;
+real APIs, ownership, prices and the shared scrolling fix remain intact.
+Detailed reference files are cached locally in ignored `docs/figma/`.
+
 G6 update 2026-11-30: `/ticket-checkout?booking=...` reads the original Booking,
 enabled methods and latest Attempt. Pay submits only method/request identity,
 never price/environment/FX/card details. Bank QR comes from the stored provider

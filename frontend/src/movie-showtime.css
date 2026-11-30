@@ -1,0 +1,67 @@
+/* Figma SE113 / movie-showtimes (2:125). Keep these rules on this route. */
+.customer-booking-page.showtime-page { background: #f7f3eb; }
+.customer-booking-page.showtime-page main { max-width: none; padding: 94px 0 0; line-height: 1.6; }
+.showtime-page .showtime-hero {
+ height: clamp(200px, 22.2222vw, 320px);
+ display: flex;
+ align-items: end;
+ background: linear-gradient(#0000008c, #0000008c), url('/images/showtime-backdrop.jpeg') center / cover;
+ color: #f7f3eb;
+}
+.showtime-page .showtime-hero > div { width: 100%; max-width: 1440px; margin: 0 auto; padding: 0 clamp(24px, 4.4444vw, 64px) 32px; }
+.showtime-page .showtime-hero small { display: inline-block; padding: 4px 10px; font-size: 11px; line-height: 14px; }
+.customer-booking-page.showtime-page .showtime-hero h1 { margin: 8px 0 0; font-size: clamp(32px, 3.8889vw, 56px); font-weight: 400; letter-spacing: -.025em; line-height: 1.3; }
+.showtime-page .showtime-content { display: grid; grid-template-columns: minmax(210px, 30.4878%) minmax(0, 1fr); gap: clamp(28px, 3.3333vw, 48px); max-width: 1440px; margin: 0 auto; padding: 64px clamp(24px, 4.4444vw, 64px); }
+.showtime-page .showtime-movie img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 8px; }
+.customer-booking-page.showtime-page .showtime-movie dl { display: block; border: 0; margin: 24px 0 0; padding: 0; font-size: 14px; }
+.showtime-page .showtime-movie dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #e5dbcd; }
+.showtime-page .showtime-movie dl > div:last-child { border-bottom: 0; }
+.showtime-page .showtime-movie dt { color: #6b645b; }
+.showtime-page .showtime-movie dd { text-align: right; font-weight: 600; }
+.showtime-page .showtime-details { min-width: 0; }
+.customer-booking-page.showtime-page h2 { margin: 0 0 16px; font-size: 24px; font-weight: 400; line-height: 1.3; }
+.customer-booking-page.showtime-page .showtime-synopsis h2 { margin-bottom: 12px; font-size: 32px; }
+.showtime-page .showtime-synopsis { padding-bottom: 32px; border-bottom: 1px solid #e5dbcd; }
+.showtime-page .showtime-synopsis p { margin: 0; font-size: 15px; line-height: 24px; color: #6b645b; white-space: pre-wrap; }
+.showtime-page .showtime-dates { padding: 32px 0; margin-bottom: 32px; border-bottom: 1px solid #e5dbcd; }
+.showtime-page .date-options { display: flex; flex-wrap: wrap; gap: 12px; }
+.customer-booking-page.showtime-page .date-options button { display: flex; flex-direction: column; gap: 4px; min-width: 64px; min-height: 68px; margin: 0; padding: 12px; border: 1px solid #e5dbcd; border-radius: 8px; background: #fff; color: #111; }
+.showtime-page .date-options small { font-size: 11px; font-weight: 600; line-height: 14px; color: #6b645b; }
+.showtime-page .date-options span { font-size: 20px; line-height: 26px; }
+.customer-booking-page.showtime-page .date-options button.selected { background: #09090b; border-color: #09090b; color: #f7f3eb; }
+.showtime-page .date-options .selected small { color: inherit; }
+.customer-booking-page.showtime-page .showtime-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 0; margin: 0 0 24px; background: none; }
+.customer-booking-page.showtime-page .showtime-filters label { flex: 1 1 120px; font-size: 12px; }
+.customer-booking-page.showtime-page .showtime-filters select,
+.customer-booking-page.showtime-page .showtime-filters input { width: 100%; background: #fff; border-color: #e5dbcd; font-size: 13px; }
+.customer-booking-page.showtime-page .showtime-filters button { margin: 0; background: #fff; border-color: #e5dbcd; font-size: 12px; }
+.showtime-page .showtime-list { list-style: none; padding: 0; margin: 0; }
+.showtime-page .cinema-showtimes { padding: 20px; margin-bottom: 24px; background: #fff; border: 1px solid #e5dbcd; border-radius: 8px; }
+.showtime-page .cinema-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 16px; }
+.customer-booking-page.showtime-page .cinema-heading h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; line-height: 21px; }
+.showtime-page .cinema-showtimes:first-child h3 { color: #7a6b4f; }
+.showtime-page .cinema-heading p { margin: 0; font-size: 12px; line-height: 16px; color: #6b645b; }
+.showtime-page .cinema-heading strong { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.showtime-page .time-options { display: flex; flex-wrap: wrap; gap: 12px; }
+.customer-booking-page.showtime-page [data-public-showtime-id] { padding: 0; border: 0; border-radius: 0; background: none; }
+.customer-booking-page.showtime-page .time-options .booking-action,
+.customer-booking-page.showtime-page .time-options button { min-height: 44px; padding: 10px 16px; margin: 0; background: #fff; border: 1px solid #e5dbcd; border-radius: 6px; color: #111; font-size: 13px; font-weight: 600; line-height: 17px; }
+.customer-booking-page.showtime-page .time-options .booking-action:hover { background: #09090b; border-color: #09090b; color: #f7f3eb; }
+.showtime-page .time-options small { display: block; max-width: 140px; margin-top: 6px; font-size: 11px; color: #6b645b; }
+.showtime-page .showtime-full-date { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.showtime-page .showtime-note { font-size: 12px; color: #6b645b; }
+.showtime-page main > [role] { margin: 40px clamp(24px, 4.4444vw, 64px); }
+@media (max-width: 650px) {
+ .showtime-page .showtime-content { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 28px; }
+ .showtime-page .showtime-movie { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: start; gap: 20px; }
+ .customer-booking-page.showtime-page .showtime-movie dl { margin: 0; font-size: 12px; }
+ .customer-booking-page.showtime-page .showtime-synopsis h2 { font-size: 26px; }
+ .customer-booking-page.showtime-page h2 { font-size: 21px; }
+ .showtime-page .cinema-heading { align-items: start; flex-wrap: wrap; gap: 12px; }
+ .customer-booking-page.showtime-page .date-options button { min-width: 52px; padding-inline: 8px; }
+}
+@media (max-width: 600px) {
+ .customer-booking-page.showtime-page .site-header { height: 72px; }
+ .customer-booking-page.showtime-page main { padding-top: 72px; }
+ .showtime-page .showtime-hero { height: 210px; }
+}
