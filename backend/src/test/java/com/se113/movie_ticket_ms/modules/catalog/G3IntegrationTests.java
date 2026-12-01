@@ -154,6 +154,37 @@ class G3IntegrationTests {
         jdbc.update("insert into movie_app.showtimes(movie_id,hall_id,starts_at,base_price) values (?,?,now()+interval '1 day',100)",movie,id);
         mvc.perform(get("/api/v1/movies").param("locationId",location)).andExpect(jsonPath("$.total").value(1));
     }
+    @Test void adminsCreateSparseLayoutsAndMaterializeOnlySelectedSeats() throws Exception {
+        var input = """
+            {"name":"Sparse layout","seats":["M13","A3","A1"]}
+            """;
+        for (String role : List.of("CUSTOMER", "CINEMA_STAFF")) {
+            mvc.perform(post("/api/v1/admin/layouts").with(user("actor").roles(role)).with(csrf())
+                .contentType("application/json").content(input)).andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/api/v1/admin/layouts").with(user("admin").roles("ADMIN"))
+            .contentType("application/json").content(input)).andExpect(status().isForbidden());
+        for (String invalid : List.of("[]", "[\"A1\",\"A1\"]", "[\"N1\"]", "[\"A14\"]", "[null]")) {
+            create("layouts", "{\"name\":\"Invalid\",\"seats\":" + invalid + "}", 400);
+        }
+        assertEquals(0, jdbc.queryForObject("select count(*) from movie_app.seat_layouts where name in ('Invalid','Sparse layout')", Integer.class));
+        var layout = body(create("layouts", input, 201));
+        create("layouts", input.replace("M13", "M12"), 409);
+
+        UUID layoutId = UUID.fromString(layout.get("id").asText());
+        UUID cinema = jdbc.queryForObject("select cinema_id from movie_app.halls where id=?", UUID.class, hall);
+        var room = body(create("halls", """
+            {"cinemaId":"%s","layoutId":"%s","name":"Sparse Hall"}
+            """.formatted(cinema, layoutId), 201));
+        assertEquals(3, room.get("seatCount").asInt());
+        assertEquals(List.of("A1:0:0", "A3:2:0", "M13:12:12"), jdbc.queryForList("""
+            select s.seat_code || ':' || p.position_x::int || ':' || p.position_y::int
+            from movie_app.seats s
+            join movie_app.seat_layout_positions p on p.id=s.seat_layout_position_id
+            where s.hall_id=? order by p.row_label, p.column_number
+            """, String.class, UUID.fromString(room.get("id").asText())));
+    }
+
     @Test void venueAuthorizationMissingParentsAndDuplicateNamesDoNotWrite() throws Exception {
         for(String role:List.of("CUSTOMER","CINEMA_STAFF")) {
             mvc.perform(get("/api/v1/admin/venues").with(user("actor").roles(role))).andExpect(status().isForbidden());

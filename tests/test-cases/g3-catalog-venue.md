@@ -20,6 +20,7 @@ All fixtures are synthetic and all write tests use explicitly guarded local DBs.
 | G3-12 | Use Hall in DRAFT/REMOVED Showtime then delete last Showtime | API, physical-seat/template guards and lifetime marker prevent layout changes/unlock; same-layout retry preserves seat IDs | Native HTTP/DB + real TestCafe |
 | G3-13 | Assign layout versus first Showtime; archive versus new Showtime on independent connections | Observed row-lock contention serializes effects; winning layout has complete seats; archived Movie gets no new screening | G3PersistenceTests |
 | G3-14 | Insert DRAFT/PUBLISHED/REMOVED Showtime for archived Movie | Every state rejected; failed preparation leaves unused Hall unlocked | Native PostgreSQL + isolated SQL |
+| G3-15 | Admin creates a named layout with A1, A3 and M13 using the 13-by-13 editor, then creates a Hall | Screen above row A, toggle seats, preserve gaps, assign the saved template and materialize exactly three seats. Empty, invalid and duplicate positions, duplicate names, non-Admin access and missing CSRF are rejected | Native HTTP/DB + real TestCafe |
 | G3-15 | Transaction begins before Showtime start and edits/archives after exact recorded boundary | Current server time governs; past screening timing/snapshots unchanged | G3PersistenceTests |
 
 Case groups share executable tests; counts must not be added across overlapping

@@ -73,6 +73,35 @@ test('Admin configures Location, Cinema and Hall with exact predefined seats',as
   .takeScreenshot('g3-venue-real-backend.png');
 });
 
+test('Admin uses the screen and sparse 13 by 13 grid to create a Hall layout', async t => {
+ const layout = 'G3 custom layout ' + Date.now();
+ const hall = 'G3 custom Hall ' + Date.now();
+ const form = Selector('#create-layout-form');
+ const seat = code => form.find(`button[aria-label="${code}"]`);
+ const saveLayout = form.find('button').withExactText('Save layout');
+ await t.navigateTo(base+'/login?returnTo=%2Fadmin%2Fvenues')
+  .typeText(Selector('input[type="email"]'),'g3-browser-admin@example.test')
+  .typeText(Selector('input[type="password"]'),'G3BrowserTests2026!')
+  .click(Selector('button[type="submit"]'))
+  .expect(form.find('button[aria-pressed]').count).eql(169)
+  .expect(form.withText('Screen').exists).ok()
+  .typeText('#venue-layout-name', layout)
+  .expect(saveLayout.hasAttribute('disabled')).ok()
+  .click(seat('A1')).click(seat('A2')).click(seat('A3')).click(seat('M13')).click(seat('A2'))
+  .expect(seat('A2').getAttribute('aria-pressed')).eql('false')
+  .expect(form.withText('3 of 169 seats selected').exists).ok()
+  .click(saveLayout)
+  .expect(Selector('#venue-hall-layout option:checked').textContent).contains(layout)
+  .click('#venue-hall-cinema').click(Selector('#venue-hall-cinema option').withText('G3 locked Cinema'))
+  .typeText('#venue-hall-name', hall)
+  .click(Selector('#hall-form button').withExactText('Add Hall'))
+  .expect(Selector('li').withText(hall).innerText).contains('3 seats');
+ const data = await ClientFunction(() => fetch('/api/v1/admin/venues').then(response => response.json()))();
+ const saved = data.layouts.find(item => item.name === layout);
+ await t.expect(saved.positions.map(position => position.seatCode)).eql(['A1', 'A3', 'M13'])
+  .expect(data.halls.find(item => item.name === hall).layoutId).eql(saved.id);
+});
+
 test('Cinema zero offsets persist and a Hall stays locked after its last Showtime is deleted',async t=>{
  await t.navigateTo(base+'/login?returnTo=%2Fadmin%2Fvenues')
   .typeText(Selector('input[type="email"]'),'g3-browser-admin@example.test')

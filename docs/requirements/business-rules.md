@@ -267,6 +267,7 @@ Rules:
 7. Never change a historical Hall layout in a way that changes the meaning of an existing Booking or Ticket.
 8. The application may display the Hall/Seat Layout to the customer, but the cinema side is responsible for its physical hall arrangement.
 9. Do not invent dynamic hall assignment if the current business rules do not require it. The Admin enters the complete Showtime information including the selected Cinema/Hall.
+10. Admin may create a named, reusable Seat Layout by selecting at least one position on a 13-by-13 grid. Rows A–M run from the screen to the back and columns 1–13 run left to right on the editor. Unselected positions are gaps and do not become physical seats. Assign the saved layout to a Hall under the existing first-Showtime lock rule.
 
 ---
 

@@ -9,6 +9,8 @@ export async function getVenues(signal:AbortSignal):Promise<VenueSnapshot> {
  return adminResponse(await fetch("/api/v1/admin/venues",{credentials:"include",cache:"no-store",signal}));
 }
 export const saveVenue = (resource:string,id:string|undefined,input:unknown) => mutateAdmin(`/api/v1/admin/${resource}${id?`/${id}`:""}`,id?"PUT":"POST",input);
+export const createVenueLayout = (name: string, seats: string[]): Promise<VenueLayout> =>
+ mutateAdmin("/api/v1/admin/layouts", "POST", { name, seats });
 export async function getLocations(signal:AbortSignal):Promise<VenueLocation[]> {
  const response=await fetch("/api/v1/locations",{signal,cache:"no-store"});
  if(!response.ok) throw new Error("Locations could not be loaded.");

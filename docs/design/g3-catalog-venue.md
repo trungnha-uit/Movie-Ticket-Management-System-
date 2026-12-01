@@ -42,6 +42,12 @@ than an implicit move of historical venue identity.
   `/api/v1/cinemas/{id}/halls` return configured arrays. No geographic guesses.
 - ADMIN GET `/api/v1/admin/venues` returns a coherent locations/cinemas/halls/layouts
   snapshot; `/api/v1/admin/layouts` lists predefined templates and positions.
+- ADMIN POST `/api/v1/admin/layouts` accepts `{name,seats}` and returns the new
+  layout (201). The editor shows a screen above row A on a 13-by-13 grid. Select
+  one to 169 distinct seat codes in A1–M13 and enter a unique name. The server
+  derives each row and column, stores zero-based grid coordinates, and commits
+  the template and its positions together. Gaps produce no positions or seats.
+  The new layout is selected in the new Hall form and is available for reuse.
 - ADMIN POST `/api/v1/admin/locations`, `/cinemas`, `/halls` creates a record (201).
   Location input is `{name,code}`. Cinema input is
   `{locationId,name,address,opensBeforeMinutes,closesAfterMinutes}`. Hall input is
@@ -55,9 +61,9 @@ than an implicit move of historical venue identity.
 - Invalid input is 400, missing parent/layout/resource 404, duplicate name/code,
   wrong parent or prohibited layout change 409. All mutations require CSRF.
   Responses are no-store. Customer/Staff cannot read or mutate Admin resources.
-- Templates are the already configured project data. Empty databases require
-  approved template provisioning; this feature does not invent a production layout.
-  The browser runner provisions a clearly synthetic two-seat template in its own DB.
+- Existing templates can still be assigned and retain their original coordinates.
+  Layout creation uses the installed Venue tables. The browser runner also
+  provisions a synthetic two-seat template in its isolated database.
 - Optional `locationId` on public Movie search derives Hall IDs through Venue,
   Movie IDs through Scheduling's non-removed Showtimes, then filters Catalog.
   The header reads configured Locations and offers All locations; no independent

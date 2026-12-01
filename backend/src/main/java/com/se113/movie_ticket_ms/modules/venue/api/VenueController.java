@@ -22,6 +22,8 @@ public class VenueController {
     @GetMapping("/cinemas/{id}/halls") public List<Hall> halls(@PathVariable UUID id) { return venues.halls(id); }
     @GetMapping("/admin/venues") @PreAuthorize("hasRole('ADMIN')") public Snapshot snapshot() { return venues.snapshot(); }
     @GetMapping("/admin/layouts") @PreAuthorize("hasRole('ADMIN')") public List<Layout> layouts() { return venues.layouts(); }
+    @PostMapping("/admin/layouts") @ResponseStatus(HttpStatus.CREATED) @PreAuthorize("hasRole('ADMIN')")
+    public Layout createLayout(@RequestBody CreateLayoutInput input) { return venues.createLayout(input); }
     @PostMapping("/admin/locations") @ResponseStatus(HttpStatus.CREATED) @PreAuthorize("hasRole('ADMIN')")
     public Location createLocation(@RequestBody LocationInput input) { return venues.saveLocation(null,input); }
     @PutMapping("/admin/locations/{id}") @PreAuthorize("hasRole('ADMIN')")

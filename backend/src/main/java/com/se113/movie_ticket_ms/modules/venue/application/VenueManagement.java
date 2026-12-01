@@ -18,6 +18,7 @@ public class VenueManagement {
     public record CinemaInput(UUID locationId,String name,String address,BigDecimal opensBeforeMinutes,BigDecimal closesAfterMinutes) {}
     public record HallInput(UUID cinemaId,UUID layoutId,String name) {}
     public record LayoutInput(UUID cinemaId,UUID layoutId) {}
+    public record CreateLayoutInput(String name,List<String> seats) {}
     public record Snapshot(List<Location> locations,List<Cinema> cinemas,List<Hall> halls,List<Layout> layouts) {}
     public static class Invalid extends RuntimeException { public Invalid(String message) { super(message); } }
     public static class Missing extends RuntimeException {}
@@ -39,6 +40,26 @@ public class VenueManagement {
     public List<Cinema> cinemas(UUID location) { return repository.cinemas(location); }
     public List<Hall> halls(UUID cinema) { repository.requireCinema(cinema); return repository.halls(cinema); }
     public List<Layout> layouts() { return repository.layouts(); }
+    @Transactional
+    public Layout createLayout(CreateLayoutInput input) {
+        String name = text(input.name(), 200, "Layout name");
+        var seats = input.seats();
+        if (seats == null || seats.isEmpty() || seats.size() > 169)
+            throw new Invalid("Select between 1 and 169 seats.");
+
+        var uniqueSeats = new HashSet<String>();
+        var positions = new ArrayList<Position>();
+        for (String code : seats) {
+            if (code == null || !code.matches("[A-M](?:[1-9]|1[0-3])") || !uniqueSeats.add(code))
+                throw new Invalid("Choose distinct seats in rows A–M and columns 1–13.");
+            String row = code.substring(0, 1);
+            int column = Integer.parseInt(code.substring(1));
+            positions.add(new Position(code, row, column, BigDecimal.valueOf(column - 1),
+                BigDecimal.valueOf(code.charAt(0) - 'A')));
+        }
+        positions.sort(Comparator.comparing(Position::rowLabel).thenComparingInt(Position::columnNumber));
+        return repository.createLayout(name, positions);
+    }
     public List<UUID> hallsAtLocation(UUID location) { return repository.hallsAtLocation(location); }
     @Transactional public Location saveLocation(UUID id,LocationInput input) {
         return repository.saveLocation(id,text(input.name(),200,"Location name"),text(input.code(),80,"Location code"));

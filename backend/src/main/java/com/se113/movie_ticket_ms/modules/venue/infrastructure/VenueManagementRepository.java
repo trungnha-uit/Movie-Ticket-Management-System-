@@ -40,6 +40,23 @@ public class VenueManagementRepository {
             return new Layout(id,rs.getString("name"),positions);
         });
     }
+    public Layout createLayout(String name, List<Position> positions) {
+        UUID id = jdbc.queryForObject("insert into movie_app.seat_layouts(name) values (?) returning id",
+            UUID.class, name);
+        jdbc.batchUpdate("""
+            insert into movie_app.seat_layout_positions
+                (seat_layout_id, seat_code, row_label, column_number, position_x, position_y)
+            values (?, ?, ?, ?, ?, ?)
+            """, positions, positions.size(), (statement, position) -> {
+                statement.setObject(1, id);
+                statement.setString(2, position.seatCode());
+                statement.setString(3, position.rowLabel());
+                statement.setInt(4, position.columnNumber());
+                statement.setBigDecimal(5, position.x());
+                statement.setBigDecimal(6, position.y());
+            });
+        return new Layout(id, name, positions);
+    }
     public Location saveLocation(UUID id,String name,String code) {
         if(id==null) id=jdbc.queryForObject("insert into movie_app.locations(name,code) values (?,?) returning id",UUID.class,name,code);
         else if(jdbc.update("update movie_app.locations set name=?,code=? where id=?",name,code,id)!=1) throw new Missing();
