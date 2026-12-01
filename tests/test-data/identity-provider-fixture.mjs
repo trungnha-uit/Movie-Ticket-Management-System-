@@ -26,20 +26,20 @@ export async function startIdentityFixture() {
           || !message.to.every(email => /^[a-z0-9.-]+@example\.test$/.test(email))) {
           res.writeHead(422); return res.end();
         }
-        const code = message.text?.match(/verification code is ([0-9]{6})/i)?.[1];
-        if (code) for (const email of message.to) inbox.set(email, code);
-        let resetLink;
-        if (message.template) {
-          const { id, variables } = message.template;
-          if (id !== 'password-reset' || typeof variables?.USER_NAME !== 'string' || !variables.USER_NAME
-            || typeof variables.RESET_URL !== 'string'
-            || !/^http:\/\/127\.0\.0\.1:15173\/reset-password#token=[A-Za-z0-9_-]+$/.test(variables.RESET_URL)
-            || ['text', 'html', 'react'].some(key => key in message)) {
-            res.writeHead(422); return res.end();
-          }
-          resetLink = variables.RESET_URL;
+        const { id, variables } = message.template ?? {};
+        if (['text', 'html', 'react'].some(key => key in message)) {
+          res.writeHead(422); return res.end();
         }
-        if (resetLink) for (const email of message.to) resetLinks.set(email, resetLink);
+        if (id === 'email-verification' && typeof variables?.VERIFICATION_CODE === 'string'
+          && /^[0-9]{6}$/.test(variables.VERIFICATION_CODE)) {
+          for (const email of message.to) inbox.set(email, variables.VERIFICATION_CODE);
+        } else if (id === 'password-reset' && typeof variables?.USER_NAME === 'string' && variables.USER_NAME
+          && typeof variables.RESET_URL === 'string'
+          && /^http:\/\/127\.0\.0\.1:15173\/reset-password#token=[A-Za-z0-9_-]+$/.test(variables.RESET_URL)) {
+          for (const email of message.to) resetLinks.set(email, variables.RESET_URL);
+        } else {
+          res.writeHead(422); return res.end();
+        }
         return json(res, { id: randomUUID() });
       }
       if (url.pathname === '/authorize') {

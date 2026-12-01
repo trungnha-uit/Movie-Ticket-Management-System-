@@ -55,6 +55,16 @@ authorized redirect URI in Google Cloud. Vercel must proxy `/api/:path*`,
 `/oauth2/:path*` and `/login/oauth2/code/:path*` to the same Render backend, before
 the SPA fallback. The checked-in callback rewrite fixes a missing `.onrender.com`.
 
+For production diagnosis, open `/oauth2/authorization/google` on Vercel and check
+that the redirect reaches Google's sign-in page. If the error occurs after signing
+in, record the Google error or the app's `oauthError` value. Confirm that Render
+has the matching Web application client ID and secret from Google Cloud. Check
+the configured Google Auth Platform audience if Google rejects the account.
+Google's Testing test-user list has an exception for the `openid profile email`
+scopes used here. If the app reports `ACCOUNT_LINK_REQUIRED`, sign in with the
+existing password and link Google from Profile. Use the localhost callback only
+for local Vite.
+
 ### Database connection budget
 
 All application instances using the same Supabase session pool share its capacity.
@@ -157,12 +167,24 @@ so the Resend key and sender do not need frontend build variables.
 The API key alone does not configure a sender. No live email is sent by automated tests.
 See [Resend's send email contract](https://resend.com/docs/api-reference/emails/send-email).
 
+Publish both aliases in the Resend account that owns Render's `RESEND_API_KEY`.
+`email-verification` requires a String variable `VERIFICATION_CODE` for the
+six-digit code (including any leading zero) used for registration, resend and
+email changes. Its body should show the code and its ten-minute validity.
+`password-reset` requires String variables `RESET_URL` and `USER_NAME`.
+Resend supplies both email bodies from the published templates.
+
 Identity sends verification and password-reset emails through its `IdentityMail`
 application contract. The Resend adapter has bounded connection/read timeouts,
 checks the returned email ID and converts provider/network errors into a sanitized
 `503 EMAIL_UNAVAILABLE`. Registration and resend transactions roll back if sending
 fails; resend does not invalidate the previous code when delivery fails.
 The adapter does not automatically retry ambiguous delivery failures.
+For a verified ACTIVE Customer whose reset returns `EMAIL_UNAVAILABLE`, check
+Render logs for the template alias and provider HTTP status and match the request
+time in Resend Logs. Check the API key's account/sender scope, verified sender
+domain, published alias and exact variable names. Render logs omit the provider
+response body, recipient, verification code and reset URL.
 
 SMTP remains available for existing environments: explicitly set
 `IDENTITY_MAIL_PROVIDER=smtp`, `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`,
