@@ -125,6 +125,19 @@ Booking/all seats and inserts exactly one Ticket. Ticket issuance uses 32 random
 bytes encoded base64url, SHA-256 hash, AES-256-GCM with random 12-byte nonce and
 key-version AAD. Configure `tickets.qr-active-version` plus `tickets.qr-keys` JSON;
 missing/invalid keys fail the transaction instead of issuing an unrecoverable QR.
+On Render, set `TICKETS_QR_ACTIVE_VERSION` to a nonblank version already present
+in `TICKET_QR_KEYS`. Set `TICKET_QR_KEYS` to a JSON object with standard Base64
+values that decode to 32 bytes. For a new version, generate 32 random bytes and
+add a new entry. Retain all existing entries and their exact values for old
+tickets. Enter raw JSON in the Render environment field, with no outer shell quotes.
+An HTTP 500 with `Ticket issuance key unavailable` means settlement reached
+Ticket issuance and could not use the active key. Fix the environment and
+redeploy. The reconciliation worker can retry the existing Attempt, or replay
+the same SePay Test Mode webhook from its delivery log. Confirm Booking/Ticket
+or the late-capture resolution before asking for any new payment.
+The customer's payment refresh returns `503 PAYMENT_RECONCILIATION_PENDING`
+for this configuration failure. Booking reads remain available. Ending an
+unresolved payment's hold returns a conflict even after its deadline.
 Recovery uses the existing authenticated My Tickets contract and never regenerates
 the QR. Stored snapshots include captured screening, Movie, Cinema, Hall, seat
 labels, Customer name, Booking ID and original seat-only VND price. No admission

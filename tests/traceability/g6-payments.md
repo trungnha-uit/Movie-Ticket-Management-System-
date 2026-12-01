@@ -8,6 +8,7 @@
 | NFR-01/03/06/07; ADR0014 seat price | G6-02/03/06–12 | Native transaction/API/concurrency + TestCafe |
 | Provider capability evidence | G6-13 | SePay code/create/read smoke passed; full provider E2E not run. PayPal deferred by owner |
 | SePay Attempt reference / automatic code extraction | G6-14 | PaymentProvidersTests + sepay-code-smoke.mjs; scoped evidence separate from complete payment acceptance |
+| Recovery after missing Ticket QR key | G6-15 | G6IntegrationTests with authenticated fake webhook, matching provider evidence and native PostgreSQL |
 
 Runner: `node tests/test-data/run-g6-checks.mjs`. Results/evidence under
 ignored `artifacts/g6-e2e/`; browser runner `node tests/test-data/run-g6-e2e.mjs`.

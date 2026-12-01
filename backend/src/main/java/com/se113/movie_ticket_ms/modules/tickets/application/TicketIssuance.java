@@ -9,6 +9,11 @@ import org.springframework.transaction.annotation.*;
 
 @Service
 public class TicketIssuance {
+    public static final class Unavailable extends IllegalStateException {
+        private Unavailable(IllegalStateException cause) {
+            super("Ticket issuance key unavailable", cause);
+        }
+    }
     private final JdbcTemplate jdbc;
     private final TicketQrTokens qr;
     private final String version;
@@ -17,7 +22,12 @@ public class TicketIssuance {
     public UUID issue(UUID booking,String customerName,String snapshot){
         var previous=jdbc.query("select id from movie_app.tickets where booking_id=?",(r,n)->r.getObject(1,UUID.class),booking);
         if(!previous.isEmpty())return previous.getFirst();
-        var token=qr.issue(version);
+        TicketQrTokens.Issued token;
+        try {
+            token = qr.issue(version);
+        } catch (IllegalStateException ex) {
+            throw new Unavailable(ex);
+        }
         return jdbc.queryForObject("""
             insert into movie_app.tickets(booking_id,qr_token_hash,qr_token_ciphertext,qr_key_version,customer_name_snapshot,ticket_details_snapshot)
             values(?,?,?,?,?,cast(? as jsonb)) returning id

@@ -20,10 +20,26 @@ fixture('G6 real backend, PostgreSQL, external fake provider').page(base);
 test('Seat-only payment QR and success survive reload with one Ticket',async t=>{
  const {id,hold}=await checkout(t,0);
  await t.expect(hold.total).eql('200000.00').expect(Selector('input[autocomplete="cc-number"]').exists).notOk()
+  .expect(button('End Booking').hasAttribute('disabled')).notOk()
   .expect(Selector('select[aria-label="Payment method"]').innerText).contains('Fake payment').click(button('Pay captured seat total'))
-  .expect(Selector('svg title').withText('Fake Payment Attempt QR').exists).ok();
+  .expect(Selector('svg title').withText('Fake Payment Attempt QR').exists).ok()
+  .expect(button('End Booking').exists).notOk()
+  .expect(Selector('[role="status"]').withText('Booking stays protected').exists).ok();
  const attempt=await Selector('[data-testid="attempt-id"]').innerText;
  await reload();await t.expect(Selector('[data-testid="attempt-id"]').innerText).eql(attempt);
+ const simulateUnavailable = ClientFunction(enabled => {
+  window.g6OriginalFetch ??= window.fetch.bind(window);
+  window.fetch = enabled ? (url, init) => String(url).endsWith('/payment-attempts/refresh')
+   ? Promise.resolve(new Response(JSON.stringify({message:'Ticket issuance is temporarily unavailable.'}),
+    {status:503,headers:{'Content-Type':'application/json'}}))
+   : window.g6OriginalFetch(url,init) : window.g6OriginalFetch;
+ });
+ await simulateUnavailable(true);
+ await t.click(button('Check payment status'))
+  .expect(Selector('[role="alert"]').innerText).contains('Ticket issuance is temporarily unavailable')
+  .expect(Selector('[data-testid="attempt-id"]').innerText).eql(attempt)
+  .expect(button('End Booking').exists).notOk();
+ await simulateUnavailable(false);
  await fixtureCall(`/orders/${attempt}/outcome`,{status:'SUCCESS'});
  await t.click(button('Check payment status')).expect(Selector('a').withText('View Ticket and QR').exists).ok();
  await t.expect((await read(id)).hold.deadline).eql(hold.deadline).click(Selector('a').withText('View Ticket and QR'))

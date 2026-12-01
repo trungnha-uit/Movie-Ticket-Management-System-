@@ -27,14 +27,21 @@ export default function LiveCheckout({ id }: { id: string }) {
  const request = useRef<PaymentRequest | null>(null);
  const [pendingRequest,setPendingRequest] = useState(false);
  const storageKey = `payment-request:${id}`;
+ const paymentInProgress = attempt && ["CREATED", "PENDING", "UNKNOWN", "SUCCESS"].includes(attempt.status);
  const handleError = (e: unknown) => {setError(e instanceof BookingError ? e.message : "Connection lost or timed out. Refresh this Booking to recover its status.");setUnauthorized(e instanceof BookingError && e.status === 401);};
  async function refresh() {
   setBusy(true);
   try {
-   const [hold,available,payment]=await Promise.all([readHold(id),paymentMethods(),latestPayment(id)]);
-   setResult(hold);setMethods(available.methods);setAttempt(payment.attempt);setPaymentReady(true);
-   if(payment.attempt){request.current=null;setPendingRequest(false);try{sessionStorage.removeItem(storageKey);}catch{/* Recovered from the server. */}}
-   setMethod(current=>available.methods.includes(current)?current:available.methods[0]||"");
+   const reads = await Promise.allSettled([
+    readHold(id).then(setResult),
+    Promise.all([paymentMethods(),latestPayment(id)]).then(([available, payment]) => {
+     setMethods(available.methods);setAttempt(payment.attempt);setPaymentReady(true);
+     if(payment.attempt){request.current=null;setPendingRequest(false);try{sessionStorage.removeItem(storageKey);}catch{/* Recovered from the server. */}}
+     setMethod(current=>available.methods.includes(current)?current:available.methods[0]||"");
+    }),
+   ]);
+   const failure = reads.find(read => read.status === "rejected");
+   if (failure) throw failure.reason;
    setError("");setUnauthorized(false);
   }catch(e){handleError(e);}finally{setBusy(false);}
  }
@@ -43,7 +50,10 @@ export default function LiveCheckout({ id }: { id: string }) {
   try {setResult(await endHold(id));setError("");}catch(e){handleError(e);}finally{setBusy(false);}
  }
  const observe = useCallback(async () => {
-  const payment=await refreshPayment(id);
+  const payment=await refreshPayment(id).catch(async failure => {
+   await readHold(id).then(setResult).catch(() => { /* Keep the last known Booking. */ });
+   throw failure;
+  });
   setAttempt(payment.attempt);
   setResult(await readHold(id));
  },[id]);
@@ -83,7 +93,8 @@ export default function LiveCheckout({ id }: { id: string }) {
   let polling=false;
   const timer=window.setInterval(()=>{
    if(polling)return;polling=true;
-   observe().catch(e=>setError(e instanceof Error?e.message:"Payment status unavailable. Try again.")).finally(()=>{polling=false;});
+   observe().then(()=>setError(""),e=>setError(e instanceof Error?e.message:"Payment status unavailable. Try again."))
+    .finally(()=>{polling=false;});
   },5000);
   return()=>window.clearInterval(timer);
  },[attempt,observe]);
@@ -116,7 +127,9 @@ export default function LiveCheckout({ id }: { id: string }) {
     {pendingRequest&&<p>The previous request may still be processing. Retry the same payment request or refresh this Booking.</p>}
     <button className="booking-primary" disabled={busy||unauthorized||!method||!paymentReady} onClick={pay}>{pendingRequest?"Retry payment request":attempt?.status==="FAILED"?"Retry payment":"Pay captured seat total"}</button>
    </section>}
-   {result.hold.status==="HELD"&&<button disabled={busy||unauthorized} onClick={end}>End Booking</button>}
+   {result.hold.status==="HELD" && (paymentInProgress
+    ? <p role="status">This Booking stays protected while payment is being reconciled.</p>
+    : <button disabled={busy||unauthorized||!paymentReady||pendingRequest} onClick={end}>End Booking</button>)}
   </>}
   <button disabled={busy} onClick={refresh}>Refresh Booking</button>
   <p><a href="/movie-list">Browse movies</a></p>

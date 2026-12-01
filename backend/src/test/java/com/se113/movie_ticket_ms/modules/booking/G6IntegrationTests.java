@@ -16,6 +16,8 @@ import org.springframework.test.context.*;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.util.ReflectionTestUtils.getField;
+import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -160,6 +162,49 @@ class G6IntegrationTests {
             assertEquals(0,jdbc.queryForObject("select count(*) from movie_app.payment_events",Integer.class));
         }finally{jdbc.execute("drop trigger g6_reject_ticket on movie_app.tickets");jdbc.execute("drop function movie_app.g6_reject_ticket()");}
         payments.reconcile(a.id());assertEquals("CONFIRMED",holds.read(actor,booking).hold().status());assertEquals(1,creates.get());
+    }
+
+    @Test void missingQrKeyRejectsWebhookSettlementAndRetryIssuesOneTicket() throws Exception {
+        UUID booking = hold();
+        var attempt = payments.start(actor, booking, UUID.randomUUID(), "FAKE");
+        outcomes.put(attempt.id(), evidence(attempt, "SUCCESS"));
+        var webhook = org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+            .post("/api/v1/payments/webhooks/fake").header("Authorization", "Bearer fixture-secret")
+            .contentType("application/json").content("{\"attemptId\":\"" + attempt.id() + "\"}");
+        String bookingPath = "/api/v1/bookings/" + booking;
+        var refresh = org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+            .post(bookingPath + "/payment-attempts/refresh").with(principal(actor))
+            .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf());
+        var end = org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+            .post(bookingPath + "/end").with(principal(actor))
+            .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf());
+        age(booking);
+        Object configuredKeys = getField(qr, "keys");
+        setField(qr, "keys", "{}");
+        try {
+            var failure = assertThrows(jakarta.servlet.ServletException.class, () -> mvc.perform(webhook));
+            assertEquals("Ticket issuance key unavailable", failure.getCause().getMessage());
+            mvc.perform(refresh).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isServiceUnavailable())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.code").value("PAYMENT_RECONCILIATION_PENDING"));
+            mvc.perform(end).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isConflict());
+            assertEquals("PENDING", operations.get(attempt.id()).status());
+            assertEquals("HELD", holds.read(actor, booking).hold().status());
+            assertEquals(0, jdbc.queryForObject("select count(*) from movie_app.payment_events", Integer.class));
+            assertEquals(0, jdbc.queryForObject("select count(*) from movie_app.financial_events", Integer.class));
+            assertEquals(0, jdbc.queryForObject("select count(*) from movie_app.tickets", Integer.class));
+        } finally {
+            setField(qr, "keys", configuredKeys);
+        }
+
+        for (int retry = 0; retry < 2; retry++) {
+            mvc.perform(webhook).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        }
+        assertEquals("SUCCESS", operations.get(attempt.id()).status());
+        assertEquals("CONFIRMED", holds.read(actor, booking).hold().status());
+        assertEquals(1, jdbc.queryForObject("select count(*) from movie_app.financial_events", Integer.class));
+        assertEquals(1, jdbc.queryForObject("select count(*) from movie_app.tickets", Integer.class));
+        assertEquals(1, creates.get());
+        mvc.perform(refresh).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
     }
     void age(UUID booking){
         new org.springframework.transaction.support.TransactionTemplate(manager).executeWithoutResult(s->{
