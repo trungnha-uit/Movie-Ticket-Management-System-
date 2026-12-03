@@ -114,3 +114,10 @@ export async function mutateAdmin(path: string, method: string, input?: unknown)
 }
 export const editAdminMovie = (id: string, input: CreateAdminMovie): Promise<AdminMovie> => mutateAdmin(`/api/v1/admin/movies/${id}`, "PUT", input);
 export const archiveAdminMovie = (id: string): Promise<AdminMovie> => mutateAdmin(`/api/v1/admin/movies/${id}/archive`, "POST");
+
+export type StaffAssignment = { staffId: string; cinemaId: string | null; version: number; changedAt: string | null };
+export async function getStaffAssignment(id: string, signal: AbortSignal): Promise<StaffAssignment> {
+	return adminResponse(await fetch("/api/v1/admin/staff/" + encodeURIComponent(id) + "/cinema", { cache: "no-store", signal }));
+}
+export const saveStaffAssignment = (id: string, cinemaId: string, expectedVersion: number): Promise<StaffAssignment> =>
+	mutateAdmin("/api/v1/admin/staff/" + encodeURIComponent(id) + "/cinema", "PUT", { cinemaId, expectedVersion });

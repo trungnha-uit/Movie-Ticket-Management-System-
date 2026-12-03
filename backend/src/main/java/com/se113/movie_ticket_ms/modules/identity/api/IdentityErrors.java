@@ -12,7 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = {IdentityController.class, AdminUsersController.class, EmailChangeController.class})
+@RestControllerAdvice(assignableTypes = {IdentityController.class, AdminUsersController.class, StaffAssignmentController.class, EmailChangeController.class})
 public class IdentityErrors {
     @ExceptionHandler(IdentityException.class)
     ResponseEntity<?> identity(IdentityException ex, HttpServletRequest request) {

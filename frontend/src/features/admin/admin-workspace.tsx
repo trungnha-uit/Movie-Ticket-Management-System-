@@ -1,3 +1,4 @@
+import AdminStaffAssignment from "./admin-staff-assignment";
 import { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { Search } from "lucide-react";
@@ -228,6 +229,7 @@ function UsersTable({
 		store.users(page, query),
 	);
 	const [selected, setSelected] = useState<AdminUser | null>(null);
+	const [assignmentUser, setAssignmentUser] = useState<AdminUser | null>(null);
 	const [notice, setNotice] = useState("");
 	if (!data) return <LoadState error={error} retry={refresh} />;
 	return (
@@ -302,6 +304,10 @@ function UsersTable({
 									>
 										Update
 									</button>
+									{user.role === "CINEMA_STAFF" && <button type="button" className={button + " ml-2"}
+										aria-label={"Assign Cinema to " + user.email} onClick={() => { setAssignmentUser(user); setNotice(""); }}>
+										Assign Cinema
+									</button>}
 								</td>
 							</tr>
 						))}
@@ -319,6 +325,11 @@ function UsersTable({
 				</table>
 			</div>
 			<Pagination data={data} onPage={onPage} />
+			{assignmentUser && <AdminStaffAssignment key={assignmentUser.id} user={assignmentUser} denied={store.deny}
+				close={() => setAssignmentUser(null)} saved={() => {
+					setAssignmentUser(null);
+					setNotice("Cinema assignment saved.");
+				}} />}
 			{selected && (
 				<UpdateUser
 					key={selected.id}
