@@ -68,7 +68,7 @@ function Change({ value, previous }: { value: number; previous: number }) {
 				{value ? "First activity this period" : "No activity this period"}
 			</span>
 		);
-	const change = ((value - previous) / previous) * 100;
+	const change = ((value - previous) / Math.abs(previous)) * 100;
 	return (
 		<span
 			className={`inline-flex items-center gap-1 text-[11px] ${change < 0 ? "text-[#b66b44]" : "text-[#168577]"}`}
@@ -94,6 +94,7 @@ function Metric({
 	points?: number[];
 }) {
 	const max = Math.max(...(points || []), 1);
+	const min = Math.min(...(points || []), 0);
 	return (
 		<article className={`${card} min-w-0 p-5`}>
 			<div className="flex items-center justify-between text-xs text-[#596277]">
@@ -114,7 +115,7 @@ function Metric({
 							points={points
 								.map(
 									(p, i) =>
-										`${(i / (points.length - 1)) * 88},${37 - (p / max) * 33}`,
+										`${(i / (points.length - 1)) * 88},${37 - ((p - min) / (max - min)) * 33}`,
 								)
 								.join(" ")}
 							fill="none"
@@ -157,13 +158,15 @@ function RevenueChart({ data, days }: { data: AdminOverview; days: number }) {
 		previous = aggregate(previous);
 	}
 	const max = Math.max(...current, ...previous, 1) * 1.15;
+	const min = Math.min(...current, ...previous, 0) * 1.15;
+	const plotY = (value: number) => 190 - ((value - min) / (max - min)) * 160;
 	const line = (values: number[]) =>
 		values.length === 1
-			? `M50,${190 - (values[0] / max) * 160} L720,${190 - (values[0] / max) * 160}`
+			? `M50,${plotY(values[0])} L720,${plotY(values[0])}`
 			: values
 					.map(
 						(value, i) =>
-							`${i ? "L" : "M"}${50 + (i / (values.length - 1)) * 670},${190 - (value / max) * 160}`,
+							`${i ? "L" : "M"}${50 + (i / (values.length - 1)) * 670},${plotY(value)}`,
 					)
 					.join(" ");
 	return (
@@ -178,7 +181,7 @@ function RevenueChart({ data, days }: { data: AdminOverview; days: number }) {
 						Revenue performance
 					</h2>
 					<p className="mt-1 text-[11px] text-[#8a93a5]">
-						A bigger picture, one booking at a time.
+						Verified collections less completed refunds.
 					</p>
 				</div>
 				<div className="flex rounded-md bg-[#f4f5f8] p-1">
@@ -219,7 +222,7 @@ function RevenueChart({ data, days }: { data: AdminOverview; days: number }) {
 				viewBox="0 0 740 225"
 				className="mt-3 block w-full"
 				role="img"
-				aria-label={`${weekly ? "Weekly" : "Daily"} confirmed booking revenue in VND, compared with the previous period`}
+				aria-label={`${weekly ? "Weekly" : "Daily"} net revenue in VND, compared with the previous period`}
 			>
 				<defs>
 					<linearGradient id="revenue-fill" x1="0" y1="0" x2="0" y2="1">
@@ -237,12 +240,12 @@ function RevenueChart({ data, days }: { data: AdminOverview; days: number }) {
 							stroke="#edf0f4"
 						/>
 						<text x="3" y={194 - i * 40} fontSize="10" fill="#939bad">
-							{compact((max * i) / 4)}
+							{compact(min + ((max - min) * i) / 4)}
 						</text>
 					</g>
 				))}
 				<path
-					d={`${line(current)} L720,190 L50,190 Z`}
+					d={`${line(current)} L720,${plotY(0)} L50,${plotY(0)} Z`}
 					fill="url(#revenue-fill)"
 				/>
 				<path
@@ -281,9 +284,6 @@ function RevenueChart({ data, days }: { data: AdminOverview; days: number }) {
 				})}
 			</svg>
 			<div className="mt-2 border-0 border-t border-solid border-[#edf0f4] pt-3 text-[10px] text-[#8a93a5]">
-				{data.current.revenue
-					? "Confirmed bookings only"
-					: "No confirmed VND revenue in this period"}{" "}
 				<span className="mx-2">·</span> All amounts in VND{" "}
 				<span className="mx-2">·</span> Vietnam time
 			</div>
@@ -292,12 +292,12 @@ function RevenueChart({ data, days }: { data: AdminOverview; days: number }) {
 }
 
 function GenreChart({ data }: { data: AdminOverview }) {
-	const total = data.genres.reduce((sum, genre) => sum + genre.seats, 0);
+	const total = data.genres.reduce((sum, genre) => sum + genre.admissions, 0);
 	const genres = data.genres.slice(0, 4);
 	if (data.genres.length > 4)
 		genres.push({
 			name: "Other genres",
-			seats: data.genres.slice(4).reduce((sum, genre) => sum + genre.seats, 0),
+			admissions: data.genres.slice(4).reduce((sum, genre) => sum + genre.admissions, 0),
 		});
 
 	return (
@@ -306,10 +306,10 @@ function GenreChart({ data }: { data: AdminOverview }) {
 			aria-labelledby="genre-title"
 		>
 			<h2 id="genre-title" className="text-sm font-semibold">
-				What fills the seats
+				Admissions by genre
 			</h2>
 			<p className="mt-1 text-[11px] text-[#8a93a5]">
-				Purchased seats by primary movie genre
+				Accepted admissions by primary movie genre
 			</p>
 			<div className="my-auto flex items-center justify-center gap-5 py-6">
 				<div className="relative h-36 w-36 shrink-0">
@@ -318,8 +318,8 @@ function GenreChart({ data }: { data: AdminOverview }) {
 						className="h-full w-full -rotate-90"
 						role="img"
 						aria-label={
-							genres.map((g) => `${g.name}: ${g.seats} seats`).join(", ") ||
-							"No purchased seats"
+							genres.map((g) => `${g.name}: ${g.admissions} admissions`).join(", ") ||
+							"No accepted admissions"
 						}
 					>
 						<circle
@@ -331,11 +331,11 @@ function GenreChart({ data }: { data: AdminOverview }) {
 							strokeWidth="12"
 						/>
 						{genres.map((genre, i) => {
-							const length = (genre.seats / total) * 307.88;
+							const length = (genre.admissions / total) * 307.88;
 							const start =
 								(genres
 									.slice(0, i)
-									.reduce((sum, entry) => sum + entry.seats, 0) /
+									.reduce((sum, entry) => sum + entry.admissions, 0) /
 									total) *
 								307.88;
 							return (
@@ -356,7 +356,7 @@ function GenreChart({ data }: { data: AdminOverview }) {
 					<div className="absolute inset-0 flex flex-col items-center justify-center">
 						<strong className="text-2xl font-semibold">{compact(total)}</strong>
 						<span className="mt-1 text-[10px] text-[#8a93a5]">
-							seats booked
+							admissions
 						</span>
 					</div>
 				</div>
@@ -375,7 +375,7 @@ function GenreChart({ data }: { data: AdminOverview }) {
 									<span className="truncate">{genre.name}</span>
 								</span>
 								<strong className="font-medium">
-									{Math.round((genre.seats / total) * 100)}%
+									{Math.round((genre.admissions / total) * 100)}%
 								</strong>
 							</div>
 						))
@@ -534,10 +534,10 @@ function TopMovies({ data }: { data: AdminOverview }) {
 				<h2 id="movies-title" className="text-sm font-semibold">
 					Top of the watchlist
 				</h2>
-				<span className="text-[9px] tracking-wider text-[#8a93a5]">SEATS</span>
+				<span className="text-[9px] tracking-wider text-[#8a93a5]">ADMISSIONS</span>
 			</div>
 			<p className="mt-1 text-[11px] text-[#8a93a5]">
-				Most booked movies this period
+				Most watched movies this period
 			</p>
 			<div className="mt-5 space-y-4">
 				{data.topMovies.map((movie, i) => (
@@ -567,7 +567,7 @@ function TopMovies({ data }: { data: AdminOverview }) {
 							<p className="mt-1 text-[10px] text-[#8a93a5]">{movie.genre}</p>
 						</div>
 						<strong className="text-xs font-medium">
-							{number(movie.seats)}
+							{number(movie.admissions)}
 						</strong>
 					</div>
 				))}
@@ -576,20 +576,16 @@ function TopMovies({ data }: { data: AdminOverview }) {
 				<div className="grid min-h-48 place-items-center text-center text-xs leading-5 text-[#8992a3]">
 					<div>
 						<Clapperboard size={26} className="mb-3 text-[#b4bdca]" />
-						<p>
-							Confirmed bookings will bring
-							<br />
-							your top movies into focus.
-						</p>
+						<p>No accepted admissions in this period.</p>
 					</div>
 				</div>
 			)}
-			<a
-				href="#revenue"
+			<Link
+				to="/admin/reports"
 				className="mt-5 flex items-center gap-2 border-0 border-t border-solid border-[#edf0f4] pt-4 text-[11px] text-[#148477] no-underline hover:underline"
 			>
-				Explore revenue performance <ArrowUpRight size={13} />
-			</a>
+				Open revenue reports <ArrowUpRight size={13} aria-hidden="true" />
+			</Link>
 		</section>
 	);
 }
@@ -678,7 +674,7 @@ function DashboardReport({ days, query }: { days: number; query: string }) {
 							}
 						/>
 						<Metric
-							title="Total bookings"
+							title="Paid bookings"
 							value={number(data.current.bookings)}
 							icon={<Ticket size={16} />}
 							footer={
@@ -689,7 +685,7 @@ function DashboardReport({ days, query }: { days: number; query: string }) {
 							}
 						/>
 						<Metric
-							title="Total revenue"
+							title="Net revenue"
 							value={compactMoney(data.current.revenue)}
 							icon={<Wallet size={16} />}
 							footer={
@@ -952,4 +948,3 @@ export function AdminOverviewPanel() {
 		</section>
 	);
 }
-

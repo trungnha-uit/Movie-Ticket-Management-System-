@@ -1,5 +1,17 @@
 # Running tests
 
+G10 uses the same loopback PostgreSQL container. Create an isolated database
+`g10_tests`, then run the Maven selection from `backend` with JDK 21:
+
+```powershell
+$env:G6_TEST_DB_URL = 'jdbc:postgresql://127.0.0.1:15433/g10_tests'
+.\mvnw.cmd '-Dtest=G6IntegrationTests,AdminDashboardTests,AdminDashboardSecurityTests,ReportWorkbookTests' test
+```
+
+From the repository root, run `node tests/test-data/check-database-alignment.mjs`.
+For TestCafe, set `PAGE_TEST_SUITES` to `admin-reports,admin-dashboard` and run
+`npm.cmd run test:e2e:pages`. See [G10 traceability](../../tests/traceability/g10-reporting.md).
+
 G9 uses the native G6 integration and browser runners below. The isolated fake
 provider exercises refund review, final failure, uncertain result recovery and
 completion. See [G9 verification](../../tests/traceability/g9-customer-refunds.md).

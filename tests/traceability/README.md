@@ -1,5 +1,7 @@
 # Traceability
 
+[G10 reporting, Excel and actual admissions verification](g10-reporting.md).
+
 [G9 Customer refunds and settlement verification](g9-customer-refunds.md).
 
 [G7 My Tickets and Staff check-in verification](g7-ticket-validation.md).

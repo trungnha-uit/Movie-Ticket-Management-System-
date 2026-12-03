@@ -40,6 +40,11 @@ function RevenueReport({ options }: { options: ReportOptions }) {
 	const canClose = report && report.filters.cinemaId && report.filters.method === "ALL" && !report.snapshots.length
 		&& monthLast < monthStart && report.filters.through === monthLast
 		&& report.filters.from === (options.firstOpening > reportMonthFirst ? options.firstOpening : reportMonthFirst);
+	const selectedCinemas = report?.filters.cinemaId ? [report.filters.cinemaId] : options.cinemas.map(item => item.id);
+	const lastReportMonth = report?.filters.through.slice(0, 7) ?? "";
+	const snapshotMonths = report?.snapshots.filter(item => item.month.slice(0, 7) === reportMonth) ?? [];
+	const closedSingleMonth = !!reportMonth && reportMonth === lastReportMonth && selectedCinemas.length > 0
+		&& selectedCinemas.every(id => snapshotMonths.some(snapshot => snapshot.cinemaId === id));
 	async function refreshRevenue(result: Revenue) {
 		const { from, through, cinemaId, method } = result.filters;
 		const filters = new URLSearchParams({ from, through, method });
@@ -66,6 +71,7 @@ function RevenueReport({ options }: { options: ReportOptions }) {
 		{error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 		{report && <div className={reportPanel}>
 			<p className="mt-0 text-sm">{report.filters.from} – {report.filters.through} · {report.filters.cinemaId ? cinemaName(report.filters.cinemaId) : "All Cinemas"} · {methods[report.filters.method]}</p>
+			<p className="text-sm font-semibold">{closedSingleMonth ? "Closed period" : report.snapshots.length ? "Combined reporting view" : "Draft view"}</p>
 			<ReportExport key={report.id} view={report} />
 			{report.snapshots.length > 0 && <SnapshotList snapshots={report.snapshots} cinemaName={cinemaName} />}
 			{canClose && report.filters.cinemaId && <CloseMonth key={reportMonth + report.filters.cinemaId}
@@ -82,7 +88,7 @@ function RevenueReport({ options }: { options: ReportOptions }) {
 					<tbody>{report.lines.map(({ allocation, source }) => <tr key={allocation.id}>
 						<td>{allocation.effectiveOn}{allocation.adjustmentReason && <small className="block">{allocation.adjustmentReason} ({allocation.originalMonth.slice(0, 7)})</small>}</td>
 						<td>{cinemaName(allocation.cinemaId)}</td><td>{methods[source.method]}</td><td>{reportTime(source.occurredAt)}</td>
-						<td>{reportTime(source.verifiedAt)}</td><td className="break-all">{source.evidenceId}</td><td className="whitespace-nowrap">{reportMoney(allocation.amountVnd)}</td>
+						<td>{reportTime(source.verifiedAt)}</td><td className="break-all">{source.evidenceId}<small className="block">Recorded {reportTime(allocation.recordedAt)}</small></td><td className="whitespace-nowrap">{reportMoney(allocation.amountVnd)}</td>
 					</tr>)}</tbody>
 				</table>
 			</div>}

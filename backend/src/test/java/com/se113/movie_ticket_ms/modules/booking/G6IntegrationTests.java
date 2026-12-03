@@ -27,7 +27,7 @@ import static org.springframework.test.util.ReflectionTestUtils.setField;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@EnabledIfEnvironmentVariable(named="G6_TEST_DB_URL",matches="jdbc:postgresql://127\\.0\\.0\\.1:15433/g6_tests")
+@EnabledIfEnvironmentVariable(named="G6_TEST_DB_URL",matches="jdbc:postgresql://127\\.0\\.0\\.1:15433/(g6_tests|g10_tests)")
 class G6IntegrationTests {
     static final JsonMapper JSON=JsonMapper.builder().build();
     static final Map<UUID,PaymentProvider.Order> orders=new ConcurrentHashMap<>();
@@ -77,6 +77,8 @@ class G6IntegrationTests {
     @DynamicPropertySource static void config(DynamicPropertyRegistry r){
         r.add("payment.sepay.enabled",()->"false");r.add("payment.paypal.enabled",()->"false");
         r.add("spring.datasource.url",()->System.getenv("G6_TEST_DB_URL"));r.add("spring.datasource.username",()->"g1_tests");r.add("spring.datasource.password",()->"g1_tests_local_only");
+        r.add("reporting.first-opening",()->"2020-01-01");
+        r.add("reporting.opening-source",()->"isolated-opening-register");
         r.add("booking.expiration.enabled",()->"false");r.add("payment.reconciliation.enabled",()->"false");
         r.add("payment.fake.enabled",()->"true");r.add("payment.fake.url",()->"http://127.0.0.1:"+provider.getAddress().getPort());r.add("payment.fake.secret",()->"fixture-secret");
         r.add("tickets.qr-keys",()->"{\"g6\":\""+Base64.getEncoder().encodeToString(new byte[32])+"\"}");r.add("tickets.qr-active-version",()->"g6");
@@ -91,7 +93,7 @@ class G6IntegrationTests {
     @Autowired com.se113.movie_ticket_ms.modules.tickets.infrastructure.TicketQrTokens qr;
     UUID actor,showtime,cinema;List<UUID> seats;
     @BeforeAll static void schema(@Autowired JdbcTemplate jdbc)throws Exception{
-        assertEquals("g6_tests",jdbc.queryForObject("select current_database()",String.class));
+        assertTrue(Set.of("g6_tests", "g10_tests").contains(jdbc.queryForObject("select current_database()", String.class)));
         if(Boolean.FALSE.equals(jdbc.queryForObject("select exists(select 1 from pg_namespace where nspname='movie_app')",Boolean.class))){
             try(var paths=Files.list(Path.of("src/main/resources/db/migration"))){for(var p:paths.filter(p->p.toString().endsWith(".sql")).sorted(Comparator.comparingInt(p->Integer.parseInt(p.getFileName().toString().split("__")[0].substring(1)))).toList())jdbc.execute(Files.readString(p));}
         }
@@ -113,6 +115,9 @@ class G6IntegrationTests {
                 where table_schema='movie_app' and table_name='refund_requests' and column_name='decision_request_id')
                 """, Boolean.class)))
             jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V16__customer_refund_dispatch_and_quotes.sql")));
+
+        if (jdbc.queryForObject("select to_regclass('movie_app.actual_financial_sources') is null", Boolean.class))
+            jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V17__report_closing_and_captured_basis.sql")));
 
     }
     @BeforeEach void fixture(){
@@ -136,6 +141,104 @@ class G6IntegrationTests {
     PaymentProvider.Evidence evidence(PaymentOperations.Attempt a,String status){
         return new PaymentProvider.Evidence("event:"+status,a.id(),a.bookingId(),a.id().toString(),status.equals("SUCCESS")?"capture:"+a.id():null,a.providerAmount(),a.providerCurrency(),a.environment(),status,status.equals("SUCCESS")?java.time.Instant.now():null);
     }
+    @Test void reportingUsesVerifiedOccurrenceAndDeniesUnauthorizedAccess() throws Exception {
+        var admin = principal(actor("reports-admin", "ADMIN"), "ADMIN");
+        var staff = principal(actor("reports-staff", "CINEMA_STAFF"), "CINEMA_STAFF");
+        var path = "/api/v1/admin/reports";
+        mvc.perform(get(path + "/options")).andExpect(status().isUnauthorized());
+        for (var denied : List.of(principal(actor), staff)) {
+            mvc.perform(get(path + "/options").with(denied)).andExpect(status().isForbidden());
+            mvc.perform(put(path + "/profit/inputs").with(denied).with(csrf())).andExpect(status().isForbidden());
+        }
+        var options = body(mvc.perform(get(path + "/options").with(admin)).andExpect(status().isOk()).andReturn());
+        assertEquals("isolated-opening-register", options.path("openingSource").asText());
+        assertEquals(4, options.path("methods").size());
+        mvc.perform(get(path + "/revenue?from=2019-12-31&through=2026-01-01").with(admin))
+            .andExpect(status().isBadRequest());
+
+        UUID booking = hold();
+        UUID attempt = jdbc.queryForObject("""
+            insert into movie_app.payment_attempts(booking_id,provider,provider_environment,payment_method,provider_reference,
+                amount,currency,provider_amount,provider_currency,exchange_rate,status,is_active)
+            select id,'SEPAY','LIVE','BANK_TRANSFER',gen_random_uuid()::text,total_amount,'VND',total_amount,'VND',1,'SUCCESS',false
+            from movie_app.bookings where id=? returning id
+            """, UUID.class, booking);
+        jdbc.update("""
+            insert into movie_app.payment_events(payment_attempt_id,event_type,reported_status,verification_status,
+                reported_reference,reported_amount,reported_currency,provider_occurred_at,processed_at)
+            select id,'CALLBACK','SUCCESS','VERIFIED',provider_reference,amount,'VND',
+                '2026-01-31 17:00:00+00',clock_timestamp() from movie_app.payment_attempts where id=?
+            """, attempt);
+        jdbc.update("""
+            insert into movie_app.financial_events(booking_id,cinema_id,kind,payment_attempt_id,payment_event_id,
+                amount_vnd,payment_method,environment,occurred_at,verified_at)
+            select p.booking_id,?,'COLLECTION',p.id,e.id,p.amount,p.payment_method,p.provider_environment,
+                e.provider_occurred_at,e.processed_at
+            from movie_app.payment_attempts p join movie_app.payment_events e on e.payment_attempt_id=p.id where p.id=?
+            """, cinema, attempt);
+        String feb = path + "/revenue?from=2026-02-01&through=2026-02-01";
+        var report = body(mvc.perform(get(feb + "&cinemaId=" + cinema + "&method=BANK_TRANSFER").with(admin))
+            .andExpect(status().isOk()).andReturn()).path("report");
+        assertEquals(250000, report.path("gross").asInt());
+        assertEquals(250000, report.path("average").asInt());
+        assertEquals(1, report.path("paidOrders").asInt());
+        for (String other : List.of(feb + "&method=CARD", feb + "&method=CASH", path + "/revenue?from=2026-01-31&through=2026-01-31")) {
+            assertEquals(0, body(mvc.perform(get(other).with(admin)).andExpect(status().isOk()).andReturn())
+                .path("report").path("gross").asInt());
+        }
+    }
+
+    @Test void profitClosingRejectsConcurrentWriteAndKeepsTheExportedSnapshotStable() throws Exception {
+        var admin = principal(actor("closing-admin", "ADMIN"), "ADMIN");
+        var otherAdmin = principal(actor("other-closing-admin", "ADMIN"), "ADMIN");
+        String path = "/api/v1/admin/reports";
+        String month = java.time.YearMonth.now(ReportCalendar.ZONE).minusMonths(2).toString();
+        String filter = "?cinemaId=" + cinema + "&month=" + month;
+        String close = JSON.writeValueAsString(Map.of("kind","BM23","cinemaId",cinema,"month",month));
+        mvc.perform(post(path + "/close").with(admin).contentType("application/json").content(close)).andExpect(status().isForbidden());
+        mvc.perform(post(path + "/close").with(admin).with(csrf()).contentType("application/json").content(close)).andExpect(status().isConflict());
+        Map<String,Object> recorded = new LinkedHashMap<>();
+        for (var entry : Map.of("B",200,"D",300,"E",50,"G1",100,"G2",80,"G3",20,"G4",0).entrySet()) {
+            recorded = new LinkedHashMap<>(Map.of("sourceKey",entry.getKey(),"expectedRevision",0,"component",entry.getKey(),
+                "amountVnd",entry.getValue(),"occurredOn",month+"-02","reference","=fixture-"+entry.getKey()));
+            String input = JSON.writeValueAsString(recorded);
+            for (int retry=0;retry<2;retry++) mvc.perform(put(path + "/profit/inputs?cinemaId=" + cinema)
+                .with(admin).with(csrf()).contentType("application/json").content(input)).andExpect(status().isOk());
+        }
+        assertEquals(7, jdbc.queryForObject("select count(*) from movie_app.external_report_inputs", Integer.class));
+
+        try (var writer = java.util.Objects.requireNonNull(jdbc.getDataSource()).getConnection()) {
+            writer.setAutoCommit(false);
+            try (var statement = writer.createStatement()) {
+                statement.execute("lock table movie_app.external_report_inputs in row exclusive mode");
+                mvc.perform(post(path + "/close").with(admin).with(csrf()).contentType("application/json").content(close))
+                    .andExpect(status().isConflict());
+            } finally { writer.rollback(); }
+        }
+
+        var snapshot = body(mvc.perform(post(path + "/close").with(admin).with(csrf()).contentType("application/json").content(close))
+            .andExpect(status().isOk()).andReturn());
+        var view = body(mvc.perform(get(path + "/profit" + filter).with(admin)).andExpect(status().isOk()).andReturn());
+        assertEquals(-350, view.path("report").path("totals").path("I").asInt());
+        assertEquals(snapshot.path("id").asText(), view.path("report").path("snapshots").get(0).path("id").asText());
+        String download = path + "/views/" + view.path("id").asText() + "/xlsx";
+        mvc.perform(get(download).with(otherAdmin)).andExpect(status().isConflict());
+        recorded.put("expectedRevision", 1);
+        recorded.put("amountVnd", 55);
+        mvc.perform(put(path + "/profit/inputs?cinemaId=" + cinema).with(admin).with(csrf()).contentType("application/json")
+            .content(JSON.writeValueAsString(recorded))).andExpect(status().isOk());
+        assertEquals(1, jdbc.queryForObject("select count(*) from movie_app.report_allocations where adjustment_reason is not null", Integer.class));
+        byte[] bytes = mvc.perform(get(download).with(admin)).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(bytes))) {
+            var sheet = workbook.getSheet("Summary");
+            for (var row : sheet) if ("I".equals(row.getCell(0).getStringCellValue())) {
+                assertEquals(-350, row.getCell(1).getNumericCellValue());
+                return;
+            }
+            fail("Profit total missing from workbook");
+        }
+    }
+
     @Test void authenticProviderStatusMustMatchEveryImmutableField()throws Exception{
         UUID booking=hold();var a=payments.start(actor,booking,UUID.randomUUID(),"FAKE");var valid=evidence(a,"SUCCESS");
         var bad=List.of(

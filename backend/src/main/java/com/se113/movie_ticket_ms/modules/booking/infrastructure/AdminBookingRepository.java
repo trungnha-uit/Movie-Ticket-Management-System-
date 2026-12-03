@@ -13,7 +13,6 @@ import org.springframework.stereotype.Repository;
 public class AdminBookingRepository {
     public record Totals(long bookings, BigDecimal revenue) {}
     public record Day(LocalDate date, BigDecimal revenue) {}
-    public record ScreeningSales(UUID showtimeId, long seats) {}
     public record Recent(UUID id, UUID customerId, UUID showtimeId, Instant createdAt,
         int seats, BigDecimal amount, String currency, String status, String buyerName) {}
     private final JdbcTemplate jdbc;
@@ -36,29 +35,28 @@ public class AdminBookingRepository {
                 rs.getBigDecimal("total_amount"), rs.getString("currency"), rs.getString("status"), rs.getString("buyer_name")), size, offset);
     }
     public Totals totals(Instant start, Instant end) {
-        long bookings = jdbc.queryForObject("select count(*) from movie_app.bookings where created_at >= ? and created_at < ?",
-            Long.class, Timestamp.from(start), Timestamp.from(end));
-        BigDecimal revenue = jdbc.queryForObject("""
-            select coalesce(sum(total_amount), 0) from movie_app.bookings
-            where status = 'CONFIRMED' and currency = 'VND' and confirmed_at >= ? and confirmed_at < ?
-            """, BigDecimal.class, Timestamp.from(start), Timestamp.from(end));
-        return new Totals(bookings, revenue);
+        return jdbc.queryForObject("""
+            select count(distinct f.booking_id) filter (where r.component='COLLECTION'), coalesce(sum(r.amount_vnd), 0)
+            from movie_app.report_allocations r
+            join movie_app.actual_financial_sources f on f.id=r.financial_event_id
+            where r.report_kind='BM22' and r.effective_on >= ? and r.effective_on < ?
+            """, (rs, row) -> new Totals(rs.getLong(1), rs.getBigDecimal(2)), vietnamDate(start), vietnamDate(end));
     }
+
     public List<Day> revenue(Instant start, Instant end) {
         return jdbc.query("""
-            select (confirmed_at at time zone 'Asia/Ho_Chi_Minh')::date as day, sum(total_amount) as revenue
-            from movie_app.bookings where status = 'CONFIRMED' and currency = 'VND'
-            and confirmed_at >= ? and confirmed_at < ? group by day order by day
-            """, (rs, n) -> new Day(rs.getDate("day").toLocalDate(), rs.getBigDecimal("revenue")),
-            Timestamp.from(start), Timestamp.from(end));
+            select effective_on, sum(amount_vnd) as revenue
+            from movie_app.report_allocations
+            where report_kind='BM22' and effective_on >= ? and effective_on < ?
+            group by effective_on order by effective_on
+            """, (rs, n) -> new Day(rs.getObject(1, LocalDate.class), rs.getBigDecimal(2)),
+            vietnamDate(start), vietnamDate(end));
     }
-    public List<ScreeningSales> sales(Instant start, Instant end) {
-        return jdbc.query("""
-            select showtime_id, sum(seat_count) as seats from movie_app.bookings
-            where status = 'CONFIRMED' and confirmed_at >= ? and confirmed_at < ? group by showtime_id
-            """, (rs, n) -> new ScreeningSales(rs.getObject("showtime_id", UUID.class), rs.getLong("seats")),
-            Timestamp.from(start), Timestamp.from(end));
+
+    private static LocalDate vietnamDate(Instant instant) {
+        return instant.atZone(com.se113.movie_ticket_ms.modules.booking.application.ReportCalendar.ZONE).toLocalDate();
     }
+
     public List<Recent> recent(Instant start, Instant end) {
         return jdbc.query("""
             select id, customer_id, showtime_id, created_at, seat_count, total_amount, currency, status, buyer_name

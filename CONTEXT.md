@@ -131,3 +131,14 @@ _Avoid_: Archived Movie, expired Ticket, deleted purchase
 **Captured screening**:
 The Movie, Hall, timing and seat price agreed when a Booking's seat hold is created, retained as the reference for that purchase after later schedule edits.
 _Avoid_: latest schedule applied to an earlier purchase, extended hold
+
+**Report view**:
+The materialized result of a filtered Admin report with its own ID, version and
+cutoff. Report export reads that same result. A view may combine drafts and
+closed report snapshots from the selected scope.
+_Avoid_: closed report snapshot, live spreadsheet query
+
+**Reporting adjustment**:
+A source-backed posting on the first day of the next open period after a
+closed source period, preserving the original date and recognition basis.
+_Avoid_: reopening a report, replacing the original transaction

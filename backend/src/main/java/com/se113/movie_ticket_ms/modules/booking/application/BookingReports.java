@@ -17,7 +17,7 @@ public class BookingReports {
     public record Allocation(UUID id, UUID cinemaId, UUID financialId, UUID inputId, String component,
                              LocalDate originalMonth, LocalDate recognitionMonth, LocalDate effectiveOn,
                              BigDecimal amountVnd, String adjustmentReason, OffsetDateTime recordedAt) {}
-    public record Snapshot(UUID id, UUID cinemaId, LocalDate month, int version, OffsetDateTime cutoff, UUID closedBy, OffsetDateTime closedAt) {}
+    public record Snapshot(UUID id, UUID cinemaId, LocalDate month, int version, OffsetDateTime cutoff, UUID closedBy, OffsetDateTime closedAt, Map<String, BigDecimal> results) {}
     public record RevenueLine(Allocation allocation, ReportingPayments.Fact source) {}
     public record Revenue(ReportCalendar.Filters filters, BigDecimal gross, BigDecimal refunds,
                           BigDecimal net, long paidOrders, BigDecimal average, List<RevenueLine> lines, List<Snapshot> snapshots) {}
@@ -25,6 +25,8 @@ public class BookingReports {
     private final NamedParameterJdbcTemplate jdbc;
     private final ReportCalendar calendar;
     private final ReportingPayments payments;
+    private final tools.jackson.databind.json.JsonMapper jsonMapper = tools.jackson.databind.json.JsonMapper.builder()
+        .enable(tools.jackson.databind.DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
 
     public BookingReports(NamedParameterJdbcTemplate jdbc, ReportCalendar calendar, ReportingPayments payments) {
         this.jdbc = jdbc;
@@ -55,8 +57,16 @@ public class BookingReports {
         }
         var average = bookings.isEmpty() ? BigDecimal.ZERO
             : gross.divide(BigDecimal.valueOf(bookings.size()), 2, RoundingMode.HALF_UP);
-        return new Revenue(filters, gross, refunds, gross.subtract(refunds), bookings.size(), average, lines,
-            snapshots("BM22", filters.cinemaId(), YearMonth.from(filters.from()).atDay(1), filters.through()));
+        var snapshots = snapshots("BM22", filters.cinemaId(), YearMonth.from(filters.from()).atDay(1), filters.through());
+        if (filters.cinemaId() != null && filters.method() == ReportCalendar.Method.ALL && snapshots.size() == 1
+                && filters.from().equals(snapshots.getFirst().month())
+                && filters.through().equals(YearMonth.from(filters.from()).atEndOfMonth())) {
+            var saved = snapshots.getFirst().results();
+            return new Revenue(filters, saved.get("gross"), saved.get("refunds"), saved.get("net"),
+                saved.get("paid_orders").longValueExact(), saved.get("average_collected_order").setScale(2, RoundingMode.HALF_UP),
+                lines, snapshots);
+        }
+        return new Revenue(filters, gross, refunds, gross.subtract(refunds), bookings.size(), average, lines, snapshots);
     }
 
     @Transactional
@@ -82,11 +92,17 @@ public class BookingReports {
             params.put("cinema", cinema);
             sql += " and cinema_id=:cinema";
         }
-        return jdbc.query(sql + " order by month, cinema_id", params, (rs, row) ->
-            new Snapshot(rs.getObject("id", UUID.class), rs.getObject("cinema_id", UUID.class),
+        return jdbc.query(sql + " order by month, cinema_id", params, (rs, row) -> {
+            var json = jsonMapper.readTree(rs.getString("results"));
+            var results = new LinkedHashMap<String, BigDecimal>();
+            json.properties().forEach(entry -> {
+                if (entry.getValue().isNumber()) results.put(entry.getKey(), entry.getValue().decimalValue());
+            });
+            return new Snapshot(rs.getObject("id", UUID.class), rs.getObject("cinema_id", UUID.class),
                 rs.getObject("month", LocalDate.class), rs.getInt("version"),
                 rs.getObject("cutoff", OffsetDateTime.class), rs.getObject("closed_by", UUID.class),
-                rs.getObject("closed_at", OffsetDateTime.class)));
+                rs.getObject("closed_at", OffsetDateTime.class), results);
+        });
     }
 
     void lockPeriods() {

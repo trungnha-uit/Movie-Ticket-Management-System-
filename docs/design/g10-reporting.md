@@ -35,3 +35,8 @@ The workbook contains the summary, recognition sources, closed versions and,
 for BM23, external input history. Source references and Cinema names are typed
 as text cells. Financial values that exceed Excel's exact numeric precision are
 preserved as text.
+
+Overview uses verified BM22 net for its period chart and counts accepted actual
+admissions by check-in time. Tickets resolves attendance through the historical
+Movie reference in the purchased screening. Both online and cash sales count
+once per actual admission, including groups using the same Ticket separately.

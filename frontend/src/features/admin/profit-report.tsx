@@ -100,6 +100,8 @@ export default function ProfitReport({ options }: { options: ReportOptions }) {
 		{report && <>
 			<article className={reportPanel}>
 				<h3 className="mt-0">{options.cinemas.find(item => item.id === report.cinemaId)?.name ?? "All Cinemas"} · {report.month}</h3>
+				<p className="text-sm font-semibold">{report.snapshots.length === (report.cinemaId ? 1 : options.cinemas.length) && report.snapshots.length > 0
+					? "Closed month" : report.snapshots.length ? "Combined reporting view" : "Draft view"}</p>
 				<ReportExport key={report.id} view={report} />
 				{report.snapshots.length > 0 && <SnapshotList snapshots={report.snapshots} cinemaName={cinemaName} />}
 				{report.cinemaId && !report.snapshots.length && <CloseMonth kind="BM23" month={report.month} cinemaId={report.cinemaId}

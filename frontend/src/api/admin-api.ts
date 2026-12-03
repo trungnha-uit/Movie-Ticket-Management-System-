@@ -4,8 +4,8 @@ export type AdminOverview = {
 	current: { bookings: number; revenue: number }; previous: { bookings: number; revenue: number };
 	revenue: RevenueDay[]; previousRevenue: RevenueDay[];
 	recentBookings: { id: string; customer: string; movie: string; createdAt: string; seats: number; amount: number; currency: string; status: string }[];
-	topMovies: { id: string; title: string; poster: string; genre: string; seats: number }[];
-	genres: { name: string; seats: number }[];
+	topMovies: { id: string; title: string; poster: string; genre: string; admissions: number }[];
+	genres: { name: string; admissions: number }[];
 };
 
 export class AdminAccessError extends Error {

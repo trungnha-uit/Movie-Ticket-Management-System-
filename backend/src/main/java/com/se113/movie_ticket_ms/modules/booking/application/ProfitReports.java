@@ -64,9 +64,13 @@ public class ProfitReports {
         var overhead = List.of("G1", "G2", "G3", "G4");
         if (totals.keySet().containsAll(overhead)) totals.put("G", overhead.stream().map(totals::get).reduce(BigDecimal.ZERO, BigDecimal::add));
         if (totals.keySet().containsAll(List.of("F", "G"))) totals.put("I", totals.get("F").subtract(totals.get("G")));
+        var snapshots = reports.snapshots("BM23", cinema, month.atDay(1), month.atDay(1));
+        if (cinema != null && !snapshots.isEmpty()) {
+            totals.putAll(snapshots.getFirst().results());
+        }
         return new Profit(cinema, month, totals, missing, history, allocations,
             payments.actualFacts(allocations.stream().map(BookingReports.Allocation::financialId).filter(Objects::nonNull).toList()),
-            reports.snapshots("BM23", cinema, month.atDay(1), month.atDay(1)));
+            snapshots);
     }
 
     @Transactional(readOnly = true)

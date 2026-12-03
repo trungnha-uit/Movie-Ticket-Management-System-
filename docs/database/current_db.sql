@@ -2678,7 +2678,7 @@ END $$;
 CREATE OR REPLACE FUNCTION close_report_month(p_admin uuid,p_cinema uuid,p_kind text,p_month date) RETURNS uuid
 LANGUAGE plpgsql SET search_path = movie_app, pg_temp AS $$
 DECLARE snapshot_id uuid; cutoff_at timestamptz; totals jsonb; manifest jsonb; missing integer;
-    a numeric; b numeric; d numeric; e numeric; g numeric; gross numeric; refunds numeric; orders bigint;
+    a numeric; b numeric; d numeric; e numeric; g numeric; g1 numeric; g2 numeric; g3 numeric; g4 numeric; gross numeric; refunds numeric; orders bigint;
 BEGIN
     PERFORM require_actor(p_admin,'ADMIN');
     IF p_kind NOT IN ('BM22','BM23') OR extract(day FROM p_month)<>1 OR
@@ -2702,7 +2702,7 @@ BEGIN
         AND (
           EXISTS(SELECT 1 FROM payment_attempts p WHERE p.booking_id=x.id AND p.provider_environment='LIVE' AND p.provider<>'FAKE'
             AND (p.status IN ('CREATED','PENDING','UNKNOWN') OR
-              (p.status='SUCCESS' AND (x.status='REVERSAL_PENDING' OR NOT EXISTS(
+              (p.status='SUCCESS' AND (x.status NOT IN ('CONFIRMED','REVERSED') OR NOT EXISTS(
                 SELECT 1 FROM financial_events f WHERE f.payment_attempt_id=p.id AND f.kind='COLLECTION')))))
           OR EXISTS(SELECT 1 FROM refund_requests r JOIN payment_attempts p ON p.booking_id=r.booking_id
             WHERE r.booking_id=x.id AND p.provider_environment='LIVE' AND p.provider<>'FAKE'
@@ -2734,11 +2734,19 @@ BEGIN
         totals:=jsonb_build_object('gross',gross,'refunds',refunds,'net',gross-refunds,'paid_orders',orders,
           'average_collected_order',CASE WHEN orders=0 THEN 0 ELSE round(gross/orders,2) END,'currency','VND');
     ELSE
-        SELECT coalesce(sum(amount_vnd) FILTER(WHERE component='A'),0),coalesce(sum(amount_vnd) FILTER(WHERE component='B'),0),
-          coalesce(sum(amount_vnd) FILTER(WHERE component='D'),0),coalesce(sum(amount_vnd) FILTER(WHERE component='E'),0),
-          coalesce(sum(amount_vnd) FILTER(WHERE component IN ('G1','G2','G3','G4')),0) INTO a,b,d,e,g
-        FROM report_allocations WHERE report_kind=p_kind AND cinema_id=p_cinema AND recognition_month=p_month;
-        totals:=jsonb_build_object('A',a,'B',b,'C',a+b,'D',d,'E',e,'F',a+b-d-e,'G',g,'I',a+b-d-e-g,'currency','VND');
+        SELECT coalesce(sum(amount_vnd) FILTER(WHERE component='A'),0),
+          coalesce(sum(amount_vnd) FILTER(WHERE component='B'),0),
+          coalesce(sum(amount_vnd) FILTER(WHERE component='D'),0),
+          coalesce(sum(amount_vnd) FILTER(WHERE component='E'),0),
+          coalesce(sum(amount_vnd) FILTER(WHERE component='G1'),0),
+          coalesce(sum(amount_vnd) FILTER(WHERE component='G2'),0),
+          coalesce(sum(amount_vnd) FILTER(WHERE component='G3'),0),
+          coalesce(sum(amount_vnd) FILTER(WHERE component='G4'),0)
+          INTO a,b,d,e,g1,g2,g3,g4
+          FROM report_allocations WHERE report_kind=p_kind AND cinema_id=p_cinema AND recognition_month=p_month;
+        g:=g1+g2+g3+g4;
+        totals:=jsonb_build_object('A',a,'B',b,'C',a+b,'D',d,'E',e,'F',a+b-d-e,'G',g,
+          'G1',g1,'G2',g2,'G3',g3,'G4',g4,'I',a+b-d-e-g,'currency','VND');
     END IF;
     INSERT INTO report_snapshots(report_kind,cinema_id,month,version,cutoff,filters,results,source_manifest,closed_by,closed_at)
     VALUES(p_kind,p_cinema,p_month,1,cutoff_at,jsonb_build_object('cinema',p_cinema,'month',p_month,'timezone','Asia/Ho_Chi_Minh'),
@@ -2746,5 +2754,23 @@ BEGIN
     UPDATE report_periods SET closed_at=cutoff_at WHERE report_kind=p_kind AND cinema_id=p_cinema AND month=p_month;
     RETURN snapshot_id;
 END $$;
+
+CREATE VIEW actual_financial_sources WITH (security_invoker=true) AS
+SELECT id, booking_id, kind, payment_method, occurred_at, verified_at,
+       coalesce(cash_receipt_id, reversal_id, payment_event_id) AS evidence_id
+FROM financial_events WHERE environment='LIVE' AND payment_method<>'FAKE';
+REVOKE ALL ON actual_financial_sources FROM PUBLIC;
+
+CREATE OR REPLACE VIEW actual_movie_admissions WITH (security_invoker=true) AS
+SELECT x.movie_id,x.cinema_id,l.id AS admission_id,l.scanned_at,l.admitted_count
+FROM ticket_validation_logs l
+JOIN tickets t ON t.id=l.ticket_id
+JOIN report_booking_context x ON x.id=t.booking_id
+WHERE l.result='ACCEPTED' AND EXISTS(
+    SELECT 1 FROM actual_financial_sources f WHERE f.booking_id=x.id AND f.kind='COLLECTION'
+);
+CREATE INDEX report_accepted_check_ins ON ticket_validation_logs(scanned_at,ticket_id) WHERE result='ACCEPTED';
+CREATE INDEX report_actual_collections ON financial_events(booking_id)
+    WHERE kind='COLLECTION' AND environment='LIVE' AND payment_method<>'FAKE';
 
 COMMIT;

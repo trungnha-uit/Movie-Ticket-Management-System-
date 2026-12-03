@@ -127,63 +127,22 @@ report content on the frontend. No schema or account provisioning is changed.
 
 ## Read contracts and metric definitions
 
-D07 target accepted 2026-11-17:
-[ADR 0014](../adr/0014-reporting-scope-and-price-sources.md) puts BM22/BM23
-revenue/profit reporting in scope. Admin records external concession-revenue B
-and documented costs by Cinema/period; missing input is not zero and prevents
-profit finalization. Current dashboard metrics below describe implemented
-behavior, not the completed SRS profit-report model. G10 must add authorized
-input/source trace/completeness/report storage and contracts. Accepted D08
-[ADR 0015](../adr/0015-reporting-recognition-and-closing.md) replaces the target
-metrics: BM22 uses verified provider occurrence dates (server receipt time for cash),
-BM23 ticket net uses Showtime month, external net B/costs use occurrence/incurred
-month. All money uses original VND; actual reports exclude test/demo data.
-Popularity counts accepted admissions by check-in time, rather than seats sold.
-Admin closes only ended complete reconciled months with immutable snapshot,
-cutoff/version/source trace. Late evidence updates an open source month or is a
-referenced adjustment in the next open period if closed. G10 must add separate
-source/verification/recognition timing, not reuse current confirmed_at aggregation.
-[REP-01–20](../../tests/test-cases/reporting-recognition-and-closing.md) is Not Run.
-Neither demo extras nor
-service fees are real Booking revenue; live purchases are seat-only. Existing
-dashboard empty-series zeroes do not establish that missing external inputs are
-zero or that a profit report is ready to close.
+G10 adds [Reports](g10-reporting.md) at `/admin/reports`. This route provides
+BM22/BM23 filters, source data, monthly closing and Excel export. The Overview
+links to Reports for export and compares the selected 7, 30 or 90 Vietnam
+calendar days with the immediately preceding period of equal length.
 
-Booking owns the dashboard composition and its booking queries. It calls public
-application contracts from Identity (`AdminAccounts`), Catalog (`AdminCatalog`)
-and Scheduling (`AdminScreenings`). Each repository reads only tables owned by
-its business module. The overview runs in a read-only repeatable-read transaction
-and does not change Booking, Seat, Payment Attempt or Ticket states.
+- Total users covers all registered and provisioned accounts. Active movies
+  covers the current active catalog.
+- Paid bookings counts distinct Bookings with actual verified collections.
+  Net revenue uses actual BM22 allocations in original VND, including completed
+  refunds and closed-period adjustments on their posting date.
+- Top Movies and the genre chart use Tickets' accepted admission counts by
+  check-in time. Catalog supplies display details for historical Movie IDs.
+- Recent Bookings remains an operational list with original amounts, currency
+  and status. Its data has its own Booking creation-time filter.
 
-- Total users: all provisioned/registered accounts, including inactive accounts,
-  across all roles, all time. Active movies: current `ACTIVE` movie count.
-- Periods: 7, 30 or 90 calendar days, including today, in `Asia/Ho_Chi_Minh`.
-  Queries use inclusive start and exclusive end; previous period is the same
-  number of calendar days immediately before the selected period. Today's totals
-  are partial and compared with the complete preceding period.
-- Total bookings: every booking created in the period, regardless of status.
-- Revenue: original VND totals of currently `CONFIRMED` Bookings whose
-  `confirmed_at` falls in the period. Payment Attempts are never summed. Other
-  currencies are excluded from revenue and retain their own currency in the
-  recent bookings table; provider conversion quotes do not affect these totals.
-- Chart: revenue grouped by Vietnam calendar date; missing dates are zero.
-  Weekly mode groups consecutive seven-day buckets starting at the period start.
-- Recent bookings: latest eight created in the period, with original status,
-  customer name, movie, seat count, amount and currency. Search filters this
-  displayed subset, not the entire booking database.
-- Top movies: purchased seats of confirmed Bookings in the period, aggregated
-  across Showtimes, including historical/archived movie references.
-- Genre shares: same purchased seats attributed once to each movie's
-  alphabetically first genre, or Other if no genre is configured. The chart
-  combines genres beyond the first four into Other genres. This is a booking
-  report; it does not measure streaming or actual attendance.
-
-The browser provides Daily/Weekly chart selection, period selection, recent
-booking search, responsive sidebar navigation and CSV export of the loaded
-summary, nonzero revenue dates and latest eight bookings. CSV fields are escaped
-and leading spreadsheet formula characters are prefixed. No management actions
-or ticket cancellation actions are introduced. Empty databases show zero values
-and empty states; API failures never substitute sample metrics.
+The Overview uses a read-only repeatable-read transaction.
 
 ## Verification
 

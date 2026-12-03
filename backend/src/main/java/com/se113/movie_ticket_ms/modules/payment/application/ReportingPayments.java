@@ -25,10 +25,8 @@ public class ReportingPayments {
         var sources = java.util.List.copyOf(ids);
         for (int start = 0; start < sources.size(); start += 1000) {
             jdbc.query("""
-                select id, booking_id, payment_method, occurred_at, verified_at,
-                       coalesce(cash_receipt_id, reversal_id, payment_event_id) evidence_id
-                from movie_app.financial_events
-                where id in (:ids) and environment = 'LIVE' and payment_method <> 'FAKE'
+                select id, booking_id, payment_method, occurred_at, verified_at, evidence_id
+                from movie_app.actual_financial_sources where id in (:ids)
                 """, Map.of("ids", sources.subList(start, Math.min(start + 1000, sources.size()))), (rs, row) ->
                 new Fact(rs.getObject("id", UUID.class), rs.getObject("booking_id", UUID.class),
                     rs.getString("payment_method"), rs.getObject("occurred_at", OffsetDateTime.class),
@@ -38,4 +36,3 @@ public class ReportingPayments {
         return facts;
     }
 }
-

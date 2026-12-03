@@ -54,13 +54,13 @@ async function confirm(f,b,{cash=false,live=false,fx=false}={}) {
   return transaction(async()=>{
     let payment;
     if(cash) await db.query(`INSERT INTO movie_app.cash_receipts(booking_id,staff_id,request_id,amount,currency,environment)
-      VALUES($1,$2,gen_random_uuid(),$3,'VND','TEST')`,[b.id,f.staff,b.total_amount]);
+      VALUES($1,$2,gen_random_uuid(),$3,'VND',$4)`,[b.id,f.staff,b.total_amount,live?'LIVE':'TEST']);
     else {
       payment=await one(`INSERT INTO movie_app.payment_attempts(booking_id,provider,provider_environment,payment_method,
         provider_reference,amount,currency,provider_amount,provider_currency,exchange_rate,exchange_rate_source,exchange_rate_quoted_at,status,is_active)
         VALUES($1,$2,$3,$4,gen_random_uuid()::text,$5,'VND',$6,$7,$8,$9,case when $9::text is null then null else now() end,'SUCCESS',false) RETURNING *`,
         [b.id,fx?'PAYPAL':live?'SEPAY':'FAKE',fx?'SANDBOX':live?'LIVE':'TEST',fx?'CARD':live?'BANK_TRANSFER':'FAKE',b.total_amount,
-          fx?'0.05':b.total_amount,fx?'USD':'VND',fx?'0.00017':'1',fx?'test quote':null]);
+          fx?(Number(b.total_amount)*0.00017).toFixed(2):b.total_amount,fx?'USD':'VND',fx?'0.00017':'1',fx?'test quote':null]);
       await db.query(`INSERT INTO movie_app.payment_events(payment_attempt_id,event_type,reported_status,verification_status,
         reported_reference,reported_amount,reported_currency,provider_occurred_at,processed_at)
         VALUES($1,'CALLBACK','SUCCESS','VERIFIED',$2,$3,$4,clock_timestamp(),clock_timestamp())`,[payment.id,payment.provider_reference,payment.provider_amount,payment.provider_currency]);
@@ -265,6 +265,15 @@ try {
     await recognize(paid.payment.id,b.id);
     assert.equal((await one('SELECT count(*)::int n FROM movie_app.report_allocations a JOIN movie_app.financial_events f ON f.id=a.financial_event_id WHERE f.environment<>\'LIVE\'')).n,0);
   });
+  await check('actual popularity counts accepted people and excludes test admissions', async () => {
+    await db.query(`INSERT INTO movie_app.staff_cinema_assignments(staff_id,cinema_id,assigned_by)
+      VALUES($1,$2,$3) ON CONFLICT(staff_id) DO NOTHING`, [f.staff,f.cinema,f.admin]);
+    const key=crypto.randomUUID();
+    for(let retry=0;retry<2;retry++) await one('select * from movie_app.check_in_ticket($1,$2,$3,$4,1)',
+      [key,livePaid.ticket.qr_token_hash,f.staff,f.showtime]);
+    const actual=await one('select sum(admitted_count)::int n from movie_app.actual_movie_admissions where movie_id=$1',[f.movie]);
+    assert.equal(actual.n,1);
+  });
   await check('BM23 missing required inputs cannot close',()=>rejects('SELECT movie_app.close_report_month($1,$2,\'BM23\',$3)',[f.admin,f.cinema,priorMonth],/Missing external/));
   await db.query(`INSERT INTO movie_app.external_report_inputs(cinema_id,source_key,revision,component,amount_vnd,occurred_on,source_reference,recorded_by)
     VALUES($1,'food',1,'B',0,$2,'fixture-zero',$3)`,[f.cinema,priorMonth,f.admin]);
@@ -280,6 +289,60 @@ try {
       SELECT cinema_id,source_key,2,id,component,20,occurred_on,'fixture-correction',$2 FROM movie_app.external_report_inputs WHERE cinema_id=$1 AND source_key='food'`,[f.cinema,f.admin]);
     const row=await one("SELECT original_month::text o,recognition_month::text r,effective_on::text d,amount_vnd FROM movie_app.report_allocations WHERE adjustment_reason IS NOT NULL");
     assert.equal(row.o,priorMonth);assert.notEqual(row.r,priorMonth);assert.equal(row.d,row.r);assert.equal(Number(row.amount_vnd),20);
+  });
+  await check('cash collection and sandbox card keep their source scopes', async () => {
+    const other=await fixture({seatCount:2});
+    await db.query('INSERT INTO movie_app.staff_cinema_assignments(staff_id,cinema_id,assigned_by) VALUES($1,$2,$3)',[other.staff,other.cinema,other.admin]);
+    const sale=await hold(other,[other.seats[0]],{counter:true,cash:true});
+    const cashSale=await confirm(other,sale,{cash:true,live:true});
+    await db.query(`INSERT INTO movie_app.financial_events(booking_id,cinema_id,kind,cash_receipt_id,amount_vnd,
+        payment_method,environment,occurred_at,verified_at)
+      SELECT booking_id,$2,'COLLECTION',id,amount,'CASH',environment,collected_at,collected_at
+      FROM movie_app.cash_receipts WHERE booking_id=$1`,[sale.id,other.cinema]);
+    const cashFact=await one(`SELECT f.cinema_id,f.payment_method,f.occurred_at=c.collected_at AS exact_time,
+        r.effective_on=(c.collected_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS local_day
+      FROM movie_app.financial_events f JOIN movie_app.cash_receipts c ON c.id=f.cash_receipt_id
+      JOIN movie_app.report_allocations r ON r.financial_event_id=f.id
+      WHERE r.report_kind='BM22' and f.booking_id=$1`,[sale.id]);
+    assert.deepEqual(cashFact,{cinema_id:other.cinema,payment_method:'CASH',exact_time:true,local_day:true});
+    await one('select * from movie_app.check_in_ticket($1,$2,$3,$4,1)',
+      [crypto.randomUUID(),cashSale.ticket.qr_token_hash,other.staff,other.showtime]);
+    const card=await hold(other,[other.seats[1]]);
+    const cardSale=await confirm(other,card,{fx:true});
+    await recognize(cardSale.payment.id,card.id);
+    await one('select * from movie_app.check_in_ticket($1,$2,$3,$4,1)',
+      [crypto.randomUUID(),cardSale.ticket.qr_token_hash,other.staff,other.showtime]);
+    assert.equal((await one('select sum(admitted_count)::int n from movie_app.actual_movie_admissions where movie_id=$1',[other.movie])).n,1);
+    assert.equal((await one("select count(*)::int n from movie_app.actual_financial_sources where booking_id=$1",[card.id])).n,0);
+  });
+  await check('completed refunds use their own BM22 date and the original BM23 screening month', async () => {
+    const scope=await fixture({seatCount:2});
+    const order=await hold(scope,scope.seats);
+    const purchased=await confirm(scope,order,{live:true});
+    await db.query("update movie_app.payment_events set provider_occurred_at=$2::date::timestamp at time zone 'Asia/Ho_Chi_Minh' where payment_attempt_id=$1",
+      [purchased.payment.id,priorMonth]);
+    await recognize(purchased.payment.id,order.id);
+    const request=await refund(scope,order,[scope.seats[0]],crypto.randomUUID());
+    await db.query("update movie_app.refund_requests set status='APPROVED',decided_by=$2,decision_reason='Approved fixture' where id=$1",[request,scope.admin]);
+    assert.equal((await one("select count(*)::int n from movie_app.financial_events where booking_id=$1 and kind='REFUND'",[order.id])).n,0);
+    await transaction(async()=>{
+      const evidence=await one(`INSERT INTO movie_app.payment_reversals(payment_attempt_id,refund_request_id,operation_type,reason,amount,currency,
+        status,verified_at,provider_occurred_at,provider_reference,verification_evidence)
+        VALUES($1,$2,'REFUND','Fixture',100,'VND','SUCCESS',clock_timestamp(),clock_timestamp(),'actual-fixture-refund','{"authenticated":true}')
+        RETURNING id`,[purchased.payment.id,request]);
+      await db.query("update movie_app.refund_requests set status='COMPLETED' where id=$1",[request]);
+      await db.query(`INSERT INTO movie_app.financial_events(booking_id,cinema_id,kind,payment_attempt_id,reversal_id,
+        amount_vnd,payment_method,environment,occurred_at,verified_at)
+        SELECT $1,$2,'REFUND',payment_attempt_id,id,100,'BANK_TRANSFER','LIVE',provider_occurred_at,verified_at
+        FROM movie_app.payment_reversals WHERE id=$3`,[order.id,scope.cinema,evidence.id]);
+    });
+    const revenue=(await db.query(`select original_month::text as source_month, sum(amount_vnd)::int net
+      from movie_app.report_allocations where cinema_id=$1 and report_kind='BM22' group by original_month order by original_month`,[scope.cinema])).rows;
+    assert.equal(revenue[0].source_month,priorMonth);
+    assert.deepEqual(revenue.map(row=>row.net),[200,-100]);
+    const profit=await one(`select count(distinct original_month)::int periods, sum(amount_vnd)::int a
+      from movie_app.report_allocations where cinema_id=$1 and report_kind='BM23' and component='A'`,[scope.cinema]);
+    assert.deepEqual(profit,{periods:1,a:100});
   });
   await check('retention migration baseline does not invent inactivity',async()=>assert.equal((await one('SELECT count(*)::int n FROM movie_app.eligible_transaction_archives')).n,0));
   await check('intentional access increments retention version',async()=>{

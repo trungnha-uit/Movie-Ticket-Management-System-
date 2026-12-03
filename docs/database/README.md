@@ -133,7 +133,7 @@ See [G10 reporting](../design/g10-reporting.md).
 ## Integration still pending
 
 - Booking/Payment services still need atomic workflows, actual QR encryption, provider authentication, idempotent dispatch/reconciliation and coherent confirmation/financial-fact writes. Unknown historic provider dates are not fabricated; old successful reversals lacking verified evidence may be enriched once after reconciliation.
-- Reporting writes source facts/explicit zero inputs and uses `close_report_month`; API/Excel filters and consistent all-Cinema composition over fixed per-Cinema source scope remain G10. Application role/ownership/CSRF remain server responsibilities.
+- Reporting API/Excel and fixed per-Cinema closing are delivered by G10. Production reporting needs the source-backed first opening date and the installed V17 feature set.
 - D10 tables do not upload/encrypt storage objects, schedule backup, restore keys, alert operators or purge history. Existing FK/history protections remain; G11 must implement verified dependency-safe removal and measured restore before cleanup. App Admin gains no infrastructure permissions.
 - Rehearse native PostgreSQL multi-connection races and workload-specific grants/policies. Live migration/read-only checks are recorded above; no provider operation, archive deletion or RPO/RTO success is claimed.
 
