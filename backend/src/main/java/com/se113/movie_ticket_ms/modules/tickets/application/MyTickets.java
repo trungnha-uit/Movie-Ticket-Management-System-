@@ -28,7 +28,8 @@ public class MyTickets {
         this.bookings = bookings; this.screenings = screenings; this.venues = venues; this.tickets = tickets; this.qr = qr;
     }
     public record Ticket(UUID id, UUID bookingId, String customerName, JsonNode details, Instant startsAt,
-        Instant checkInOpensAt, Instant checkInClosesAt, int seatCount, int admittedCount, int remainingAdmissions,
+        Instant checkInOpensAt, Instant checkInClosesAt, int seatCount, int admittedCount, int refundedCount,
+        int blockedCount, int remainingAdmissions,
         String status, String qrToken) {}
     public record Result(Instant serverTime, List<Ticket> tickets) {}
 
@@ -43,13 +44,12 @@ public class MyTickets {
             var window = venues.forHall(screening.hallId());
             var opens = screening.startsAt().minus(window.opensBeforeMinutes(), ChronoUnit.MINUTES);
             var closes = screening.startsAt().plus(window.closesAfterMinutes(), ChronoUnit.MINUTES);
-            if (now.isAfter(closes) && stored.issuedAt().isBefore(now.minus(30, ChronoUnit.DAYS))) continue;
-            int remaining = Math.max(0, purchase.seatCount() - stored.admittedCount());
-            String status = remaining == 0 || stored.used() ? "USED" : now.isAfter(closes) ? "EXPIRED"
-                : stored.admittedCount() > 0 ? "PARTIALLY_USED" : "VALID";
+            if (now.isAfter(closes) && now.isAfter(screening.startsAt().plus(720, ChronoUnit.HOURS))) continue;
+            String status = stored.remainingAdmissions() > 0 && now.isAfter(closes) ? "EXPIRED" : stored.rightsStatus();
             result.add(new Ticket(stored.id(), stored.bookingId(), stored.customerName(),
                 JsonMapper.builder().build().readTree(stored.details()), screening.startsAt(), opens, closes,
-                purchase.seatCount(), stored.admittedCount(), remaining, status,
+                purchase.seatCount(), stored.admittedCount(), stored.refundedCount(), stored.blockedCount(),
+                stored.remainingAdmissions(), status,
                 qr.recover(stored.ciphertext(), stored.keyVersion(), stored.tokenHash())));
         }
         result.sort(Comparator.comparing(Ticket::startsAt).reversed());

@@ -2,8 +2,8 @@ export type CustomerTicket = {
 	id: string; bookingId: string; customerName: string;
 	details: { movie: string | { title: string }; cinema: string | { name: string }; seats: string[]; price: number; currency: string };
 	startsAt: string; checkInOpensAt: string; checkInClosesAt: string;
-	seatCount: number; admittedCount: number; remainingAdmissions: number;
-	status: "VALID" | "PARTIALLY_USED" | "USED" | "EXPIRED";
+	seatCount: number; admittedCount: number; refundedCount: number; blockedCount: number; remainingAdmissions: number;
+	status: "VALID" | "PARTIALLY_USED" | "USED" | "EXPIRED" | "AWAITING_REFUND" | "REFUNDED";
 	qrToken: string | null;
 };
 export type TicketResult = { serverTime: string; tickets: CustomerTicket[] };

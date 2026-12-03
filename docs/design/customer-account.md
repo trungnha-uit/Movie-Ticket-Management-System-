@@ -77,25 +77,16 @@ The page polls every 30 seconds and on focus; expiry uses server time plus elaps
 monotonic browser time between refreshes. These visual states do not authorize
 admission; the Ticket Validation backend remains authoritative.
 
-Refund-aware target (D06, 2026-11-17): [ADR 0013](../adr/0013-refund-admission-eligibility-and-counts.md)
-requires displaying original purchases N, actual admissions A, completed-refund
-seat count R, unresolved blocked count B and immediately usable `E=N-A-R-B` from
-the authoritative backend. The existing reader/status/response currently only
-supports the no-refund model; G7/G9 must extend its contract and UI. E=0 with B>0
-shows awaiting-refund restrictions, not USED/permanent lock. Safe block removal
-restores those rights on the same QR subject to the usual window; successful
-refunds remove rights without fabricating admissions. All retained admissions
-consumed is USED, while full successful refund is separately identified. Opening
-the page/QR consumes nothing. New refund requests are denied after A>0, but
-valid requests recorded before first entry continue alongside unblocked entry.
+My Tickets reads purchased, admitted, refunded, blocked and remaining counts from
+the authoritative admission rights view. An unresolved refund that leaves zero
+usable rights displays **Awaiting refund**. A full refund displays **Refunded**.
+Once safe closure restores rights, the original QR can be used during the Cinema
+window. See [ADR 0013](../adr/0013-refund-admission-eligibility-and-counts.md).
 
-Accepted D09 target [ADR 0016](../adr/0016-settings-refund-cutoff-history-and-routes.md):
-all upcoming Tickets remain visible regardless of purchase age, including through
-the inclusive Cinema check-in window. Once past that window, normal history uses
-Showtime start plus 30×24 hours, including the exact boundary; after it, omit but
-never delete records. Display eligibility does not grant admissions or clear refund
-state. Current `MyTickets` still filters by issuance time and requires G7 alignment;
-the UI must follow authoritative server time and the same source Showtime timing.
+The reader uses database time and includes upcoming Tickets, Tickets through the
+inclusive check-in window, and recent Tickets through Showtime start plus 720
+hours inclusive. The list omits older Tickets without deleting records. See
+[ADR 0016](../adr/0016-settings-refund-cutoff-history-and-routes.md).
 
 QR recovery uses the V1 ciphertext fields, never the lookup hash as a QR value.
 `TICKET_QR_KEYS` is a backend-only JSON map of key version to Base64-encoded
@@ -107,9 +98,7 @@ issuer must use this same format and a fresh random IV per encryption. Missing,
 wrong or corrupt keys leave ticket details visible with `QR unavailable`; the
 reader does not generate replacement credentials or issue new tickets.
 
-Checkout remains a payment preview and does not issue tickets. Real ticket issuance
-and staff check-in endpoints are outside this read/profile change. Empty accounts
-show an empty state rather than fabricated purchased tickets.
+Verified G6 checkout issues the Ticket and QR. Customers recover it in My Tickets after signing in again. Empty accounts show an empty state.
 
 ## Verification
 

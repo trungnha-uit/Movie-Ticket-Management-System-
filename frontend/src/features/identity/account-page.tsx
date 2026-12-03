@@ -46,22 +46,32 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 function isPast(ticket: CustomerTicket, now: number) {
 	return (
 		ticket.status === "USED" ||
+		ticket.status === "REFUNDED" ||
 		ticket.status === "EXPIRED" ||
 		now > Date.parse(ticket.checkInClosesAt)
 	);
 }
 
 function TicketCard({ ticket, now }: { ticket: CustomerTicket; now: number }) {
-	const used = ticket.status === "USED" || ticket.remainingAdmissions === 0;
-	const inactive = used || isPast(ticket, now);
-	const partial = ticket.admittedCount > 0 && !used;
-	const label = used
-		? "Checked in"
-		: inactive
-			? "Expired"
-			: partial
-				? "Partially checked in"
-				: "Upcoming";
+	const status = ticket.remainingAdmissions > 0 && now > Date.parse(ticket.checkInClosesAt)
+		? "EXPIRED" : ticket.status;
+	const inactive = status !== "VALID" && status !== "PARTIALLY_USED";
+	const label = {
+		VALID: now >= Date.parse(ticket.checkInOpensAt) ? "Check-in open" : "Upcoming",
+		PARTIALLY_USED: "Partially checked in",
+		USED: "Checked in",
+		EXPIRED: "Expired",
+		AWAITING_REFUND: "Awaiting refund",
+		REFUNDED: "Refunded",
+	}[status];
+	const qrCaption = {
+		VALID: "Your entry to the cinema",
+		PARTIALLY_USED: "Your entry to the cinema",
+		USED: "All admissions used",
+		EXPIRED: "Check-in closed",
+		AWAITING_REFUND: "Admissions temporarily blocked",
+		REFUNDED: "Admission rights refunded",
+	}[status];
 	const movie =
 		typeof ticket.details.movie === "string"
 			? ticket.details.movie
@@ -73,15 +83,7 @@ function TicketCard({ ticket, now }: { ticket: CustomerTicket; now: number }) {
 	return (
 		<article
 			data-ticket-id={ticket.id}
-			data-status={
-				used
-					? "USED"
-					: inactive
-						? "EXPIRED"
-						: partial
-							? "PARTIALLY_USED"
-							: "VALID"
-			}
+			data-status={status}
 			className={`account-ticket overflow-hidden rounded-xl border bg-[#fffdf9] ${inactive ? "border-[#dedbd5] text-[#89847d]" : "border-[#e3d9ca] text-[#28221d]"}`}
 		>
 			<div className="grid grid-cols-[1fr_190px] max-[650px]:grid-cols-1">
@@ -133,6 +135,12 @@ function TicketCard({ ticket, now }: { ticket: CustomerTicket; now: number }) {
 								remaining
 							</dd>
 						</div>
+						{ticket.refundedCount > 0 && <div>
+							<dt>Refunded</dt><dd>{ticket.refundedCount}</dd>
+						</div>}
+						{ticket.blockedCount > 0 && <div>
+							<dt>Blocked by refund</dt><dd>{ticket.blockedCount}</dd>
+						</div>}
 					</dl>
 					<p className="mb-0 mt-5 break-all border-t border-dashed border-[#e1d9ce] pt-4 font-mono text-[10px] text-[#93887b]">
 						BOOKING {ticket.bookingId}
@@ -157,17 +165,11 @@ function TicketCard({ ticket, now }: { ticket: CustomerTicket; now: number }) {
 						</div>
 					)}
 					<strong className="text-[10px] uppercase tracking-[.12em]">
-						{used
-							? "All admissions used"
-							: inactive
-								? "Check-in closed"
-								: "Your entry to the cinema"}
+						{qrCaption}
 					</strong>
-					<p className="m-0 text-[11px] leading-relaxed text-[#8c8072]">
-						{inactive
-							? "Keep this ticket as a memory."
-							: `Show this code at the entrance. ${ticket.remainingAdmissions} ${ticket.remainingAdmissions === 1 ? "admission" : "admissions"} remaining.`}
-					</p>
+					{!inactive && ticket.qrToken && <p className="m-0 text-[11px] leading-relaxed text-[#6b645b]">
+						Show this code at the entrance.
+					</p>}
 				</div>
 			</div>
 			{!inactive && (
