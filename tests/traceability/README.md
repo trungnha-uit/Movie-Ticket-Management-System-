@@ -115,13 +115,9 @@ Admin/Staff editing and Admin reset exception. All IAR cases are Not Run; G2 mus
 align application/UI/executable tests. ACC-03/11/12 and ID-T22 specifications were
 revised; old role-success test results cannot establish the new baseline.
 
-Counter-sale target: [CTR-01–16](../test-cases/counter-bookings.md) maps SRS
-ID-20/BM19/QD52–53, ID-17/BM17/QD43–45 and UC-27 to the 2026-11-17 owner
-decision [ADR 0010](../../docs/adr/0010-counter-bookings-cash-and-staff-cinema.md).
-All cases are Not Run; G8 API/UI/database and automation remain pending. Coverage
-includes one-Cinema assignment, inclusive creation window, cash/verified transfer,
-atomic hold, print/reprint and separate admission. Existing online/VAL suites
-alone do not demonstrate a working counter-sale workflow.
+Counter-sale delivery: [CTR-01 through CTR-16](../test-cases/counter-bookings.md)
+maps ID-20 to [G8 verification](g8-counter-sales.md), including cash, verified
+transfer, print/reprint and separate group admission.
 
 Customer refund approval target: [REF-01–12](../test-cases/customer-refunds.md)
 maps SRS ID-21/BM20/QD54–57 and UC-17/18 to the 2026-11-16 owner decision

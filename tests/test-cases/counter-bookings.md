@@ -1,6 +1,6 @@
 # Counter Booking, cash receipt and printing acceptance cases
 
-Baseline: owner decision 2026-11-17, [ADR 0010](../../docs/adr/0010-counter-bookings-cash-and-staff-cinema.md), SRS ID-20/BM19/QD52–53, ID-17/BM17/QD43–45 and UC-27. Related SRS ID-13–16/19 supply hold, payment and admission rules. These are planned specifications for G8/dependent implementation; all cases are **Not Run**, with no counter automation implemented by this document.
+Baseline: owner decision 2026-11-17, [ADR 0010](../../docs/adr/0010-counter-bookings-cash-and-staff-cinema.md), SRS ID-20/BM19/QD52–53, ID-17/BM17/QD43–45 and UC-27. Related SRS ID-13–16/19 supply hold, payment and admission rules. See the [G8 traceability](../traceability/g8-counter-sales.md) for executed cases and remaining verification.
 
 Use an isolated database, controlled server time, a fake transfer provider and no real cash/bank transactions. Fixture: Staff A is assigned Cinema A, Staff B Cinema B, an unassigned Staff and Customer/Admin accounts exist; Cinema A's PUBLISHED Showtime starts 19:00 with opening 30 minutes before and closing 15 minutes after. Its server price and applicable seat/hold settings are known. All buyers in the counter fixture are present. Times/settings are test data, not universal defaults. Prepare independent seats/Showtimes per time-boundary case.
 

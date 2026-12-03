@@ -18,6 +18,8 @@ import AdminSettings from "../features/admin/admin-settings";
 import ErrorPage from "../shared/error-page";
 import PageErrorBoundary from "../shared/page-error-boundary";
 
+const CreateCounterBooking = lazy(() => import("../features/staff/create-counter-booking"));
+const CounterBookings = lazy(() => import("../features/staff/counter-bookings"));
 const AdminShowtimes = lazy(() => import("../features/admin/admin-showtimes"));
 const AdminVenues = lazy(() => import("../features/admin/admin-venues"));
 
@@ -35,6 +37,8 @@ export default function AppRoutes() {
 			<Route path="staff" element={<StaffRoute />}>
 				<Route index element={<StaffCheckIn key="staff-overview" overview />} />
 				<Route path="checkin" element={<StaffCheckIn key="staff-checkin" />} />
+				<Route path="create-booking" element={<Suspense fallback={<p role="status">Loading counter sales...</p>}><CreateCounterBooking /></Suspense>} />
+				<Route path="bookings" element={<Suspense fallback={<p role="status">Loading counter sales...</p>}><CounterBookings /></Suspense>} />
 			</Route>
 			<Route path="admin" element={<AdminRoute />}>
 				<Route index element={<AdminOverviewPanel />} />

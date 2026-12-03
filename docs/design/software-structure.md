@@ -8,6 +8,11 @@ Live schema update 2026-11-30: V6–V13 were applied as Supabase migration
 See [deployment record](../database/supabase-deployment-2026-11-30.md).
 Earlier delivery-time "not a live rollout" notes below retain historical context.
 
+G8 application delivery: Staff works within the assigned Cinema to create
+Counter Bookings, collect cash or reconcile an electronic transfer, and print
+the original Ticket. Whole-group entry is a separate audited action. See the
+[counter runtime contract](g8-counter-sales.md).
+
 G7 application delivery: My Tickets uses server time and refund-aware admission
 rights. The Staff workspace lists Showtime choices for its assigned Cinema and
 separates QR preview from atomic check-in. V14 stores the accepted check-in
@@ -258,7 +263,7 @@ D09 policy/version follows ADR 0016. Preserve history; refund/cancellation email
 
 [ADR 0010](../adr/0010-counter-bookings-cash-and-staff-cinema.md), accepted on 2026-11-17, authorizes Staff-assisted sales without Customer accounts, using cash receipts or verified bank transfers. Admin assigns each Staff member one Cinema. Counter creation/cash confirmation/printing enforce that current assignment at the backend. Identity must expose the authenticated Staff identity and assignment through a public contract; Venue/Scheduling provide valid Cinema/Showtime data; Booking owns channel/buyer/seat acquisition, Payment owns cash evidence and electronic payment handling, Tickets owns issuance/print data, and Ticket Validation owns the separate admission workflow. G8 must design the concrete contracts/persistence without cross-module repository access.
 
-New Counter Bookings require a published Showtime and server time inside its Cinema's inclusive check-in window, including the post-start interval. Booking uses the captured settings from ADR 0008. No fake Customer or fake provider callback may be used to satisfy old SQL constraints. One paid Booking yields one Ticket/QR; reprinting consumes no admissions and the present group is admitted through a separate audited confirmation. G8 is pending; existing SQL/Staff menu do not implement this target. Online purchasing/My Tickets and unresolved refund decisions retain their own rules.
+New Counter Bookings require a published Showtime and server time inside its Cinema's inclusive check-in window, including the post-start interval. Booking uses the captured settings from ADR 0008. No fake Customer or fake provider callback may be used to satisfy old SQL constraints. One paid Booking yields one Ticket/QR; reprinting consumes no admissions and the present group is admitted through a separate audited confirmation. G8 integrates the assignment, payment and ticket paths through the [counter runtime contract](g8-counter-sales.md). Online purchasing/My Tickets and unresolved refund decisions retain their own rules.
 
 ### Identity self-service role target
 

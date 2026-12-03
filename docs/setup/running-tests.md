@@ -1,5 +1,8 @@
 # Running tests
 
+G8 uses the same isolated runners for cash, transfer, printing and whole-group
+admission. See the [G8 evidence](../../tests/traceability/g8-counter-sales.md).
+
 G7 uses the isolated G6 runners below for online issuance, My Tickets and Staff
 check-in. For the UI regression set `$env:PAGE_TEST_SUITES = "account,staff-check-in"`
 in PowerShell and run `npm.cmd run test:e2e:pages`. See the

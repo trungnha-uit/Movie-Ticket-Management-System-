@@ -32,6 +32,8 @@ try{
  if(!command('g6_browser_tests',"select 1 from information_schema.columns where table_schema='movie_app' and table_name='payment_attempts' and column_name='dispatch_started_at'"))throw new Error('G6 browser DB requires reviewed V12/V13; never replay installed migrations');
  if(!command('g6_browser_tests',"select 1 from information_schema.columns where table_schema='movie_app' and table_name='ticket_validation_logs' and column_name='remaining_after'"))
   await install('g6_browser_tests','backend/src/main/resources/db/migration/V14__check_in_receipt_remaining_admissions.sql');
+ if(!command('g6_browser_tests',"select 1 from information_schema.columns where table_schema='movie_app' and table_name='bookings' and column_name='counter_cinema_id'"))
+  await install('g6_browser_tests','backend/src/main/resources/db/migration/V15__counter_cinema_and_whole_group.sql');
  command('g6_browser_tests','create extension if not exists pgcrypto with schema extensions');
  const run=randomUUID();
  const seed=(await readFile(join(root,'tests/test-data/g5-browser-seed.sql'),'utf8')).replaceAll("current_database()<>'g5_browser_tests'","current_database()<>'g6_browser_tests'").replaceAll('__RUN__',run);
@@ -49,7 +51,7 @@ try{
      cross join movie_app.users u
      where l.code='g5-${run}' and u.email='g5-admin-${run}@example.test';
    update movie_app.cinemas c set check_in_opens_before_minutes=ceil(extract(epoch from
-     ('2038-01-02T12:00:00Z'::timestamptz-clock_timestamp()))/60)+5
+     ('2038-01-05T12:00:00Z'::timestamptz-clock_timestamp()))/60)+5
      from movie_app.locations l where l.id=c.location_id and l.code='g5-${run}';
    commit;`);
  process.env.G7_STAFF_EMAIL='g7-staff-'+run+'@example.test';
@@ -75,6 +77,17 @@ try{
   const state=JSON.parse(command('g6_browser_tests',`select json_build_object('bookings',count(*),'confirmed',count(*) filter(where b.status='CONFIRMED'),'attempts',(select count(*) from movie_app.payment_attempts p where p.booking_id in (select id from movie_app.bookings where customer_id=b.customer_id)),'tickets',(select count(*) from movie_app.tickets t where t.booking_id in(select id from movie_app.bookings where customer_id=b.customer_id))) from movie_app.bookings b where b.customer_id=(select id from movie_app.users where email='g5-customer-${run}@example.test') group by b.customer_id`));
   await writeFile(join(output,'database-final-state.json'),JSON.stringify({run,...state,providerCreates:provider.stats.creates},null,2));
   if(state.bookings!==3||state.confirmed!==2||state.attempts!==4||state.tickets!==2||provider.stats.creates!==4)throw new Error('Unexpected browser/native DB state');
+  const counter = JSON.parse(command('g6_browser_tests',`
+    select json_build_object('receipts', count(distinct c.id), 'tickets', count(distinct t.id),
+        'admissions', max(t.admitted_count), 'audit', count(distinct a.id), 'collections', count(distinct f.id))
+    from movie_app.bookings b join movie_app.users u on u.id=b.created_by_staff_id
+    join movie_app.cash_receipts c on c.booking_id=b.id join movie_app.tickets t on t.booking_id=b.id
+    join movie_app.ticket_validation_logs a on a.ticket_id=t.id and a.result='ACCEPTED'
+    join movie_app.financial_events f on f.cash_receipt_id=c.id where u.email='g7-staff-${run}@example.test'
+  `));
+  if(counter.receipts!==1||counter.tickets!==1||counter.admissions!==2||counter.audit!==1||counter.collections!==1)
+   throw new Error('Unexpected counter receipt, Ticket or admission state');
+  await writeFile(join(output,'counter-final-state.json'),JSON.stringify(counter,null,2));
   console.log('PASS native DB reconciliation: 3 Bookings, 4 Attempts/dispatches, 2 confirmed Tickets.');
  }
  exitStatus=failures?1:0;

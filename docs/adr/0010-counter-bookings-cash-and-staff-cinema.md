@@ -2,6 +2,10 @@
 
 Status: accepted by the project owner on 2026-11-17, resolving D03 in the [SRS alignment plan](../planning/srs-alignment-plan.md). This establishes the counter-sale exception to mandatory Customer authentication and external-provider payment, under SRS ID-20/BM19/QD52–53, ID-17/BM17/QD43–45 and UC-27. Online purchases keep their verified Customer and external-payment requirements. Scope here is documentation; G8 API/UI/database implementation remains pending.
 
+Implementation update: the [G8 runtime](../design/g8-counter-sales.md) uses
+V3 cash and assignment evidence and V15 for immutable Counter Cinema and
+whole-group enforcement. Verification and rollout are tracked separately.
+
 Authorized Cinema Staff may create a Counter Booking for a group currently present, without requiring a Customer account. Record buyer name/contact details separately from the authenticated Staff actor and sales channel. Do not create a fake/shared Customer account or use the Staff account as Customer ownership. An online Customer's My Tickets remains principal-owned; counter Ticket access and printing use the separate Staff authorization path.
 
 Admin assigns each Staff member one Cinema. Counter creation, cash confirmation, Ticket access for printing and reprinting must enforce the current assignment in the backend. Derive Location/Cinema through that assignment and the Showtime's Hall; the browser cannot select another Cinema or impersonate another Staff member. Unassigned Staff cannot perform counter sales. A change of assignment does not rewrite the original Staff/Cinema audit of previous sales. G8 must design and persist this assignment without changing unrelated Admin permissions.

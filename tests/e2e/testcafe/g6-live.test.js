@@ -86,3 +86,43 @@ test('Lost Pay response and reload recover the single persisted Attempt',async t
  await reload();await t.expect(Selector('[data-testid="attempt-id"]').innerText).eql(order.attemptId);
  const after=await fixtureCall('/fixture/stats');await t.expect(after.orders.filter(o=>o.bookingId===id).length).eql(1).expect(after.creates).eql(before.creates);
 });
+
+test('Staff cash sale prints the same paid Ticket and separately admits the whole group', async t => {
+ const print = ClientFunction(() => { window.print = () => { window.counterPrints = (window.counterPrints || 0) + 1; }; });
+ const printCount = ClientFunction(() => window.counterPrints || 0);
+ const printable = Selector('article[aria-label="Counter Ticket"]');
+ await t.navigateTo(base + '/login?returnTo=%2Fstaff%2Fcreate-booking')
+  .typeText(Selector('input[type="email"]'), process.env.G7_STAFF_EMAIL)
+  .typeText(Selector('input[type="password"]'), 'G5BrowserTests2026!')
+  .click(Selector('button[type="submit"]'))
+  .expect(Selector('h1').innerText).eql('Create counter Booking')
+  .click('#counter-showtime').click(Selector('#counter-showtime option').withAttribute('value', ids[3]))
+  .click(button('E1')).click(button('E2'))
+  .typeText('#counter-buyer', 'Counter Fixture')
+  .typeText('#counter-contact', 'counter-fixture@example.test')
+  .click(button('Hold selected seats'))
+  .expect(Selector('h1').innerText).eql('Counter Booking')
+  .expect(Selector('article[aria-label="Counter Ticket"]').exists).notOk()
+  .click(Selector('input[type="checkbox"]')).click(button('Confirm cash payment'))
+  .expect(printable.innerText).contains('Counter Fixture')
+  .expect(printable.find('svg title').withText('Counter Ticket QR').exists).ok()
+  .expect(Selector('main').innerText).contains('0 of 2 checked in');
+ const originalTicket = await printable.innerText;
+ const originalQr = await printable.find("svg path").nth(-1).getAttribute("d");
+ await print();
+ await t.click(button('Print ticket')).expect(printCount()).eql(1)
+  .expect(button('Print ticket').hasAttribute('disabled')).notOk()
+  .click(button('Print ticket')).expect(printCount()).eql(2)
+  .expect(printable.innerText).eql(originalTicket)
+  .expect(Selector('main').innerText).contains('0 of 2 checked in');
+ await reload();
+ await t.expect(printable.innerText).eql(originalTicket)
+  .expect(printable.find("svg path").nth(-1).getAttribute("d")).eql(originalQr)
+  .click(button('Confirm entire group entry'))
+  .expect(Selector('main').innerText).contains('2 of 2 checked in')
+  .expect(button('Confirm entire group entry').exists).notOk()
+  .takeScreenshot('g8-counter-ticket.png')
+  .resizeWindow(375, 812)
+  .expect(ClientFunction(() => document.documentElement.scrollWidth <= innerWidth)()).ok()
+  .takeScreenshot('g8-counter-ticket-mobile.png');
+});

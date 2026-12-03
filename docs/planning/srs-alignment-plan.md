@@ -232,15 +232,18 @@ Nghiệm thu: toàn bộ VAL-01–18, gồm 5 ghế → 3 người → 2 ngườ
 
 ### G8 — Bán tại quầy, tiền mặt và in vé — P1
 
-Phụ thuộc: G5/G6/G7; D03 đã chốt tại ADR 0010 ngày 17/11/2026. Lần xử lý D03 chỉ đồng bộ tài liệu; G8 chưa triển khai. Đặc tả CTR-01–16 còn Not Run. Không dùng Customer flow bằng tài khoản Staff để lách quyền.
+G8 application delivery builds on G5/G6/G7 and ADR 0010. V15 preserves Counter
+Cinema and enforces cash completion and whole-group admission at the persistence
+boundary. See the [runtime contract](../design/g8-counter-sales.md) and
+[CTR evidence](../../tests/traceability/g8-counter-sales.md).
 
-- [ ] Buyer/channel model phân biệt ONLINE/COUNTER: online bắt buộc Customer; counter lưu thông tin khách vãng lai và Staff/rạp, không tạo account giả. Refactor các read contract/dashboard đang giả định customer_id luôn có.
-- [ ] Admin gán mỗi Staff một Cinema; kiểm tra phân công hiện hành ở backend cho tạo Booking/thu tiền mặt/đọc vé để in/in lại. Lưu nguyên lịch sử Staff/Cinema giao dịch khi phân công thay đổi.
-- [ ] Counter creation chỉ cho Showtime PUBLISHED trong cửa sổ check-in Cinema theo server time, gồm hai biên và khoảng sau start. Không dùng điều kiện online `starts_at > now()` để loại mọi suất counter đã bắt đầu; cũng không cho tạo counter trước mở/sau đóng. Admission luôn kiểm tra thời gian riêng.
-- [ ] Migrate constraint/trigger confirmation đang bắt buộc provider SUCCESS để nhận chứng từ CASH do Staff đúng quyền xác nhận; lưu receipt/reference/idempotency/audit, không giả cash thành callback của provider.
-- [ ] Staff chọn suất/ghế available, giữ atomic theo G5, giá server; chuyển khoản dùng G6. Chỉ bán nhóm đang có mặt, quá max tạo Booking riêng theo SRS.
-- [ ] Thanh toán hợp lệ phát đúng một Ticket/QR; trang in chứa mã vé, Booking, phim/rạp/phòng/suất/ghế/số lượng/giá/khách. Print/reprint cùng Ticket, không thêm charge/vé/admission.
-- [ ] Action confirm toàn bộ nhóm tách khỏi issuance/print theo UC-27; server kiểm tra lại suất/window/remaining, request ID và audit. Đã trả tiền nhưng ngoài window thì không tự ghi vào rạp.
+- [x] Buyer/channel model phân biệt ONLINE/COUNTER: online bắt buộc Customer; counter lưu thông tin khách vãng lai và Staff/rạp, không tạo account giả. Refactor các read contract/dashboard đang giả định customer_id luôn có.
+- [x] Admin gán mỗi Staff một Cinema; kiểm tra phân công hiện hành ở backend cho tạo Booking/thu tiền mặt/đọc vé để in/in lại. Lưu nguyên lịch sử Staff/Cinema giao dịch khi phân công thay đổi.
+- [x] Counter creation chỉ cho Showtime PUBLISHED trong cửa sổ check-in Cinema theo server time, gồm hai biên và khoảng sau start. Không dùng điều kiện online `starts_at > now()` để loại mọi suất counter đã bắt đầu; cũng không cho tạo counter trước mở/sau đóng. Admission luôn kiểm tra thời gian riêng.
+- [x] Migrate constraint/trigger confirmation đang bắt buộc provider SUCCESS để nhận chứng từ CASH do Staff đúng quyền xác nhận; lưu receipt/reference/idempotency/audit, không giả cash thành callback của provider.
+- [x] Staff chọn suất/ghế available, giữ atomic theo G5, giá server; chuyển khoản dùng G6. Chỉ bán nhóm đang có mặt, quá max tạo Booking riêng theo SRS.
+- [x] Thanh toán hợp lệ phát đúng một Ticket/QR; trang in chứa mã vé, Booking, phim/rạp/phòng/suất/ghế/số lượng/giá/khách. Print/reprint cùng Ticket, không thêm charge/vé/admission.
+- [x] Action confirm toàn bộ nhóm tách khỏi issuance/print theo UC-27; server kiểm tra lại suất/window/remaining, request ID và audit. Đã trả tiền nhưng ngoài window thì không tự ghi vào rạp.
 
 Nghiệm thu: khách không account mua tiền mặt hoặc chuyển khoản, nhận cùng mô hình Ticket; tranh ghế với online chỉ một thắng; lặp cash-confirm/print/check-in không tăng hiệu ứng; Staff ngoài phạm vi rạp bị chặn; in lỗi có thể in lại, không mua lại.
 
