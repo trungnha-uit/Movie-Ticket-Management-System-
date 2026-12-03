@@ -1,3 +1,9 @@
+**Live update 2026-12-03:** project `leucrucxpewlycahddvt` has V1–V17 installed.
+V14–V17 were applied atomically as migration **20261203092607**. All 45
+original-table fingerprints matched and all application tables have RLS.
+See [deployment record](supabase-deployment-2026-12-03.md). Preserve installed
+migrations and use subsequent migrations for this project.
+
 **Live update 2026-11-30:** project `leucrucxpewlycahddvt` now has V1–V13
 installed, with V6–V13 applied atomically as migration **20261130093955**.
 Native encrypted backup/application restore and exact-SQL rollback rehearsal
