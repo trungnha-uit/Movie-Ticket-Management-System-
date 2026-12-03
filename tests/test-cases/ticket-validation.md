@@ -1,6 +1,6 @@
 # Ticket Validation test cases
 
-These specifications cover TCK-01/TCK-03 and the group check-in rules in [business rules section 17](../../docs/requirements/business-rules.md#17-ticket-validation), delegated by AGENTS.md, and ADR 0003. Browser automation remains pending implementation of the Ticket Validation workflow.
+These specifications cover TCK-01/TCK-03 and the group check-in rules in [business rules section 17](../../docs/requirements/business-rules.md#17-ticket-validation), delegated by AGENTS.md, and ADR 0003. G7 coverage and remaining verification are recorded in the [traceability matrix](../traceability/g7-ticket-validation.md).
 
 These general group-arrival fixtures remain applicable to online purchases. The
 counter-sale exception confirmed in [ADR 0010](../../docs/adr/0010-counter-bookings-cash-and-staff-cinema.md)

@@ -1,5 +1,10 @@
 # Running tests
 
+G7 uses the isolated G6 runners below for online issuance, My Tickets and Staff
+check-in. For the UI regression set `$env:PAGE_TEST_SUITES = "account,staff-check-in"`
+in PowerShell and run `npm.cmd run test:e2e:pages`. See the
+[G7 evidence](../../tests/traceability/g7-ticket-validation.md).
+
 G6 Payment: with `movie-ticket-g1-tests` running, execute
 `node tests/test-data/run-g6-checks.mjs` to package the backend and run native
 API/transaction/concurrency checks on fixed loopback `g6_tests`. Then run

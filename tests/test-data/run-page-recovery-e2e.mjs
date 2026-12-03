@@ -17,7 +17,7 @@ try {
   console.log(`Page-recovery frontend ready at ${process.env.FRONTEND_URL}`);
   cafe = await createTestCafe({ hostname: '127.0.0.1' });
   const failures = await cafe.createRunner()
-    .src((process.env.PAGE_TEST_SUITES?.split(',') || ['page-recovery', 'booking-layout', 'account', 'email-change', 'account-session', 'admin-dashboard', 'admin-movies', 'booking-settings', 'admin-settings']).map(name => fileURLToPath(new URL(`../e2e/testcafe/${name}.test.js`, import.meta.url))))
+    .src((process.env.PAGE_TEST_SUITES?.split(',') || ['page-recovery', 'booking-layout', 'account', 'email-change', 'account-session', 'admin-dashboard', 'admin-movies', 'booking-settings', 'admin-settings', 'staff-check-in']).map(name => fileURLToPath(new URL(`../e2e/testcafe/${name}.test.js`, import.meta.url))))
     .filter(testName => !process.env.PAGE_TEST_NAME || testName.includes(process.env.PAGE_TEST_NAME))
     .browsers(process.env.PAGE_TEST_BROWSER || 'chrome:headless').reporter(process.env.PAGE_TEST_REPORT
       ? [{name:'spec'},{name:'json',output:process.env.PAGE_TEST_REPORT}] : 'spec')

@@ -30,10 +30,29 @@ try{
  if(!command('g1_tests',"select 1 from pg_database where datname='g6_browser_tests'"))command('g1_tests','create database g6_browser_tests');
  if(!command('g6_browser_tests',"select 1 from pg_namespace where nspname='movie_app'"))await install('g6_browser_tests','docs/database/current_db.sql');
  if(!command('g6_browser_tests',"select 1 from information_schema.columns where table_schema='movie_app' and table_name='payment_attempts' and column_name='dispatch_started_at'"))throw new Error('G6 browser DB requires reviewed V12/V13; never replay installed migrations');
+ if(!command('g6_browser_tests',"select 1 from information_schema.columns where table_schema='movie_app' and table_name='ticket_validation_logs' and column_name='remaining_after'"))
+  await install('g6_browser_tests','backend/src/main/resources/db/migration/V14__check_in_receipt_remaining_admissions.sql');
  command('g6_browser_tests','create extension if not exists pgcrypto with schema extensions');
  const run=randomUUID();
  const seed=(await readFile(join(root,'tests/test-data/g5-browser-seed.sql'),'utf8')).replaceAll("current_database()<>'g5_browser_tests'","current_database()<>'g6_browser_tests'").replaceAll('__RUN__',run);
  command('g6_browser_tests',seed);
+ command('g6_browser_tests',
+`begin;
+   with staff as (
+     insert into movie_app.users(email,password_hash,full_name,role,status,email_verified_at)
+     values('g7-staff-${run}@example.test',extensions.crypt('G5BrowserTests2026!',extensions.gen_salt('bf')),'G7 Staff','CINEMA_STAFF','ACTIVE',now())
+     returning id
+   )
+   insert into movie_app.staff_cinema_assignments(staff_id,cinema_id,assigned_by)
+   select staff.id,c.id,u.id from staff cross join movie_app.cinemas c
+     join movie_app.locations l on l.id=c.location_id
+     cross join movie_app.users u
+     where l.code='g5-${run}' and u.email='g5-admin-${run}@example.test';
+   update movie_app.cinemas c set check_in_opens_before_minutes=ceil(extract(epoch from
+     ('2038-01-02T12:00:00Z'::timestamptz-clock_timestamp()))/60)+5
+     from movie_app.locations l where l.id=c.location_id and l.code='g5-${run}';
+   commit;`);
+ process.env.G7_STAFF_EMAIL='g7-staff-'+run+'@example.test';
  process.env.G6_CUSTOMER_EMAIL='g5-customer-'+run+'@example.test';
  process.env.G6_SHOWTIMES=command('g6_browser_tests',`select string_agg(s.id::text,',' order by starts_at) from movie_app.showtimes s join movie_app.movies m on m.id=s.movie_id where m.slug='g5-${run}'`);
  provider=await startFakePaymentProvider();

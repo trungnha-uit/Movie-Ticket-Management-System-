@@ -218,11 +218,15 @@ Nghiệm thu: Pay/callback lặp không nhân charge/Attempt active/Ticket; call
 
 Phụ thuộc: G6, Venue/Scheduling contracts.
 
-- [ ] Kiểm thử My Tickets qua issuance thật; mọi upcoming/open check-in còn hiển thị bất kể tuổi mua. Sau đóng check-in, lịch sử đến Showtime.start+30×24h inclusive, sau đó chỉ ẩn, không xóa; bỏ lọc issuedAt hiện tại. Giữ QR gốc/historical snapshot, dùng server time; visibility không cấp quyền vào.
-- [ ] Staff route guard, dashboard, chọn suất, nhập/quét QR preview chỉ đọc; xác nhận group count bằng request ID, staff ID và thời gian từ server.
-- [ ] Application contract Tickets cập nhật count, Ticket Validation lưu audit nhất quán; có thể tái sử dụng `check_in_ticket` tại persistence boundary. API không truyền raw staff ID tùy ý từ browser.
-- [ ] Trả valid/partial/fully-used/invalid/wrong-showtime/early/late rõ ràng. Mỗi nhóm mới kiểm tra cửa sổ từng rạp, hai biên inclusive; retry trả kết quả gốc, đổi payload cùng key bị từ chối.
-- [ ] Kiểm tra Booking thanh toán hợp lệ và giới hạn purchased admissions ở mọi path. Chuẩn bị seam tích hợp refund BLOCK, không coi scan là check-in.
+G7 application delivery uses V4 admission rights and a subsequent V14 migration
+for receipt replay. See the [runtime contract](../design/g7-ticket-validation.md)
+and [verification](../../tests/traceability/g7-ticket-validation.md).
+
+- [x] Kiểm thử My Tickets qua issuance thật; mọi upcoming/open check-in còn hiển thị bất kể tuổi mua. Sau đóng check-in, lịch sử đến Showtime.start+30×24h inclusive, sau đó chỉ ẩn, không xóa; bỏ lọc issuedAt hiện tại. Giữ QR gốc/historical snapshot, dùng server time; visibility không cấp quyền vào.
+- [x] Staff route guard, dashboard, chọn suất, nhập/quét QR preview chỉ đọc; xác nhận group count bằng request ID, staff ID và thời gian từ server.
+- [x] Application contract Tickets cập nhật count, Ticket Validation lưu audit nhất quán; có thể tái sử dụng `check_in_ticket` tại persistence boundary. API không truyền raw staff ID tùy ý từ browser.
+- [x] Trả valid/partial/fully-used/invalid/wrong-showtime/early/late rõ ràng. Mỗi nhóm mới kiểm tra cửa sổ từng rạp, hai biên inclusive; retry trả kết quả gốc, đổi payload cùng key bị từ chối.
+- [x] Kiểm tra Booking thanh toán hợp lệ và giới hạn purchased admissions ở mọi path. Chuẩn bị seam tích hợp refund BLOCK, không coi scan là check-in.
 
 Nghiệm thu: toàn bộ VAL-01–18, gồm 5 ghế → 3 người → 2 người; excess/concurrent/retry không vượt 5; late group bị chặn nhưng replay cũ được trả gốc; ghế vẫn BOOKED sau check-in. Customer/Admin không có quyền Staff. Camera/đầu đọc theo phương án được chọn, không ràng buộc loại thiết bị chưa được chốt.
 

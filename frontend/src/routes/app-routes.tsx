@@ -8,6 +8,8 @@ import TicketCheckout from "../features/payment/ticket-checkout";
 import AuthLayout from "../features/identity/auth-layout";
 import AuthPage from "../features/identity/auth-page";
 import AccountPage from "../features/identity/account-page";
+import StaffRoute from "../features/staff/staff-route";
+import StaffCheckIn from "../features/staff/staff-check-in";
 import AdminRoute from "../features/identity/admin-route";
 import { AdminOverviewPanel } from "../features/admin/admin-dashboard";
 import { AdminUsersPanel, AdminBookingsPanel } from "../features/admin/admin-workspace";
@@ -30,6 +32,10 @@ export default function AppRoutes() {
 			<Route path="seat-selection" element={<SeatSelection />} />
 			<Route path="ticket-checkout" element={<TicketCheckout />} />
 			<Route path="account" element={<AccountPage />} />
+			<Route path="staff" element={<StaffRoute />}>
+				<Route index element={<StaffCheckIn key="staff-overview" overview />} />
+				<Route path="checkin" element={<StaffCheckIn key="staff-checkin" />} />
+			</Route>
 			<Route path="admin" element={<AdminRoute />}>
 				<Route index element={<AdminOverviewPanel />} />
 				<Route path="dashboard" element={<AdminOverviewPanel />} />

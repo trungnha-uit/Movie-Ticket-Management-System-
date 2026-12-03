@@ -2,6 +2,8 @@ import {ClientFunction,Selector} from 'testcafe';
 const base=process.env.FRONTEND_URL,ids=process.env.G6_SHOWTIMES.split(',');
 const button=text=>Selector('button').withExactText(text);
 const read=ClientFunction(id=>fetch('/api/v1/bookings/'+id).then(r=>r.json()));
+const getTicketQr=ClientFunction(bookingId=>fetch('/api/v1/tickets/mine').then(r=>r.json())
+ .then(result=>result.tickets.find(ticket=>ticket.bookingId===bookingId).qrToken));
 const reload=ClientFunction(()=>window.location.reload());
 async function fixtureCall(path,body){
  const response=await fetch('http://127.0.0.1:18089'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer g6-browser-fixture','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
@@ -45,6 +47,24 @@ test('Seat-only payment QR and success survive reload with one Ticket',async t=>
  await t.expect((await read(id)).hold.deadline).eql(hold.deadline).click(Selector('a').withText('View Ticket and QR'))
   .expect(Selector('.account-ticket').count).eql(1).expect(Selector('.ticket-qr svg').exists).ok();
  await t.takeScreenshot('g6-confirmed-ticket.png');
+ const token=await getTicketQr(id);
+ await t.click(button('Sign out')).navigateTo(base+'/login')
+  .typeText(Selector('input[type="email"]'),process.env.G7_STAFF_EMAIL)
+  .typeText(Selector('input[type="password"]'),'G5BrowserTests2026!')
+  .click(Selector('button[type="submit"]'))
+  .expect(Selector('h1').innerText).eql('Staff overview')
+  .click(Selector('a').withAttribute('href','/staff/checkin?showtime='+ids[0]))
+  .typeText('#staff-qr',token).pressKey('enter')
+  .expect(Selector('[role="status"]').withExactText('Ticket valid').exists).ok()
+  .typeText('#staff-count','1').click(button('Confirm admission'))
+  .expect(Selector('[role="status"]').withExactText('1 checked in. 1 remaining.').exists).ok()
+  .click(button('Preview ticket'))
+  .expect(Selector('[role="status"]').withExactText('Ticket partially checked in').exists).ok()
+  .typeText('#staff-count','1').click(button('Confirm admission'))
+  .expect(Selector('[role="status"]').withExactText('1 checked in. 0 remaining.').exists).ok()
+  .takeScreenshot('g7-live-check-in.png')
+  .click(button('Sign out'));
+
 });
 test('FAILED retries a new Attempt on the same hold; UNKNOWN protects and later recovers',async t=>{
  const {id,hold}=await checkout(t,1);await fixtureCall('/fixture/next',{status:'FAILED'});

@@ -1,5 +1,7 @@
 # Traceability
 
+[G7 My Tickets and Staff check-in verification](g7-ticket-validation.md).
+
 2026-11-30: BKG-UI-01–03 in [page recovery cases](../test-cases/page-recovery.md)
 cover the presentation of ID11–15/BM12–15 on the real Showtime → seats → checkout
 routes. `booking-layout.test.js` uses mocked API responses to check desktop/mobile

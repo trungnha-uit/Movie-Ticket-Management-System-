@@ -7,7 +7,7 @@ const ticket = (id, status, admitted, closes = '2026-10-20T13:15:00Z') => ({
   id, bookingId: `booking-${id}`, customerName: user.fullName,
   details: { movie: 'CHRONICLES OF DUST', cinema: 'The Lumière District 1', seats: ['E5', 'E6'], price: 180000, currency: 'VND' },
   startsAt: '2026-10-20T13:00:00Z', checkInOpensAt: '2026-10-20T12:30:00Z', checkInClosesAt: closes,
-  seatCount: 2, admittedCount: admitted, remainingAdmissions: 2 - admitted, status, qrToken: `test-only-${id}`,
+  seatCount: 2, admittedCount: admitted, refundedCount: 0, blockedCount: 0, remainingAdmissions: 2 - admitted, status, qrToken: `test-only-${id}`,
 });
 const tickets = [ticket('valid', 'VALID', 0), ticket('partial', 'PARTIALLY_USED', 1),
   ticket('used', 'USED', 2), ticket('expired', 'EXPIRED', 0, '2026-10-20T09:00:00Z')];
@@ -87,8 +87,7 @@ for (const role of ['ADMIN', 'CINEMA_STAFF']) {
       await t.expect(options.find('a[href="/admin"]').innerText).contains('Admin dashboard');
     } else {
       await t.expect(options.find('a[href="/admin"]').exists).notOk()
-        .expect(options.find('button').withText('Staff dashboard').hasAttribute('disabled')).ok()
-        .expect(options.innerText).contains('Coming soon');
+        .expect(options.find('a[href="/staff"]').innerText).contains('Staff dashboard');
     }
     await t.pressKey('esc').expect(options.exists).notOk()
       .expect(trigger.focused).ok()

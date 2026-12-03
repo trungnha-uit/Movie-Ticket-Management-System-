@@ -240,7 +240,8 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
 					return;
 				}
 				const role = result.user && typeof result.user === "object" && "role" in result.user ? result.user.role : null;
-				navigate(role === "ADMIN" && returnTo === "/" ? "/admin" : returnTo, { replace: true });
+				const dashboard = role === "ADMIN" ? "/admin" : role === "CINEMA_STAFF" ? "/staff" : "/";
+				navigate(returnTo === "/" ? dashboard : returnTo, { replace: true });
 			}
 		} catch (failure) {
 			if (!active.current) return;

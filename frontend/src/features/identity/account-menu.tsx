@@ -51,12 +51,9 @@ function WorkspaceAccountMenu({ user }: { user: SessionUser }) {
 				<strong className="block truncate text-[13px]">{user.fullName}</strong>
 				<span className="mt-1 block text-[10px] text-[#8b7d6e]">{admin ? "Administrator" : "Cinema Staff"}</span>
 			</div>
-			{admin ? <Link to="/admin" className={itemClass} onClick={() => setOpen(false)}>
-				<LayoutDashboard size={16} aria-hidden="true" />Admin dashboard
-			</Link> : <button type="button" disabled className={`${itemClass} cursor-not-allowed bg-transparent opacity-50`}>
-				<LayoutDashboard size={16} aria-hidden="true" />
-				<span>Staff dashboard<small className="mt-1 block text-[10px]">Coming soon</small></span>
-			</button>}
+			<Link to={admin ? "/admin" : "/staff"} className={itemClass} onClick={() => setOpen(false)}>
+				<LayoutDashboard size={16} aria-hidden="true" />{admin ? "Admin dashboard" : "Staff dashboard"}
+			</Link>
 		</nav>}
 	</div>;
 }
