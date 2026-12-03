@@ -1,4 +1,4 @@
-﻿package com.se113.movie_ticket_ms.modules.booking.application;
+package com.se113.movie_ticket_ms.modules.booking.application;
 
 import com.se113.movie_ticket_ms.modules.payment.application.ReportingPayments;
 import java.math.BigDecimal;
@@ -56,6 +56,13 @@ public class BookingReports {
         return new Revenue(filters, gross, refunds, gross.subtract(refunds), bookings.size(), average, lines);
     }
 
+    void lockPeriods() {
+        for (var kind : List.of("BM22", "BM23")) {
+            jdbc.query("select pg_advisory_xact_lock(hashtextextended(:key, 0))",
+                Map.of("key", "reporting:" + kind), rs -> {});
+        }
+    }
+
     List<Allocation> allocations(String kind, UUID cinema, LocalDate from, LocalDate through) {
         var params = new HashMap<String, Object>(Map.of("kind", kind, "from", from, "through", through));
         var statement = """
@@ -75,4 +82,3 @@ public class BookingReports {
                 rs.getObject("recorded_at", OffsetDateTime.class)));
     }
 }
-

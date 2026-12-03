@@ -1,4 +1,4 @@
-﻿package com.se113.movie_ticket_ms.modules.payment.application;
+package com.se113.movie_ticket_ms.modules.payment.application;
 
 import java.time.OffsetDateTime;
 import java.util.Collection;

@@ -1,13 +1,10 @@
-﻿import { useEffect, useState, type FormEvent } from "react";
+import ProfitReport from "./profit-report";
+import { reportPanel, reportAction, reportField, reportMoney, reportTime } from "./report-styles";
+import { useEffect, useState, type FormEvent } from "react";
 import { useAdminDataStore } from "./admin-data";
 import { AdminAccessError } from "../../api/admin-api";
 import { readReport, type ReportOptions, type Revenue } from "../../api/reports-api";
 
-export const reportPanel = "min-w-0 rounded-xl border border-solid border-[#dfe5eb] bg-white p-4 sm:p-5";
-export const reportAction = "min-h-11 cursor-pointer rounded-lg border-0 bg-[#11766c] px-4 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#11766c] disabled:cursor-not-allowed disabled:opacity-60";
-export const reportField = "box-border block min-h-11 w-full rounded-lg border border-solid border-[#bbc8d2] bg-white px-3 text-sm text-[#243243] focus-visible:outline-2 focus-visible:outline-[#11766c]";
-export const reportMoney = (value: number) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 2 }).format(value);
-export const reportTime = (value: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 const methods: Record<string, string> = { ALL: "All methods", CASH: "Cash", BANK_TRANSFER: "Bank transfer", CARD: "Card" };
 
 function RevenueReport({ options }: { options: ReportOptions }) {
@@ -80,6 +77,7 @@ export default function AdminReports() {
 	const [options, setOptions] = useState<ReportOptions>();
 	const [error, setError] = useState("");
 	const [attempt, setAttempt] = useState(0);
+    const [kind, setKind] = useState<"Revenue" | "Profit">("Revenue");
 	useEffect(() => {
 		const controller = new AbortController();
 		readReport<ReportOptions>("/options", controller.signal).then(setOptions).catch(failure => {
@@ -93,7 +91,11 @@ export default function AdminReports() {
 		<h1 className="m-0 text-2xl font-semibold">Reports</h1>
 		{error && <div role="alert" className={reportPanel}><p>{error}</p><button className={reportAction} onClick={() => { setError(""); setAttempt(attempt + 1); }}>Try again</button></div>}
 		{!error && !options && <p role="status">Loading report options…</p>}
-		{options && <RevenueReport options={options} />}
+		{options && <div role="group" aria-label="Report type" className="flex flex-wrap gap-2">
+			{(["Revenue", "Profit"] as const).map(item => <button key={item} type="button" aria-pressed={kind === item}
+				className={reportAction + (kind === item ? "" : " !bg-[#e8edf1] !text-[#243243]")}
+				onClick={() => setKind(item)}>{item}</button>)}
+		</div>}
+		{options && (kind === "Revenue" ? <RevenueReport options={options} /> : <ProfitReport options={options} />)}
 	</section>;
 }
-

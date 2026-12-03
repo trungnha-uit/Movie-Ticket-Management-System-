@@ -1,4 +1,4 @@
-﻿import { Route, Routes, useLocation } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import Page from "../cinema-discovery";
 import MovieShowtime from "../movie-showtime";

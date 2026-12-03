@@ -1,4 +1,4 @@
-﻿import { adminResponse } from "./admin-api";
+import { adminResponse } from "./admin-api";
 
 export const reportsPath = "/api/v1/admin/reports";
 export type ReportOptions = {
