@@ -2,6 +2,11 @@ package com.se113.movie_ticket_ms.modules.booking.application;
 
 import com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository;
 import com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository.Hold;
+import com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository.CounterBuyer;
+import com.se113.movie_ticket_ms.modules.identity.application.StaffCinema;
+import com.se113.movie_ticket_ms.modules.venue.application.TicketVenues;
+import java.time.temporal.ChronoUnit;
+import org.springframework.security.access.AccessDeniedException;
 import com.se113.movie_ticket_ms.modules.scheduling.application.PublicShowtimes;
 import com.se113.movie_ticket_ms.modules.scheduling.application.PurchaseScreenings;
 import com.se113.movie_ticket_ms.modules.venue.application.ScreeningVenues;
@@ -24,37 +29,71 @@ public class SeatHolds {
     private final ScreeningVenues venues;
     private final BookingSettings settings;
     private final PurchaseScreenings purchases;
+    private final StaffCinema assignments;
+    private final TicketVenues ticketVenues;
     public Instant serverTime(){return repository.now();}
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Result read(UUID actor,UUID id){
         if(!repository.owns(actor,id))throw new Missing();
         return new Result(repository.find("id=:id",Map.of("id",id)).getFirst(),repository.now());
     }
-    public SeatHolds(SeatHoldRepository repository,PublicShowtimes showtimes,ScreeningVenues venues,BookingSettings settings,PurchaseScreenings purchases){
-        this.repository=repository;this.showtimes=showtimes;this.venues=venues;this.settings=settings;this.purchases=purchases;
+    public SeatHolds(SeatHoldRepository repository,PublicShowtimes showtimes,ScreeningVenues venues,BookingSettings settings,PurchaseScreenings purchases,StaffCinema assignments,TicketVenues ticketVenues){
+        this.repository=repository;this.showtimes=showtimes;this.venues=venues;this.settings=settings;this.purchases=purchases;this.assignments=assignments;this.ticketVenues=ticketVenues;
     }
     @Transactional
     public Hold confirm(UUID actor,UUID key,Selection input){
+        return acquire(actor, key, input, null, true);
+    }
+
+    @Transactional
+    public Hold confirmCounter(UUID actor,UUID key,Selection input,CounterBuyer buyer,boolean transferAvailable) {
+        if (buyer == null || buyer.name() == null || buyer.name().isBlank() || buyer.contact() == null || buyer.contact().isBlank()
+            || !("CASH".equals(buyer.method()) || "BANK_TRANSFER".equals(buyer.method())))
+            throw new Invalid("Enter the walk-in buyer name, contact and payment method.");
+        return acquire(actor,key,input,new CounterBuyer(buyer.name().strip(),buyer.contact().strip(),buyer.method()),transferAvailable);
+    }
+
+    private Hold acquire(UUID actor,UUID key,Selection input,CounterBuyer buyer,boolean transferAvailable){
         if(key==null||input==null||input.showtimeId()==null||input.seatIds()==null||input.seatIds().isEmpty()||input.seatIds().stream().anyMatch(Objects::isNull)
             ||new HashSet<>(input.seatIds()).size()!=input.seatIds().size())throw new Invalid("Choose distinct physical seats and provide a request ID.");
+        UUID cinema = buyer == null ? null : assignments.requireCinema(actor,true);
         repository.requestLock(key);
         var previous=repository.byKey(key);
         if(previous.isPresent()){
             var hold=previous.get();
-            if(!repository.owns(actor,hold.id())||!hold.showtimeId().equals(input.showtimeId())||!new HashSet<>(hold.seatIds()).equals(new HashSet<>(input.seatIds())))
+            boolean owned = buyer == null ? repository.owns(actor,hold.id()) : repository.counter(hold.id())
+                .filter(info -> actor.equals(info.staffId()) && cinema.equals(info.cinemaId()) && buyer.equals(info.buyer())).isPresent();
+            if(!owned||!hold.showtimeId().equals(input.showtimeId())||!new HashSet<>(hold.seatIds()).equals(new HashSet<>(input.seatIds())))
                 throw new Conflict("This request ID already identifies a different selection.");
             return hold;
         }
+        if (buyer != null && "BANK_TRANSFER".equals(buyer.method()) && !transferAvailable)
+            throw new Conflict("Bank transfer is currently unavailable.");
         purchases.gate(input.showtimeId());
         var cfg=settings.capture();var screening=purchases.lock(input.showtimeId());
-        if(!"PUBLISHED".equals(screening.status())||!screening.startsAt().isAfter(repository.now()))throw new Conflict("Choose a published upcoming Showtime.");
+        if (buyer == null) {
+            if (!"PUBLISHED".equals(screening.status()) || !screening.startsAt().isAfter(repository.now()))
+                throw new Conflict("Choose a published upcoming Showtime.");
+        } else {
+            requireCounterWindow(cinema, screening.hallId(), screening.status(), screening.startsAt());
+        }
         if(input.seatIds().size()>cfg.maxSeats())throw new Invalid("Selection exceeds the current seat limit. Refresh availability.");
         var seats=repository.lockSeats(input.showtimeId(),input.seatIds());
         if(seats.size()!=input.seatIds().size())throw new Invalid("A selected seat does not belong to this Showtime's Hall.");
         if(seats.stream().anyMatch(s->!s.state().equals("AVAILABLE")))throw new Conflict("A selected seat is no longer available. Choose again.");
-        UUID id=repository.create(actor,input.showtimeId(),input.seatIds(),key,screening.price(),screening.currency());
+        UUID id=repository.create(actor,input.showtimeId(),input.seatIds(),key,screening.price(),screening.currency(),buyer);
         return repository.find("id=:id",Map.of("id",id)).getFirst();
     }
+    void requireCounterWindow(UUID cinema, UUID hall, String status, Instant startsAt) {
+        if (!cinema.equals(ticketVenues.place(hall).cinemaId()))
+            throw new AccessDeniedException("The Showtime is outside your assigned Cinema.");
+        var window = ticketVenues.forHall(hall);
+        var now = repository.now();
+        if (!"PUBLISHED".equals(status) || now.isBefore(startsAt.minus(window.opensBeforeMinutes(), ChronoUnit.MINUTES))
+            || now.isAfter(startsAt.plus(window.closesAfterMinutes(), ChronoUnit.MINUTES)))
+            throw new Conflict("Choose a published Showtime within the Cinema check-in window.");
+    }
+
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public MapResult map(UUID actor,UUID showtime){
         var screening=showtimes.details(showtime).screening();

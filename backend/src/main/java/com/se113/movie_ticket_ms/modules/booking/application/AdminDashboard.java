@@ -50,7 +50,7 @@ public class AdminDashboard {
         sales.forEach(row -> showtimeIds.add(row.showtimeId()));
         var movieIds = screenings.movieIds(showtimeIds);
         var movies = catalog.movies(new HashSet<>(movieIds.values()));
-        var names = accounts.names(recent.stream().map(row -> row.customerId()).distinct().toList());
+        var names = accounts.names(recent.stream().map(row -> row.customerId()).filter(Objects::nonNull).distinct().toList());
         Map<UUID, Long> seatsByMovie = new HashMap<>();
         sales.forEach(row -> seatsByMovie.merge(movieIds.get(row.showtimeId()), row.seats(), Long::sum));
         var popular = seatsByMovie.entrySet().stream().filter(entry -> movies.containsKey(entry.getKey()))
@@ -60,7 +60,7 @@ public class AdminDashboard {
             }).sorted(Comparator.comparingLong(Popular::seats).reversed().thenComparing(Popular::title)).toList();
         Map<String, Long> genres = new TreeMap<>();
         popular.forEach(movie -> genres.merge(movie.genre(), movie.seats(), Long::sum));
-        var rows = recent.stream().map(row -> new Recent(row.id(), names.getOrDefault(row.customerId(), "Customer"),
+        var rows = recent.stream().map(row -> new Recent(row.id(), row.customerId() == null ? row.buyerName() : names.getOrDefault(row.customerId(), "Customer"),
             Optional.ofNullable(movies.get(movieIds.get(row.showtimeId()))).map(AdminCatalog.Movie::title).orElse("Movie"),
             row.createdAt(), row.seats(), row.amount(), row.currency(), row.status())).toList();
         return new Overview(now, first, today, accounts.count(), catalog.activeCount(), bookings.totals(start, end),

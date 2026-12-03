@@ -109,6 +109,13 @@ by each accepted operation. Existing audit rows stay intact. Apply V14 after
 V13 before enabling the Staff API. See the [G7 contract](../design/g7-ticket-validation.md).
 My Tickets uses the V4 rights view and Showtime-based history rule.
 
+## G8 counter scope and receipts
+
+V15 adds an immutable original Cinema to a Counter Booking, backfilled from its
+captured Hall. It keeps cash confirmation and the whole-group admission audit
+consistent at the database boundary. Apply it after V14. See the
+[counter runtime contract](../design/g8-counter-sales.md).
+
 ## Integration still pending
 
 - Booking/Payment services still need atomic workflows, actual QR encryption, provider authentication, idempotent dispatch/reconciliation and coherent confirmation/financial-fact writes. Unknown historic provider dates are not fabricated; old successful reversals lacking verified evidence may be enriched once after reconciliation.

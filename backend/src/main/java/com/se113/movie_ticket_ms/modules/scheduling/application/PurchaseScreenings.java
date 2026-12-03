@@ -13,8 +13,12 @@ public class PurchaseScreenings {
     private final JdbcTemplate jdbc;
     public PurchaseScreenings(JdbcTemplate jdbc){this.jdbc=jdbc;}
     public void gate(UUID id){jdbc.queryForObject("select pg_advisory_xact_lock_shared(movie_app.showtime_lock_key(?))",Object.class,id);}
-    public Screening lock(UUID id){
-        return jdbc.query("select hall_id,base_price,currency,status,starts_at from movie_app.showtimes where id=? for update",
+    public Screening lock(UUID id){return screening(id,true);}
+    public Screening read(UUID id){return screening(id,false);}
+
+    private Screening screening(UUID id, boolean lock){
+        return jdbc.query("select hall_id,base_price,currency,status,starts_at from movie_app.showtimes where id=?" +
+            (lock ? " for update" : ""),
             (r,n)->new Screening(r.getObject(1,UUID.class),r.getBigDecimal(2),r.getString(3),r.getString(4),r.getTimestamp(5).toInstant()),id)
             .stream().findFirst().orElseThrow(PublicShowtimes.Missing::new);
     }

@@ -23,7 +23,7 @@ class AdminBookingsTests {
         UUID customer = UUID.randomUUID(), showtime = UUID.randomUUID(), movie = UUID.randomUUID(),booking=UUID.randomUUID();
         var old = Instant.parse("2024-01-01T00:00:00Z");
         when(bookings.list(25, 25)).thenReturn(List.of(new AdminBookingRepository.Recent(booking, customer, showtime,
-            old, 2, new BigDecimal("12.50"), "USD", "CANCELLED")));
+            old, 2, new BigDecimal("12.50"), "USD", "CANCELLED", null)));
         when(bookings.count()).thenReturn(80L);
         when(accounts.names(any())).thenReturn(Map.of(customer, "Customer"));
         when(bookings.capturedVersions(any())).thenReturn(Map.of(booking,1L));

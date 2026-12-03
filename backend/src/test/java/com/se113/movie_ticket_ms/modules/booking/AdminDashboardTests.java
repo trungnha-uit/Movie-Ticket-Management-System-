@@ -43,7 +43,7 @@ class AdminDashboardTests {
         UUID movie = UUID.randomUUID(), first = UUID.randomUUID(), second = UUID.randomUUID(), customer = UUID.randomUUID();
         when(bookings.sales(any(), any())).thenReturn(List.of(new ScreeningSales(first, 2), new ScreeningSales(second, 3)));
         when(bookings.recent(any(), any())).thenReturn(List.of(new Recent(UUID.randomUUID(), customer, second, now,
-            3, new BigDecimal("10.00"), "USD", "HELD")));
+            3, new BigDecimal("10.00"), "USD", "HELD", null)));
         when(screenings.movieIds(any())).thenReturn(Map.of(first, movie, second, movie));
         when(catalog.movies(any())).thenReturn(Map.of(movie, new AdminCatalog.Movie(movie, "Historical movie", "/poster.png", "Drama")));
         when(accounts.names(any())).thenReturn(Map.of(customer, "Alex"));

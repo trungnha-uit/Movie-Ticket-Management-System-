@@ -46,6 +46,12 @@ public class StaffCheckInController {
             requestId, count.intValue()));
     }
 
+    @PostMapping("/bookings/{booking}/admission")
+    public ResponseEntity<CheckIn> admitCounter(Authentication auth, @PathVariable UUID booking,
+            @RequestHeader("Idempotency-Key") UUID requestId) {
+        return noStore(checkIn.confirmCounter(staffId(auth), booking, requestId));
+    }
+
     private static UUID staffId(Authentication auth) {
         return ((AccountIdentity) auth.getPrincipal()).accountId();
     }

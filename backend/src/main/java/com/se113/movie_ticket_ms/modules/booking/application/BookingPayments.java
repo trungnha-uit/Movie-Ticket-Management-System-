@@ -15,6 +15,7 @@ public class BookingPayments {
     private final PaymentOperations payments;
     private final PaymentProviders providers;
     private final TransactionTemplate tx;
+    private final com.se113.movie_ticket_ms.modules.identity.application.StaffCinema assignments;
     private final com.se113.movie_ticket_ms.modules.tickets.application.TicketIssuance tickets;
     private final com.se113.movie_ticket_ms.modules.identity.application.AdminAccounts accounts;
     private final com.se113.movie_ticket_ms.modules.catalog.application.AdminCatalog catalog;
@@ -25,9 +26,10 @@ public class BookingPayments {
             com.se113.movie_ticket_ms.modules.identity.application.AdminAccounts accounts,
             com.se113.movie_ticket_ms.modules.catalog.application.AdminCatalog catalog,
             com.se113.movie_ticket_ms.modules.venue.application.TicketVenues venues,
-            com.se113.movie_ticket_ms.modules.venue.application.ScreeningVenues seatLabels){
+            com.se113.movie_ticket_ms.modules.venue.application.ScreeningVenues seatLabels,
+            com.se113.movie_ticket_ms.modules.identity.application.StaffCinema assignments){
         this.purchases=purchases;this.payments=payments;this.providers=providers;this.tx=new TransactionTemplate(manager);
-        this.tickets=tickets;this.accounts=accounts;this.catalog=catalog;this.venues=venues;this.seatLabels=seatLabels;
+        this.tickets=tickets;this.accounts=accounts;this.catalog=catalog;this.venues=venues;this.seatLabels=seatLabels;this.assignments=assignments;
     }
     public PaymentOperations.Attempt read(UUID actor,UUID booking){return tx.execute(s->{purchases.owned(actor,booking);return payments.latest(booking).orElse(null);});}
     public PaymentOperations.Attempt refresh(UUID actor,UUID booking){
@@ -94,10 +96,12 @@ public class BookingPayments {
         });
     }
     private UUID cinema(com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository.Hold hold){
+        var counterCinema = purchases.reference(hold.id()).counterCinemaId();
+        if (counterCinema != null) return counterCinema;
         var screening=tools.jackson.databind.json.JsonMapper.builder().build().readTree(purchases.screening(hold.id()));
         return venues.place(UUID.fromString(screening.path("hall_id").asText())).cinemaId();
     }
-    private void issue(com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository.Hold hold){
+    UUID issue(com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository.Hold hold){
         var json=tools.jackson.databind.json.JsonMapper.builder().build();
         var screening=json.readTree(purchases.screening(hold.id()));
         UUID movie=UUID.fromString(screening.path("movie_id").asText()),hall=UUID.fromString(screening.path("hall_id").asText());
@@ -106,14 +110,59 @@ public class BookingPayments {
         snapshot.put("cinema",place.cinema());snapshot.put("cinema_id",place.cinemaId());snapshot.put("hall",place.hall());
         snapshot.put("showtime",screening);snapshot.put("seats",hold.seatIds().stream().map(id->labels.get(id).code()).toList());
         snapshot.put("booking_id",hold.id());snapshot.put("price",new BigDecimal(hold.total()));snapshot.put("currency",hold.currency());
-        var customer=purchases.reference(hold.id()).customerId();String name=accounts.names(Set.of(customer)).get(customer);
-        tickets.issue(hold.id(),name,json.writeValueAsString(snapshot));
+        var reference = purchases.reference(hold.id());
+        if (reference.customerId() == null) {
+            snapshot.put("channel","COUNTER");
+            if (reference.buyerContact() != null) snapshot.put("buyer_contact",reference.buyerContact());
+            return tickets.issue(hold.id(),reference.buyerName(),json.writeValueAsString(snapshot));
+        }
+        var customer=reference.customerId();String name=accounts.names(Set.of(customer)).get(customer);
+        return tickets.issue(hold.id(),name,json.writeValueAsString(snapshot));
     }
     public PaymentOperations.Attempt start(UUID actor,UUID booking,UUID key,String method){
+        return start(booking, key, method, () -> purchases.owned(actor,booking));
+    }
+
+    public boolean counterTransferAvailable() {
+        return counterTransferMethod() != null;
+    }
+
+    private String counterTransferMethod() {
+        var methods = providers.methods();
+        if (methods.contains("BANK_TRANSFER")) return "BANK_TRANSFER";
+        return methods.contains("FAKE") ? "FAKE" : null;
+    }
+
+    private com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository.Hold authorizeTransfer(UUID staff, UUID booking) {
+        var cinema = assignments.requireCinema(staff, true);
+        if (!"BANK_TRANSFER".equals(purchases.counterDetails(cinema, booking).buyer().method()))
+            throw new SeatHolds.Conflict("This Booking uses cash.");
+        return purchases.lock(booking);
+    }
+
+    public PaymentOperations.Attempt counterStart(UUID staff, UUID booking, UUID key) {
+        return start(booking, key, counterTransferMethod(), () -> authorizeTransfer(staff, booking));
+    }
+
+    public PaymentOperations.Attempt counterLatest(UUID staff, UUID booking) {
+        return tx.execute(s -> {
+            authorizeTransfer(staff, booking);
+            return payments.latest(booking).orElse(null);
+        });
+    }
+
+    public PaymentOperations.Attempt counterRefresh(UUID staff, UUID booking) {
+        var attempt = counterLatest(staff, booking);
+        if (attempt != null) reconcile(attempt.id());
+        return counterLatest(staff, booking);
+    }
+
+    private PaymentOperations.Attempt start(UUID booking, UUID key, String method,
+            java.util.function.Supplier<com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository.Hold> authorized) {
         if(key==null||method==null)throw new SeatHolds.Invalid("Choose a payment method and request ID.");
         var attempt=tx.execute(s->{
             payments.requestLock(key);
-            var hold=purchases.owned(actor,booking);
+            var hold=authorized.get();
             var replay=payments.byKey(key);
             if(replay.isPresent()){
                 if(!replay.get().bookingId().equals(booking)||!replay.get().method().equals(method))throw new SeatHolds.Conflict("Request ID identifies another payment.");

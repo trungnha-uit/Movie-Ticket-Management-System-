@@ -15,7 +15,7 @@ public class AdminBookingRepository {
     public record Day(LocalDate date, BigDecimal revenue) {}
     public record ScreeningSales(UUID showtimeId, long seats) {}
     public record Recent(UUID id, UUID customerId, UUID showtimeId, Instant createdAt,
-        int seats, BigDecimal amount, String currency, String status) {}
+        int seats, BigDecimal amount, String currency, String status, String buyerName) {}
     private final JdbcTemplate jdbc;
     public AdminBookingRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
     public Instant now() { return jdbc.queryForObject("select clock_timestamp()", Timestamp.class).toInstant(); }
@@ -29,11 +29,11 @@ public class AdminBookingRepository {
     }
     public List<Recent> list(int size, long offset) {
         return jdbc.query("""
-            select id, customer_id, showtime_id, created_at, seat_count, total_amount, currency, status
+            select id, customer_id, showtime_id, created_at, seat_count, total_amount, currency, status, buyer_name
             from movie_app.bookings order by created_at desc, id desc limit ? offset ?
             """, (rs, n) -> new Recent(rs.getObject("id", UUID.class), rs.getObject("customer_id", UUID.class),
                 rs.getObject("showtime_id", UUID.class), rs.getTimestamp("created_at").toInstant(), rs.getInt("seat_count"),
-                rs.getBigDecimal("total_amount"), rs.getString("currency"), rs.getString("status")), size, offset);
+                rs.getBigDecimal("total_amount"), rs.getString("currency"), rs.getString("status"), rs.getString("buyer_name")), size, offset);
     }
     public Totals totals(Instant start, Instant end) {
         long bookings = jdbc.queryForObject("select count(*) from movie_app.bookings where created_at >= ? and created_at < ?",
@@ -61,11 +61,11 @@ public class AdminBookingRepository {
     }
     public List<Recent> recent(Instant start, Instant end) {
         return jdbc.query("""
-            select id, customer_id, showtime_id, created_at, seat_count, total_amount, currency, status
+            select id, customer_id, showtime_id, created_at, seat_count, total_amount, currency, status, buyer_name
             from movie_app.bookings where created_at >= ? and created_at < ? order by created_at desc, id desc limit 8
             """, (rs, n) -> new Recent(rs.getObject("id", UUID.class), rs.getObject("customer_id", UUID.class),
                 rs.getObject("showtime_id", UUID.class), rs.getTimestamp("created_at").toInstant(), rs.getInt("seat_count"),
-                rs.getBigDecimal("total_amount"), rs.getString("currency"), rs.getString("status")),
+                rs.getBigDecimal("total_amount"), rs.getString("currency"), rs.getString("status"), rs.getString("buyer_name")),
             Timestamp.from(start), Timestamp.from(end));
     }
 }

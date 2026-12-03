@@ -53,7 +53,7 @@ const schemas = {
   HeldBooking: object({id:uuid,showtimeId:uuid,status:{type:'string',enum:['HELD','CONFIRMED','EXPIRED','CANCELLED','REVERSAL_PENDING','REVERSED']},seatIds:ids,total:money,currency:{type:'string',enum:['VND']},deadline:instant,settingsVersion,maxSeats:positive,holdMinutes:positive,refundMinutes:positive}),
   HoldResult:object({hold:ref('HeldBooking'),serverTime:instant}),
   SeatMap:object({customerId:uuid,screening:ref('PublicScreening'),seats:{type:'array',items:object({id:uuid,code:str,row:str,column:positive,state:{type:'string',enum:['AVAILABLE','HELD','BOOKED','SELECTED']}})},holds:{type:'array',items:ref('HeldBooking')},maxSeats:positive,serverTime:instant}),
-  Buyer: object({name:text,phone:text}),
+  Buyer: object({name:text,contact:text}),
   CounterInput: object({showtimeId:uuid,seatIds:ids,buyer:ref('Buyer'),method:{type:'string',enum:['CASH','BANK_TRANSFER']}}),
   Booking: object({id:uuid,showtimeId:uuid,channel:{type:'string',enum:['ONLINE','COUNTER']},status:{type:'string',enum:['HELD','CONFIRMED','EXPIRED','CANCELLED','REVERSAL_PENDING','REVERSED']},seatIds:ids,totalAmount:money,currency:{type:'string',enum:['VND']},holdStartedAt:instant,holdExpiresAt:instant,settingsVersion:positive,capturedMaxSeats:positive,capturedHoldMinutes:positive,capturedRefundMinutes:positive,observedAt:instant}),
   AttemptInput: object({method:{type:'string',enum:['BANK_TRANSFER','CARD','FAKE']}}),
@@ -62,8 +62,16 @@ const schemas = {
   Attempt: object({id:uuid,bookingId:uuid,key:uuid,method:{type:'string',enum:['BANK_TRANSFER','CARD','FAKE']},status:{type:'string',enum:['CREATED','PENDING','UNKNOWN','SUCCESS','FAILED','CANCELLED']},active:{type:'boolean'},provider:{type:'string',enum:['SEPAY','PAYPAL','FAKE']},environment:{type:'string',enum:['SANDBOX','TEST']},amount:{type:'number'},currency:str,providerAmount:{type:'number'},providerCurrency:str,rate:{type:'number'},rateSource:{type:'string',nullable:true},quotedAt:{...instant,nullable:true},orderReference:{type:'string',nullable:true},captureReference:{type:'string',nullable:true},createdAt:instant,dispatchStartedAt:{...instant,nullable:true},checkout:{...ref('AttemptCheckout'),nullable:true}}),
   LatestAttempt:object({attempt:{...ref('Attempt'),nullable:true}}),
   Receipt: object({id:uuid,bookingId:uuid,staffId:uuid,amount:money,currency:{type:'string',enum:['VND']},collectedAt:instant,ticketId:uuid}),
-  AssignmentInput: object({cinemaId:uuid,expectedVersion:integer}),
-  Assignment: object({staffId:uuid,cinemaId:uuid,version:positive,changedAt:instant}),
+  AssignmentInput: object({cinemaId:uuid,expectedVersion:{type:"integer",format:"int64",minimum:0}}),
+  Assignment: object({staffId:uuid,cinemaId:{...uuid,nullable:true},
+    version:{type:'integer',format:'int64',minimum:0},changedAt:{...instant,nullable:true}}),
+  CounterSale: object({hold:ref('HeldBooking'),buyer:object({name:text,contact:{...str,nullable:true},method:{type:'string',enum:['CASH','BANK_TRANSFER']}}),serverTime:instant}),
+  CounterSalesPage: object({items:{type:'array',items:ref('CounterSale')},hasMore:{type:'boolean'}}),
+  CounterSeats: object({showtimeId:uuid,seats:{type:'array',items:object({id:uuid,code:str,row:str,column:positive,state:str})},
+    maxSeats:positive,price:money,currency:str,bankTransferAvailable:{type:'boolean'}}),
+  CounterTicket: object({id:uuid,bookingId:uuid,buyerName:str,details:{type:'object',additionalProperties:true},
+    admittedCount:integer,qrToken:{...str,nullable:true}}),
+  CounterCashReceipt: object({id:uuid,bookingId:uuid,staffId:uuid,requestId:uuid,amount:{type:'number'},currency:str,collectedAt:instant}),
   RefundInput: object({seatIds:ids,reason:text}),
   DecisionInput: object({decision:{type:'string',enum:['APPROVE','REJECT']},reason:text,expectedVersion:positive}),
   Refund: object({id:uuid,bookingId:uuid,seatIds:ids,reason:str,amount:money,currency:str,status:{type:'string',enum:['PENDING_REVIEW','APPROVED','PROCESSING','UNCERTAIN','COMPLETED','REJECTED','CLOSED_FAILED']},version:positive,createdAt:instant,observedAt:instant}),
@@ -198,11 +206,22 @@ op('/api/v1/bookings/{bookingId}/payment-attempts/refresh','post','refreshPaymen
 op('/api/v1/payments/webhooks/{provider}','post','providerWebhook','PaymentOperations','PROVIDER',null,null,'Fake/SePay configured Authorization authentication; PayPal Sandbox transmission verification. Authenticated hints only trigger an independent authoritative provider query. JSON acknowledgement success=true after handling; invalid authentication returns 401. No browser cookie/CSRF. Counter scope and external provider acceptance retain their separate gates.');
 for(const path of ['/api/v1/payment-methods','/api/v1/bookings/{bookingId}/payment-attempts','/api/v1/bookings/{bookingId}/payment-attempts/latest','/api/v1/bookings/{bookingId}/payment-attempts/refresh','/api/v1/payments/webhooks/{provider}'])for(const entry of Object.values(paths[path]))entry['x-implementation-status']='implemented-g6';
 op('/api/v1/tickets/mine','get','myTickets','TicketRights','CUSTOMER',null,'MyTickets','Principal-owned upcoming and open-window Tickets always retained. Recent history includes Showtime start plus 720 hours inclusive. Refund-aware rights and original recoverable QR.');
-op('/api/v1/admin/staff/{staffId}/cinema','put','assignStaffCinema','StaffAssignments','ADMIN','AssignmentInput','Assignment','Admin provisioning assigns one Cinema; expectedVersion=0 for absent assignment. Staff cannot self-assign. Existing sale actor/scope audit unchanged.');
-op('/api/v1/staff/bookings','get','counterBookings','CounterSales','CINEMA_STAFF',null,'BookingPage','Current assigned Cinema only. Read-only payment fulfilment anomalies expose no provider credentials.',{page:true});
-op('/api/v1/staff/bookings','post','createCounterHold','CounterSales','CINEMA_STAFF','CounterInput','Booking','Buyer is separate from Staff, no Customer account. Inclusive Cinema window at server creation time, published Showtime; all seats atomic. Group present; separate Bookings above limit.',{key:true,status:201});
-op('/api/v1/staff/bookings/{bookingId}/cash-receipt','post','confirmCounterCash','CounterSales','CINEMA_STAFF',null,'Receipt','Current assignment and original hold checked; Staff confirms actual server-derived full cash total. Idempotent cash receipt, Booking/seats/Ticket commit together. No synthetic provider event.',{key:true,status:201});
-op('/api/v1/staff/bookings/{bookingId}/ticket','get','counterTicketPrint','CounterSales','CINEMA_STAFF',null,'Ticket','Current Cinema assignment, COUNTER channel and paid Booking required. Print/reprint uses same Ticket/QR and consumes no admissions.');
+op('/api/v1/admin/staff/{staffId}/cinema','get','readStaffCinema','StaffAssignments','ADMIN',null,'Assignment','Read the current assignment and optimistic version. Unassigned Staff has null Cinema and version zero.');
+op('/api/v1/admin/staff/{staffId}/cinema','put','assignStaffCinema','StaffAssignments','ADMIN','AssignmentInput','Assignment','Admin assignment requires the observed audit version. Reassignment preserves original sales.');
+op('/api/v1/staff/showtimes/{showtimeId}/counter-seats','get','counterSeats','CounterSales','CINEMA_STAFF',null,'CounterSeats','Seat availability and server pricing in the Staff Cinema window.');
+op('/api/v1/staff/bookings','get','counterBookings','CounterSales','CINEMA_STAFF',null,'CounterSalesPage','Current assigned Cinema, 25 rows per page.',{queryParams:[query('page',integer)]});
+op('/api/v1/staff/bookings','post','createCounterHold','CounterSales','CINEMA_STAFF','CounterInput','CounterSale','Counter hold for a present group in the inclusive window. Buyer is separate from Staff. All seats acquired atomically.',{key:true});
+op('/api/v1/staff/bookings/{bookingId}','get','readCounterBooking','CounterSales','CINEMA_STAFF',null,'CounterSale','Counter Booking in the current Cinema assignment.');
+op('/api/v1/staff/bookings/{bookingId}/end','post','endCounterHold','CounterSales','CINEMA_STAFF',null,'HoldResult','End an unpaid hold without unresolved payment evidence.');
+op('/api/v1/staff/bookings/{bookingId}/cash-receipt','post','confirmCounterCash','CounterSales','CINEMA_STAFF',null,'CounterCashReceipt','Record actual cash received in the assigned Cinema. Cash receipt, financial fact, Booking, seats and Ticket commit together.',{key:true});
+op('/api/v1/staff/bookings/{bookingId}/ticket','get','counterTicketPrint','CounterSales','CINEMA_STAFF',null,'CounterTicket','Print/reprint the same paid Ticket without admitting anyone.');
+op('/api/v1/staff/bookings/{bookingId}/payment-attempts','post','startCounterTransfer','CounterSales','CINEMA_STAFF',null,'Attempt','Start or replay the configured bank-transfer Attempt.',{key:true});
+op('/api/v1/staff/bookings/{bookingId}/payment-attempts/latest','get','latestCounterTransfer','CounterSales','CINEMA_STAFF',null,'LatestAttempt','Read the latest authorized transfer Attempt.');
+op('/api/v1/staff/bookings/{bookingId}/payment-attempts/refresh','post','refreshCounterTransfer','CounterSales','CINEMA_STAFF',null,'LatestAttempt','Reconcile authoritative evidence for the current Attempt.');
+op('/api/v1/staff/bookings/{bookingId}/admission','post','admitCounterGroup','TicketValidation','CINEMA_STAFF',null,'CheckIn','Confirm the entire paid group separately. Backend derives Showtime, QR and group size from the Booking.',{key:true});
+for(const [path,entries] of Object.entries(paths))
+ if(path.startsWith('/api/v1/staff/bookings')||path.includes('/counter-seats')||path==='/api/v1/admin/staff/{staffId}/cinema')
+  for(const entry of Object.values(entries)) entry['x-implementation-status']='implemented-g8';
 op('/api/v1/staff/showtimes','get','staffCheckInShowtimes','TicketValidation','CINEMA_STAFF',null,'StaffDashboard','Published Showtimes for the current Staff Cinema assignment.');
 op('/api/v1/staff/check-ins/preview','post','previewTicket','TicketValidation','CINEMA_STAFF','PreviewInput','Preview','Sensitive QR stays in the body. Preview is read-only; confirmation rechecks rights and the Cinema window.');
 op('/api/v1/staff/check-ins','post','confirmCheckIn','TicketValidation','CINEMA_STAFF','CheckInInput','CheckIn','Atomic online admission using E=N-A-R-B. Both Cinema window boundaries are inclusive. Identical replay returns the original audit receipt.',{key:true});
@@ -224,8 +243,8 @@ paths['/api/v1/admin/reports/{reportId}/excel'].get.responses['200'].content={'a
 op('/api/v1/admin/bookings/{bookingId}/archive-retrieval','post','requestArchiveRetrieval','BookingPurchases','ADMIN',null,'ArchiveRequest','Read-only historical detail request with 24h deadline/actor audit. App role grants no storage/restore access or revived Ticket rights.',{key:true,status:201,gate:'G11 operator/storage/key configuration and verified archive transfer/retrieval required.'});
 const spec={openapi:'3.0.3',info:{title:'Movie Ticket G0 target contracts',version:'0.1.0-design',description:'DESIGN ONLY. New operations are not implemented. x-policy-gate marks blocked detail. Existing endpoints are not redefined except explicitly marked target revisions. See docs/design/g0-http-contracts.md and tests/traceability/g0-contract-mapping.md.'},servers:[{url:'/'}],paths,components:{securitySchemes:{sessionCookie:{type:'apiKey',in:'cookie',name:'JSESSIONID',description:'Spring HTTP-only secure session. Active role/verification/ownership and Staff assignment enforced server-side.'},csrfToken:{type:'apiKey',in:'header',name:'X-CSRF-TOKEN',description:'Obtain via existing GET /api/v1/identity/csrf; required for browser session mutations.'},providerAuthentication:{type:'apiKey',in:'header',name:'Authorization',description:'Placeholder transport only; each provider adapter must define and verify actual headers/signatures/raw bytes. Not a shared browser API key.'}},parameters,schemas,responses:sharedResponses},'x-mapping':'../../tests/traceability/g0-contract-mapping.md'};
 // Detect invalid internal references/duplicate operations and incomplete authorization.
-spec.info.version='0.7.0-g7';
-spec.info.description='Target contracts with G1-G7 runtime schemas, including online payments, My Tickets and Staff check-in. Other operations retain their declared implementation status. PayPal Sandbox acceptance is deferred by the owner; implementation markers do not claim provider smoke success or deployment. See docs/design/g0-http-contracts.md and docs/reports/g6-implementation.md.';
+spec.info.version='0.8.0-g8';
+spec.info.description='Target contracts with G1-G8 runtime schemas, including counter sales, cash receipts, transfers and Ticket printing. Other operations retain their declared implementation status. PayPal Sandbox acceptance is deferred by the owner; implementation markers do not claim provider smoke success or deployment. See docs/design/g0-http-contracts.md and docs/reports/g6-implementation.md.';
 const operationIds=new Set();
 function visit(value){if(!value||typeof value!=='object')return;if(value.$ref){assert(value.$ref.startsWith('#/'));let target=spec;for(const part of value.$ref.slice(2).split('/'))target=target?.[part];assert(target,`Missing ${value.$ref}`);}for(const child of Object.values(value))visit(child);}
 visit(spec);

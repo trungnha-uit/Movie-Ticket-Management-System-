@@ -24,10 +24,14 @@ public class HoldExpiration {
     @Transactional
     public SeatHolds.Result end(UUID actor,UUID id){
         var before=repository.owned(actor,id);screenings.gate(before.showtimeId());var hold=repository.lock(id);
+        return endLocked(hold);
+    }
+
+    SeatHolds.Result endLocked(SeatHoldRepository.Hold hold) {
         if("HELD".equals(hold.status())){
-            if(!payment.canRelease(id))throw new SeatHolds.Conflict("Payment requires reconciliation. Refresh this Booking; seats remain protected.");
+            if(!payment.canRelease(hold.id()))throw new SeatHolds.Conflict("Payment requires reconciliation. Refresh this Booking; seats remain protected.");
             repository.end(hold,hold.deadline().isAfter(repository.now())?"CANCELLED":"EXPIRED");
         } else if(!List.of("CANCELLED","EXPIRED").contains(hold.status()))throw new SeatHolds.Conflict("This purchase cannot be ended as an unpaid hold.");
-        return new SeatHolds.Result(repository.owned(actor,id),repository.now());
+        return new SeatHolds.Result(repository.lock(hold.id()),repository.now());
     }
 }

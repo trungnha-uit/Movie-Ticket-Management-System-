@@ -36,10 +36,12 @@ public class StaffCheckIn {
     private final CustomerBookings bookings;
     private final TicketAdmissions tickets;
     private final ScreeningMovies movies;
+    private final com.se113.movie_ticket_ms.modules.tickets.application.IssuedTickets issued;
     private final CheckInRepository audit;
 
     public StaffCheckIn(StaffCinema assignments, TicketScreenings screenings, TicketVenues venues,
-            CustomerBookings bookings, TicketAdmissions tickets, ScreeningMovies movies, CheckInRepository audit) {
+            CustomerBookings bookings, TicketAdmissions tickets, ScreeningMovies movies, CheckInRepository audit,
+            com.se113.movie_ticket_ms.modules.tickets.application.IssuedTickets issued) {
         this.assignments = assignments;
         this.screenings = screenings;
         this.venues = venues;
@@ -47,6 +49,7 @@ public class StaffCheckIn {
         this.tickets = tickets;
         this.movies = movies;
         this.audit = audit;
+        this.issued = issued;
     }
 
     public record Showtime(UUID id, String movie, String hall, Instant startsAt, Instant opensAt, Instant closesAt) {}
@@ -101,6 +104,10 @@ public class StaffCheckIn {
         var ticket = tickets.forCode(hash).orElse(null);
         if (ticket != null && bookings.confirmedOnlineShowtime(ticket.bookingId()).isEmpty())
             throw new ResponseStatusException(NOT_FOUND, "No paid online Ticket matches this QR.");
+        return confirmAudited(staff, showtime, hash, request, count);
+    }
+
+    private CheckIn confirmAudited(UUID staff, UUID showtime, String hash, UUID request, int count) {
         try {
             return audit.confirm(request, hash, staff, showtime, count);
         } catch (DataAccessException ex) {
@@ -108,6 +115,16 @@ public class StaffCheckIn {
                 throw new ResponseStatusException(CONFLICT, "The request ID was already used with another check-in.", ex);
             throw ex;
         }
+    }
+
+    @Transactional
+    public CheckIn confirmCounter(UUID staff, UUID booking, UUID request) {
+        UUID cinema = assignments.requireCinema(staff, true);
+        var purchase = bookings.paidCounter(booking, cinema)
+            .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Paid Counter Booking not found."));
+        var hash = issued.hash(booking)
+            .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Paid Counter Ticket not found."));
+        return confirmAudited(staff, purchase.showtimeId(), hash, request, purchase.seatCount());
     }
 
     private CheckInShowtime scopedShowtime(UUID staff, UUID showtime, boolean lock) {

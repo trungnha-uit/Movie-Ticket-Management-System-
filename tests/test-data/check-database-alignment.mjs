@@ -10,7 +10,7 @@ const {PGlite}=await import(pathToFileURL(resolve(engineRoot,'dist/index.js')));
 const {btree_gist}=await import(pathToFileURL(resolve(engineRoot,'dist/contrib/btree_gist.js')));
 const migrationNames=['V1__movie_ticket_schema.sql','V2__account_suspense_status.sql',
   'V3__versioned_settings_and_counter_sales.sql','V4__refunds_and_admission_rights.sql','V5__reporting_and_retention_evidence.sql',
-  'V6__finite_settings_timestamps.sql','V7__email_change_operations.sql','V8__catalog_time_and_archived_screening_guards.sql','V9__showtime_versions_and_unused_inventory.sql','V10__showtime_purchase_serialization.sql','V11__screening_revision_references.sql','V12__payment_dispatch_evidence.sql','V13__original_vnd_system_reversal.sql','V14__check_in_receipt_remaining_admissions.sql'];
+  'V6__finite_settings_timestamps.sql','V7__email_change_operations.sql','V8__catalog_time_and_archived_screening_guards.sql','V9__showtime_versions_and_unused_inventory.sql','V10__showtime_purchase_serialization.sql','V11__screening_revision_references.sql','V12__payment_dispatch_evidence.sql','V13__original_vnd_system_reversal.sql','V14__check_in_receipt_remaining_admissions.sql','V15__counter_cinema_and_whole_group.sql'];
 let db=new PGlite({extensions:{btree_gist}});
 const results=[];
 const one=async(sql,args=[]) => (await db.query(sql,args)).rows[0];
@@ -205,6 +205,22 @@ try {
     await confirm(f,cash,{cash:true});
     assert.equal((await one('SELECT count(*)::int n FROM movie_app.payment_attempts WHERE booking_id=$1',[cash.id])).n,0);
     assert.equal((await one('SELECT admitted_count FROM movie_app.tickets WHERE booking_id=$1',[cash.id])).admitted_count,0);
+  });
+  await check('G8 Counter cash and audit cannot commit partial completion',async()=>{
+    const counter=await fixture({start:"clock_timestamp()-interval '5 minutes'",seatCount:2});
+    await db.query('insert into movie_app.staff_cinema_assignments(staff_id,cinema_id,assigned_by) values($1,$2,$3)',
+      [counter.staff,counter.cinema,counter.admin]);
+    const booking=await hold(counter,counter.seats,{counter:true,cash:true});
+    assert.equal(booking.counter_cinema_id,counter.cinema);
+    await rejects("insert into movie_app.cash_receipts(booking_id,staff_id,request_id,amount,currency,environment) values($1,$2,gen_random_uuid(),$3,'VND','TEST')",
+      [booking.id,counter.staff,booking.total_amount],/completed purchase must commit together/);
+    const {ticket}=await confirm(counter,booking,{cash:true});
+    const args=[crypto.randomUUID(),ticket.qr_token_hash,counter.staff,counter.showtime];
+    await rejects('select * from movie_app.check_in_ticket($1,$2,$3,$4,1)',args,/whole purchased group/);
+    assert.equal((await one('select admitted_count from movie_app.tickets where id=$1',[ticket.id])).admitted_count,0);
+    const done=await one('select * from movie_app.check_in_ticket($1,$2,$3,$4,2)',args);
+    assert.equal(done.admitted_count,2);
+    assert.equal(done.remaining_after,0);
   });
   await check('Admin profile mutation rejected',()=>rejects("UPDATE movie_app.users SET full_name='changed' WHERE id=$1",[f.admin],/Customer-only/));
   await check('Admin password-reset token rejected',()=>rejects(`INSERT INTO movie_app.password_reset_tokens(user_id,verified_email_snapshot,token_hash,expires_at)

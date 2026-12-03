@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.util.ReflectionTestUtils.getField;
 import static org.springframework.test.util.ReflectionTestUtils.setField;
@@ -97,6 +98,12 @@ class G6IntegrationTests {
                 where table_schema='movie_app' and table_name='ticket_validation_logs' and column_name='remaining_after')
                 """, Boolean.class)))
             jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V14__check_in_receipt_remaining_admissions.sql")));
+        if (Boolean.FALSE.equals(jdbc.queryForObject("""
+                select exists(select 1 from information_schema.columns
+                where table_schema='movie_app' and table_name='bookings' and column_name='counter_cinema_id')
+                """, Boolean.class)))
+            jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V15__counter_cinema_and_whole_group.sql")));
+
     }
     @BeforeEach void fixture(){
         creates.set(0);refunds.set(0);orders.clear();outcomes.clear();refunded.clear();loseRefundResponse=false;
@@ -378,6 +385,140 @@ class G6IntegrationTests {
             .andExpect(status().isConflict());
         assertEquals(2, jdbc.queryForObject("select count(*) from movie_app.ticket_validation_logs where result='ACCEPTED'", Integer.class));
         assertEquals(2, jdbc.queryForObject("select count(*) from movie_app.showtime_seats where booking_id=? and state='BOOKED'", Integer.class, booking));
+    }
+
+    @Test void counterCashPrintAndWholeGroupRemainScopedAfterReassignment() throws Exception {
+        UUID admin = actor("counter-admin", "ADMIN");
+        UUID staff = actor("counter-staff", "CINEMA_STAFF");
+        var staffPrincipal = principal(staff, "CINEMA_STAFF");
+        var adminPrincipal = principal(admin, "ADMIN");
+        var create = post("/api/v1/staff/bookings").with(csrf()).header("Idempotency-Key", UUID.randomUUID())
+            .contentType("application/json").content(counterInput("CASH", seats));
+        mvc.perform(create.with(staffPrincipal)).andExpect(status().isForbidden());
+        mvc.perform(create.with(principal(actor))).andExpect(status().isForbidden());
+        mvc.perform(create.with(adminPrincipal)).andExpect(status().isForbidden());
+
+        String assignment = "/api/v1/admin/staff/" + staff + "/cinema";
+        var record = mvc.perform(put(assignment).with(adminPrincipal).with(csrf())
+            .contentType("application/json").content(JSON.writeValueAsString(Map.of("cinemaId",cinema,"expectedVersion",0))))
+            .andExpect(status().isOk()).andReturn();
+        long version = body(record).path("version").asLong();
+        assertTrue(version > 0);
+        mvc.perform(create.with(staffPrincipal)).andExpect(status().isConflict()); // Before opening.
+        jdbc.update("update movie_app.showtimes set starts_at=statement_timestamp()-interval '5 minutes', ends_at=statement_timestamp()+interval '115 minutes' where id=?", showtime);
+
+        UUID key = UUID.randomUUID();
+        var sale = counterHold(staff, "CASH", key);
+        UUID id = UUID.fromString(sale.path("hold").path("id").asText());
+        assertEquals(sale.path("hold"), counterHold(staff, "CASH", key).path("hold"));
+        assertEquals("250000.00", sale.path("hold").path("total").asText());
+        assertEquals(cinema, jdbc.queryForObject("select counter_cinema_id from movie_app.bookings where id=?", UUID.class, id));
+        assertNull(jdbc.queryForObject("select customer_id from movie_app.bookings where id=?", UUID.class, id));
+
+        String path = "/api/v1/staff/bookings/" + id;
+        mvc.perform(get(path + "/ticket").with(staffPrincipal)).andExpect(status().isNotFound());
+        mvc.perform(post(path + "/admission").with(staffPrincipal).with(csrf()).header("Idempotency-Key",UUID.randomUUID()))
+            .andExpect(status().isNotFound());
+        mvc.perform(post(path + "/cash-receipt").with(staffPrincipal).header("Idempotency-Key",UUID.randomUUID()))
+            .andExpect(status().isForbidden());
+        var cashKey = UUID.randomUUID();
+        var first = mvc.perform(post(path + "/cash-receipt").with(staffPrincipal).with(csrf()).header("Idempotency-Key",cashKey))
+            .andExpect(status().isOk()).andReturn();
+        var repeat = mvc.perform(post(path + "/cash-receipt").with(staffPrincipal).with(csrf()).header("Idempotency-Key",cashKey))
+            .andExpect(status().isOk()).andReturn();
+        assertEquals(body(first),body(repeat));
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.cash_receipts",Integer.class));
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.financial_events where payment_method='CASH' and environment='TEST'",Integer.class));
+        assertEquals(0,jdbc.queryForObject("select count(*) from movie_app.payment_attempts",Integer.class));
+        assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.showtime_seats where booking_id=? and state='BOOKED'",Integer.class,id));
+
+        var ticket = body(mvc.perform(get(path + "/ticket").with(staffPrincipal)).andExpect(status().isOk()).andReturn());
+        var reprint = body(mvc.perform(get(path + "/ticket").with(staffPrincipal)).andExpect(status().isOk()).andReturn());
+        assertEquals(ticket,reprint);
+        assertEquals(43,ticket.path("qrToken").asText().length());
+        assertEquals("counter@example.test",ticket.path("details").path("buyer_contact").asText());
+        assertEquals(0,ticket.path("admittedCount").asInt());
+        mvc.perform(get(path + "/ticket").with(principal(actor))).andExpect(status().isForbidden());
+        var admissionKey = UUID.randomUUID();
+        var receipt = body(mvc.perform(post(path + "/admission").with(staffPrincipal).with(csrf()).header("Idempotency-Key",admissionKey))
+            .andExpect(status().isOk()).andReturn());
+        assertEquals("ACCEPTED",receipt.path("result").asText());
+        assertEquals(2,receipt.path("admittedCount").asInt());
+        assertEquals(receipt,body(mvc.perform(post(path + "/admission").with(staffPrincipal).with(csrf())
+            .header("Idempotency-Key",admissionKey)).andExpect(status().isOk()).andReturn()));
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.ticket_validation_logs",Integer.class));
+
+        UUID otherCinema = jdbc.queryForObject("""
+            insert into movie_app.cinemas(location_id,name,address,check_in_opens_before_minutes,check_in_closes_after_minutes)
+            select location_id,'Other cinema','Test',30,15 from movie_app.cinemas where id=? returning id
+            """,UUID.class,cinema);
+        String reassign = JSON.writeValueAsString(Map.of("cinemaId",otherCinema,"expectedVersion",version));
+        mvc.perform(put(assignment).with(adminPrincipal).with(csrf()).contentType("application/json").content(reassign)).andExpect(status().isOk());
+        mvc.perform(put(assignment).with(adminPrincipal).with(csrf()).contentType("application/json").content(reassign)).andExpect(status().isConflict());
+        mvc.perform(get(path + "/ticket").with(staffPrincipal)).andExpect(status().isNotFound());
+        assertEquals(cinema,jdbc.queryForObject("select counter_cinema_id from movie_app.bookings where id=?",UUID.class,id));
+        assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.staff_cinema_assignment_audit where staff_id=?",Integer.class,staff));
+    }
+
+    @Test void counterTransferWaitsForVerifiedEvidenceAndRacesOnlineForSameSeats() throws Exception {
+        UUID staff = actor("transfer-staff", "CINEMA_STAFF");
+        UUID admin = actor("transfer-admin", "ADMIN");
+        jdbc.update("insert into movie_app.staff_cinema_assignments(staff_id,cinema_id,assigned_by) values(?,?,?)",staff,cinema,admin);
+        jdbc.update("update movie_app.cinemas set check_in_opens_before_minutes=1441 where id=?",cinema);
+        var gate = new CyclicBarrier(2);
+        String counterPath = "/api/v1/staff/bookings";
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var online = pool.submit(() -> {
+                gate.await();
+                try { return hold(); } catch (SeatHolds.Conflict unavailable) { return null; }
+            });
+            var counter = pool.submit(() -> {
+                gate.await();
+                return mvc.perform(post(counterPath).with(principal(staff,"CINEMA_STAFF")).with(csrf())
+                    .header("Idempotency-Key",UUID.randomUUID()).contentType("application/json").content(counterInput("BANK_TRANSFER",seats)))
+                    .andReturn();
+            });
+            UUID onlineId = online.get(20,TimeUnit.SECONDS);
+            var response = counter.get(20,TimeUnit.SECONDS);
+            assertEquals(onlineId == null ? 200 : 409,response.getResponse().getStatus());
+            assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.bookings where status='HELD'",Integer.class));
+            if (onlineId != null) expiration.end(actor,onlineId);
+            else mvc.perform(post(counterPath + "/" + body(response).path("hold").path("id").asText() + "/end")
+                .with(principal(staff,"CINEMA_STAFF")).with(csrf())).andExpect(status().isOk());
+        }
+        UUID id = UUID.fromString(counterHold(staff,"BANK_TRANSFER",UUID.randomUUID()).path("hold").path("id").asText());
+        String booking = counterPath + "/" + id;
+        var member = principal(staff,"CINEMA_STAFF");
+        mvc.perform(post(booking + "/cash-receipt").with(member).with(csrf()).header("Idempotency-Key",UUID.randomUUID()))
+            .andExpect(status().isConflict());
+        var started = body(mvc.perform(post(booking + "/payment-attempts").with(member).with(csrf())
+            .header("Idempotency-Key",UUID.randomUUID()).contentType("application/json").content("{\"success\":true}"))
+            .andExpect(status().isOk()).andReturn());
+        UUID attempt = UUID.fromString(started.path("id").asText());
+        mvc.perform(post(booking + "/payment-attempts/refresh").with(member).with(csrf())).andExpect(status().isOk());
+        assertEquals("HELD",jdbc.queryForObject("select status from movie_app.bookings where id=?",String.class,id));
+        mvc.perform(get(booking + "/ticket").with(member)).andExpect(status().isNotFound());
+        outcomes.put(attempt,evidence(operations.get(attempt),"SUCCESS"));
+        mvc.perform(post(booking + "/payment-attempts/refresh").with(member).with(csrf())).andExpect(status().isOk());
+        mvc.perform(get(booking + "/ticket").with(member)).andExpect(status().isOk());
+        assertEquals("CONFIRMED",jdbc.queryForObject("select status from movie_app.bookings where id=?",String.class,id));
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.financial_events where booking_id=?",Integer.class,id));
+    }
+
+    private tools.jackson.databind.JsonNode counterHold(UUID staff, String method, UUID key) throws Exception {
+        return body(mvc.perform(post("/api/v1/staff/bookings").with(principal(staff,"CINEMA_STAFF")).with(csrf())
+            .header("Idempotency-Key",key).contentType("application/json").content(counterInput(method,seats)))
+            .andExpect(status().isOk()).andReturn());
+    }
+
+    private String counterInput(String method, List<UUID> selected) {
+        return JSON.writeValueAsString(Map.of("showtimeId",showtime,"seatIds",selected,"method",method,
+            "buyer",Map.of("name","Walk-in Buyer","contact","counter@example.test")));
+    }
+
+    private tools.jackson.databind.JsonNode body(org.springframework.test.web.servlet.MvcResult result) {
+        try { return JSON.readTree(result.getResponse().getContentAsString()); }
+        catch (java.io.UnsupportedEncodingException failure) { throw new IllegalStateException(failure); }
     }
 
     private UUID actor(String name, String role) {

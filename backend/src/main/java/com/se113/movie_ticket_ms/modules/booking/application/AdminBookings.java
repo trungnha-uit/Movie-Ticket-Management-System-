@@ -29,9 +29,9 @@ public class AdminBookings {
         for(var row:rows){Long version=versions.get(row.id());if(version==null)throw new IllegalStateException("Booking screening reference is missing.");references.put(row.id(),new AdminScreenings.Revision(row.showtimeId(),version));}
         var movieIds = screenings.movieIdsAtRevision(references.values());
         var movies = catalog.movies(new HashSet<>(movieIds.values()));
-        var names = accounts.names(rows.stream().map(row -> row.customerId()).distinct().toList());
+        var names = accounts.names(rows.stream().map(row -> row.customerId()).filter(Objects::nonNull).distinct().toList());
         var items = rows.stream().map(row -> new AdminDashboard.Recent(row.id(),
-            names.getOrDefault(row.customerId(), "Customer"),
+            row.customerId() == null ? row.buyerName() : names.getOrDefault(row.customerId(), "Customer"),
             Optional.ofNullable(movies.get(movieIds.get(references.get(row.id())))).map(AdminCatalog.Movie::title).orElse("Movie"),
             row.createdAt(), row.seats(), row.amount(), row.currency(), row.status())).toList();
         return new Page(items, bookings.count(), page, size);

@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Movie Ticket G0 target contracts",
-    "version": "0.7.0-g7",
-    "description": "Target contracts with G1-G7 runtime schemas, including online payments, My Tickets and Staff check-in. Other operations retain their declared implementation status. PayPal Sandbox acceptance is deferred by the owner; implementation markers do not claim provider smoke success or deployment. See docs/design/g0-http-contracts.md and docs/reports/g6-implementation.md."
+    "version": "0.8.0-g8",
+    "description": "Target contracts with G1-G8 runtime schemas, including counter sales, cash receipts, transfers and Ticket printing. Other operations retain their declared implementation status. PayPal Sandbox acceptance is deferred by the owner; implementation markers do not claim provider smoke success or deployment. See docs/design/g0-http-contracts.md and docs/reports/g6-implementation.md."
   },
   "servers": [
     {
@@ -3867,13 +3867,99 @@
       }
     },
     "/api/v1/admin/staff/{staffId}/cinema": {
+      "get": {
+        "operationId": "readStaffCinema",
+        "tags": [
+          "StaffAssignments"
+        ],
+        "summary": "readStaffCinema",
+        "description": "Read the current assignment and optimistic version. Unassigned Staff has null Cinema and version zero.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "staffId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Assignment"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "StaffAssignments",
+        "x-srs-ids": [
+          "ID-20",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "CTR-02/03/12/16"
+        ],
+        "x-role": "ADMIN",
+        "x-implementation-status": "implemented-g8",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      },
       "put": {
         "operationId": "assignStaffCinema",
         "tags": [
           "StaffAssignments"
         ],
         "summary": "assignStaffCinema",
-        "description": "Admin provisioning assigns one Cinema; expectedVersion=0 for absent assignment. Staff cannot self-assign. Existing sale actor/scope audit unchanged.",
+        "description": "Admin assignment requires the observed audit version. Reassignment preserves original sales.",
         "security": [
           {
             "sessionCookie": [],
@@ -3960,19 +4046,19 @@
           "CTR-02/03/12/16"
         ],
         "x-role": "ADMIN",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g8",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
     },
-    "/api/v1/staff/bookings": {
+    "/api/v1/staff/showtimes/{showtimeId}/counter-seats": {
       "get": {
-        "operationId": "counterBookings",
+        "operationId": "counterSeats",
         "tags": [
           "CounterSales"
         ],
-        "summary": "counterBookings",
-        "description": "Current assigned Cinema only. Read-only payment fulfilment anomalies expose no provider credentials.",
+        "summary": "counterSeats",
+        "description": "Seat availability and server pricing in the Staff Cinema window.",
         "security": [
           {
             "sessionCookie": []
@@ -3983,10 +4069,13 @@
             "$ref": "#/components/parameters/RequestId"
           },
           {
-            "$ref": "#/components/parameters/Cursor"
-          },
-          {
-            "$ref": "#/components/parameters/Limit"
+            "name": "showtimeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -4009,7 +4098,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingPage"
+                  "$ref": "#/components/schemas/CounterSeats"
                 }
               }
             }
@@ -4046,7 +4135,97 @@
           "CTR-01–16"
         ],
         "x-role": "CINEMA_STAFF",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g8",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
+    "/api/v1/staff/bookings": {
+      "get": {
+        "operationId": "counterBookings",
+        "tags": [
+          "CounterSales"
+        ],
+        "summary": "counterBookings",
+        "description": "Current assigned Cinema, 25 rows per page.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterSalesPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "CounterSales",
+        "x-srs-ids": [
+          "ID-20",
+          "ID-17",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "CTR-01–16"
+        ],
+        "x-role": "CINEMA_STAFF",
+        "x-implementation-status": "implemented-g8",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       },
@@ -4056,7 +4235,7 @@
           "CounterSales"
         ],
         "summary": "createCounterHold",
-        "description": "Buyer is separate from Staff, no Customer account. Inclusive Cinema window at server creation time, published Showtime; all seats atomic. Group present; separate Bookings above limit.",
+        "description": "Counter hold for a present group in the inclusive window. Buyer is separate from Staff. All seats acquired atomically.",
         "security": [
           {
             "sessionCookie": [],
@@ -4082,7 +4261,7 @@
           }
         },
         "responses": {
-          "201": {
+          "200": {
             "description": "Success",
             "headers": {
               "X-Request-ID": {
@@ -4101,7 +4280,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Booking"
+                  "$ref": "#/components/schemas/CounterSale"
                 }
               }
             }
@@ -4138,112 +4317,19 @@
           "CTR-01–16"
         ],
         "x-role": "CINEMA_STAFF",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g8",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
     },
-    "/api/v1/staff/bookings/{bookingId}/cash-receipt": {
-      "post": {
-        "operationId": "confirmCounterCash",
-        "tags": [
-          "CounterSales"
-        ],
-        "summary": "confirmCounterCash",
-        "description": "Current assignment and original hold checked; Staff confirms actual server-derived full cash total. Idempotent cash receipt, Booking/seats/Ticket commit together. No synthetic provider event.",
-        "security": [
-          {
-            "sessionCookie": [],
-            "csrfToken": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/RequestId"
-          },
-          {
-            "name": "bookingId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/Idempotency"
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "headers": {
-              "X-Request-ID": {
-                "schema": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              },
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "example": "no-store"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Receipt"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error409"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error503"
-          }
-        },
-        "x-owner": "CounterSales",
-        "x-srs-ids": [
-          "ID-20",
-          "ID-17",
-          "ID-04"
-        ],
-        "x-acceptance-cases": [
-          "CTR-01–16"
-        ],
-        "x-role": "CINEMA_STAFF",
-        "x-implementation-status": "not-implemented",
-        "x-policy-gate": null,
-        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
-      }
-    },
-    "/api/v1/staff/bookings/{bookingId}/ticket": {
+    "/api/v1/staff/bookings/{bookingId}": {
       "get": {
-        "operationId": "counterTicketPrint",
+        "operationId": "readCounterBooking",
         "tags": [
           "CounterSales"
         ],
-        "summary": "counterTicketPrint",
-        "description": "Current Cinema assignment, COUNTER channel and paid Booking required. Print/reprint uses same Ticket/QR and consumes no admissions.",
+        "summary": "readCounterBooking",
+        "description": "Counter Booking in the current Cinema assignment.",
         "security": [
           {
             "sessionCookie": []
@@ -4283,7 +4369,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Ticket"
+                  "$ref": "#/components/schemas/CounterSale"
                 }
               }
             }
@@ -4320,7 +4406,645 @@
           "CTR-01–16"
         ],
         "x-role": "CINEMA_STAFF",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g8",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
+    "/api/v1/staff/bookings/{bookingId}/end": {
+      "post": {
+        "operationId": "endCounterHold",
+        "tags": [
+          "CounterSales"
+        ],
+        "summary": "endCounterHold",
+        "description": "End an unpaid hold without unresolved payment evidence.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "CounterSales",
+        "x-srs-ids": [
+          "ID-20",
+          "ID-17",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "CTR-01–16"
+        ],
+        "x-role": "CINEMA_STAFF",
+        "x-implementation-status": "implemented-g8",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
+    "/api/v1/staff/bookings/{bookingId}/cash-receipt": {
+      "post": {
+        "operationId": "confirmCounterCash",
+        "tags": [
+          "CounterSales"
+        ],
+        "summary": "confirmCounterCash",
+        "description": "Record actual cash received in the assigned Cinema. Cash receipt, financial fact, Booking, seats and Ticket commit together.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterCashReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "CounterSales",
+        "x-srs-ids": [
+          "ID-20",
+          "ID-17",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "CTR-01–16"
+        ],
+        "x-role": "CINEMA_STAFF",
+        "x-implementation-status": "implemented-g8",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
+    "/api/v1/staff/bookings/{bookingId}/ticket": {
+      "get": {
+        "operationId": "counterTicketPrint",
+        "tags": [
+          "CounterSales"
+        ],
+        "summary": "counterTicketPrint",
+        "description": "Print/reprint the same paid Ticket without admitting anyone.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterTicket"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "CounterSales",
+        "x-srs-ids": [
+          "ID-20",
+          "ID-17",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "CTR-01–16"
+        ],
+        "x-role": "CINEMA_STAFF",
+        "x-implementation-status": "implemented-g8",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
+    "/api/v1/staff/bookings/{bookingId}/payment-attempts": {
+      "post": {
+        "operationId": "startCounterTransfer",
+        "tags": [
+          "CounterSales"
+        ],
+        "summary": "startCounterTransfer",
+        "description": "Start or replay the configured bank-transfer Attempt.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attempt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "CounterSales",
+        "x-srs-ids": [
+          "ID-20",
+          "ID-17",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "CTR-01–16"
+        ],
+        "x-role": "CINEMA_STAFF",
+        "x-implementation-status": "implemented-g8",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
+    "/api/v1/staff/bookings/{bookingId}/payment-attempts/latest": {
+      "get": {
+        "operationId": "latestCounterTransfer",
+        "tags": [
+          "CounterSales"
+        ],
+        "summary": "latestCounterTransfer",
+        "description": "Read the latest authorized transfer Attempt.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LatestAttempt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "CounterSales",
+        "x-srs-ids": [
+          "ID-20",
+          "ID-17",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "CTR-01–16"
+        ],
+        "x-role": "CINEMA_STAFF",
+        "x-implementation-status": "implemented-g8",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
+    "/api/v1/staff/bookings/{bookingId}/payment-attempts/refresh": {
+      "post": {
+        "operationId": "refreshCounterTransfer",
+        "tags": [
+          "CounterSales"
+        ],
+        "summary": "refreshCounterTransfer",
+        "description": "Reconcile authoritative evidence for the current Attempt.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LatestAttempt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "CounterSales",
+        "x-srs-ids": [
+          "ID-20",
+          "ID-17",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "CTR-01–16"
+        ],
+        "x-role": "CINEMA_STAFF",
+        "x-implementation-status": "implemented-g8",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
+    "/api/v1/staff/bookings/{bookingId}/admission": {
+      "post": {
+        "operationId": "admitCounterGroup",
+        "tags": [
+          "TicketValidation"
+        ],
+        "summary": "admitCounterGroup",
+        "description": "Confirm the entire paid group separately. Backend derives Showtime, QR and group size from the Booking.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckIn"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "TicketValidation",
+        "x-srs-ids": [
+          "ID-19",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "VAL; see ticket-validation.md",
+          "RAD-01–16",
+          "CTR-13–15"
+        ],
+        "x-role": "CINEMA_STAFF",
+        "x-implementation-status": "implemented-g8",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -7128,14 +7852,14 @@
         "additionalProperties": false,
         "required": [
           "name",
-          "phone"
+          "contact"
         ],
         "properties": {
           "name": {
             "type": "string",
             "minLength": 1
           },
-          "phone": {
+          "contact": {
             "type": "string",
             "minLength": 1
           }
@@ -7539,7 +8263,7 @@
           },
           "expectedVersion": {
             "type": "integer",
-            "format": "int32",
+            "format": "int64",
             "minimum": 0
           }
         }
@@ -7560,15 +8284,228 @@
           },
           "cinemaId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true
           },
           "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "CounterSale": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hold",
+          "buyer",
+          "serverTime"
+        ],
+        "properties": {
+          "hold": {
+            "$ref": "#/components/schemas/HeldBooking"
+          },
+          "buyer": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "contact",
+              "method"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "contact": {
+                "type": "string",
+                "nullable": true
+              },
+              "method": {
+                "type": "string",
+                "enum": [
+                  "CASH",
+                  "BANK_TRANSFER"
+                ]
+              }
+            }
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CounterSalesPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "hasMore"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CounterSale"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CounterSeats": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "showtimeId",
+          "seats",
+          "maxSeats",
+          "price",
+          "currency",
+          "bankTransferAvailable"
+        ],
+        "properties": {
+          "showtimeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seats": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "code",
+                "row",
+                "column",
+                "state"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "row": {
+                  "type": "string"
+                },
+                "column": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "state": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "maxSeats": {
             "type": "integer",
             "format": "int32",
             "minimum": 1,
             "maximum": 2147483647
           },
-          "changedAt": {
+          "price": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,2})?$",
+            "description": "Exact decimal; VND original purchase/report value. No floating point repricing."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "bankTransferAvailable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CounterTicket": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "bookingId",
+          "buyerName",
+          "details",
+          "admittedCount",
+          "qrToken"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "buyerName": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "admittedCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "qrToken": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "CounterCashReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "bookingId",
+          "staffId",
+          "requestId",
+          "amount",
+          "currency",
+          "collectedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "staffId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "collectedAt": {
             "type": "string",
             "format": "date-time"
           }
