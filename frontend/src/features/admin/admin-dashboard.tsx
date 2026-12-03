@@ -763,7 +763,7 @@ export default function AdminDashboard({ user }: { user: SessionUser }) {
 			>
 				<Link
 					to="/admin"
-					className="flex h-20 items-center gap-2.5 px-6 text-[22px] tracking-[-.035em] text-[#f6f8fb] no-underline"
+					className="flex h-20 shrink-0 items-center gap-2.5 px-6 text-[22px] tracking-[-.035em] text-[#f6f8fb] no-underline"
 				>
 					<span className="grid h-7 w-7 place-items-center rounded-lg bg-[#8cd1bb] text-[#153d35]">
 						<Clapperboard size={17} />
@@ -774,97 +774,101 @@ export default function AdminDashboard({ user }: { user: SessionUser }) {
 					</span>
 					<span className="sr-only">Admin dashboard</span>
 				</Link>
-				<p className="px-6 pb-3 pt-6 text-[9px] tracking-[.12em] text-[#647084]">
-					WORKSPACE
-				</p>
-				<nav aria-label="Workspace sections" className="space-y-1 px-3">
-					{[
-						{
-							id: "overview",
-							label: "Overview",
-							to: "/admin",
-							icon: LayoutDashboard,
-						},
-						{
-							id: "movies",
-							label: "Movie",
-							to: "/admin/movies",
-							icon: Clapperboard,
-						},
-						{ id: "users", label: "User", to: "/admin/users", icon: Users },
-						{
-							id: "bookings",
-							label: "Booking",
-							to: "/admin/bookings",
-							icon: Ticket,
-						},
-						{ id: "reports", label: "Reports", to: "/admin/reports", icon: TrendingUp },
-                        { id: "refunds", label: "Refund requests", to: "/admin/refunds", icon: Ticket },
-						{ id: "settings", label: "Settings", to: "/admin/settings", icon: Settings },
-						{ id: "venues", label: "Venues", to: "/admin/venues", icon: LayoutDashboard },
-						{ id: "showtimes", label: "Showtimes", to: "/admin/showtimes", icon: CalendarDays },
-					].map((item) => (
-						<Link
-							key={item.id}
-							to={item.to}
-							aria-current={active === item.id ? "page" : undefined}
-							onClick={() => setMobileMenu(false)}
-							onPointerEnter={() => item.id !== "refunds" && store.prefetch(item.id)}
-							onFocus={() => item.id !== "refunds" && store.prefetch(item.id)}
-							className={`flex items-center gap-3 rounded-md px-3 py-3 text-xs no-underline transition-colors ${active === item.id ? "bg-[#1d3c37] text-[#dff5ed]" : "text-[#8a94a5] hover:bg-[#1a2431] hover:text-white"}`}
-						>
-							<item.icon size={17} />
-							{item.label}
-						</Link>
-					))}
-				</nav>
-				<p className="px-6 pb-3 pt-9 text-[9px] tracking-[.12em] text-[#647084]">
-					PLATFORM
-				</p>
-				<Link
-					to="/"
-					className="mx-3 flex items-center gap-3 rounded-md px-3 py-3 text-xs text-[#8a94a5] no-underline hover:bg-[#1a2431] hover:text-white"
-				>
-					<ArrowLeft size={17} />
-					Back to cinema
-				</Link>
-				<div className="mt-auto p-3">
-					<div className="rounded-lg border border-solid border-[#263241] bg-[#1b2430] p-3">
-						<div className="flex items-center gap-2 text-[10px] text-[#dce7e4]">
-							<ShieldCheck size={14} className="text-[#8cd1bb]" />
-							Admin access
-						</div>
-						<p className="pt-2 text-[10px] leading-4 text-[#8491a3]">
-							Your workspace is protected
-							<br />
-							by your account permissions.
-						</p>
-					</div>
-				</div>
-				<div className="flex items-center gap-2.5 border-0 border-t border-solid border-[#25303e] px-4 py-4">
-					<span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#d9cbb7] text-[11px] text-[#413a31]">
-						{initials}
-					</span>
-					<div className="min-w-0 flex-1">
-						<p className="truncate text-[11px] text-[#e3e7ed]">
-							{user.fullName}
-						</p>
-						<p className="pt-1 text-[10px]">Administrator</p>
-					</div>
-					<button
-						aria-label="Sign out"
-						disabled={loggingOut}
-						onClick={logout}
-						className="border-0 bg-transparent p-1 text-[#8a94a5] hover:text-white disabled:opacity-40"
-					>
-						<LogOut size={15} />
-					</button>
-				</div>
-				{logoutError && (
-					<p role="alert" className="px-4 pb-4 text-[11px] text-[#f2b6aa]">
-						{logoutError}
+				<div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [color-scheme:dark] [&>*]:shrink-0">
+					<p className="px-6 pb-3 pt-6 text-[9px] tracking-[.12em] text-[#647084]">
+						WORKSPACE
 					</p>
-				)}
+					<nav aria-label="Workspace sections" className="space-y-1 px-3">
+						{[
+							{
+								id: "overview",
+								label: "Overview",
+								to: "/admin",
+								icon: LayoutDashboard,
+							},
+							{
+								id: "movies",
+								label: "Movie",
+								to: "/admin/movies",
+								icon: Clapperboard,
+							},
+							{ id: "users", label: "User", to: "/admin/users", icon: Users },
+							{
+								id: "bookings",
+								label: "Booking",
+								to: "/admin/bookings",
+								icon: Ticket,
+							},
+							{ id: "reports", label: "Reports", to: "/admin/reports", icon: TrendingUp },
+	                        { id: "refunds", label: "Refund requests", to: "/admin/refunds", icon: Ticket },
+							{ id: "settings", label: "Settings", to: "/admin/settings", icon: Settings },
+							{ id: "venues", label: "Venues", to: "/admin/venues", icon: LayoutDashboard },
+							{ id: "showtimes", label: "Showtimes", to: "/admin/showtimes", icon: CalendarDays },
+						].map((item) => (
+							<Link
+								key={item.id}
+								to={item.to}
+								aria-current={active === item.id ? "page" : undefined}
+								onClick={() => setMobileMenu(false)}
+								onPointerEnter={() => item.id !== "refunds" && store.prefetch(item.id)}
+								onFocus={() => item.id !== "refunds" && store.prefetch(item.id)}
+								className={`flex items-center gap-3 rounded-md px-3 py-3 text-xs no-underline transition-colors ${active === item.id ? "bg-[#1d3c37] text-[#dff5ed]" : "text-[#8a94a5] hover:bg-[#1a2431] hover:text-white"}`}
+							>
+								<item.icon size={17} />
+								{item.label}
+							</Link>
+						))}
+					</nav>
+					<p className="px-6 pb-3 pt-9 text-[9px] tracking-[.12em] text-[#647084]">
+						PLATFORM
+					</p>
+					<Link
+						to="/"
+						className="mx-3 flex items-center gap-3 rounded-md px-3 py-3 text-xs text-[#8a94a5] no-underline hover:bg-[#1a2431] hover:text-white"
+					>
+						<ArrowLeft size={17} />
+						Back to cinema
+					</Link>
+					<div className="mt-auto p-3">
+						<div className="rounded-lg border border-solid border-[#263241] bg-[#1b2430] p-3">
+							<div className="flex items-center gap-2 text-[10px] text-[#dce7e4]">
+								<ShieldCheck size={14} className="text-[#8cd1bb]" />
+								Admin access
+							</div>
+							<p className="pt-2 text-[10px] leading-4 text-[#8491a3]">
+								Your workspace is protected
+								<br />
+								by your account permissions.
+							</p>
+						</div>
+					</div>
+				</div>
+				<div className="shrink-0 border-0 border-t border-solid border-[#25303e] pb-[env(safe-area-inset-bottom)]">
+					<div className="flex items-center gap-2.5 px-4 py-2">
+						<span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#d9cbb7] text-[11px] text-[#413a31]">
+							{initials}
+						</span>
+						<div className="min-w-0 flex-1">
+							<p className="truncate text-[11px] text-[#e3e7ed]">
+								{user.fullName}
+							</p>
+							<p className="pt-1 text-[10px]">Administrator</p>
+						</div>
+						<button
+							aria-label="Sign out"
+							disabled={loggingOut}
+							onClick={logout}
+							className="grid size-11 shrink-0 place-items-center rounded-lg border-0 bg-transparent text-[#8a94a5] hover:text-white disabled:opacity-40"
+						>
+							<LogOut size={15} />
+						</button>
+					</div>
+					{logoutError && (
+						<p role="alert" className="px-4 pb-4 text-[11px] text-[#f2b6aa]">
+							{logoutError}
+						</p>
+					)}
+				</div>
 			</aside>
 			<div className="flex min-w-0 flex-1 flex-col">
 				<header className="flex min-h-16 shrink-0 items-center justify-between gap-4 border-0 border-b border-solid border-[#e6e9ef] bg-white px-5 md:px-7">

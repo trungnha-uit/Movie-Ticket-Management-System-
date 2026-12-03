@@ -82,6 +82,13 @@ export class AdminDataStore {
 		this.userPages.forEach(resource => resource.update(data => ({ ...data,
 			items: data.items.map(user => user.id === id ? { ...user, status } : user) })));
 	}
+	staffCreated() {
+		this.userPages.forEach(resource => {
+			resource.clear();
+			if (resource.observed) void resource.load(true);
+		});
+		this.reports.forEach(resource => resource.clear());
+	}
 	movieCreated() {
 		this.moviePages.forEach(resource => resource.clear());
 		this.reports.forEach(resource => resource.clear());

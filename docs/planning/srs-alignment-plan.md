@@ -266,6 +266,9 @@ and [verification](../../tests/traceability/g9-customer-refunds.md).
 
 Nghiệm thu: không hoàn người khác/đã dùng/quá hạn; test chính xác cutoff sau khi chốt biên; một ghế không partial; overlapping requests không reserve quá tiền/ghế; refund/check-in race không vừa nhận người vừa hoàn quyền đó; reject khôi phục quyền đúng; callback lặp không hoàn/release hai lần. Kiểm tra full và nhiều partial tuần tự, lỗi provider và Admin thao tác đồng thời.
 
+Sau G8, chủ dự án cho phép Admin tạo tài khoản Staff từ Users theo ID-04. Quyền
+gán Cinema tiếp tục dùng luồng G8. Xem [ADR 0022](../adr/0022-admin-staff-provisioning.md).
+
 ### G10 — Báo cáo doanh thu/lợi nhuận và xuất Excel — P1
 
 Phụ thuộc: nguồn thu G6/G8, refund G9 và admission G7 cho top phim. D07/D08 đã chốt tại ADR 0014/0015. Chỉ đồng bộ tài liệu; G10 chưa triển khai, RPS-01–12 và REP-01–20 còn Not Run. Không dùng SUM CONFIRMED làm thay thế nguồn thu/hoàn; không dùng số ghế bán làm số người thực vào.

@@ -3,10 +3,10 @@ import {AdminAccessError,AdminRequestError,getAdminMovies,type AdminMovie,type A
 import {getVenues,type VenueSnapshot} from "../../api/venue-api";
 import {getAdminShowtimes,saveShowtime,removeShowtime,vietnamInput,vietnamTime,type Showtime} from "../../api/showtimes-api";
 import {useAdminDataStore} from "./admin-data";
+import {adminPrimaryAction} from "./admin-action-styles";
 
 const input="mt-1 box-border w-full rounded-lg border border-solid border-[#dce3e9] bg-white p-3 text-sm";
 const button="rounded-lg border border-solid border-[#dce3e9] bg-white px-4 py-2 text-sm disabled:opacity-40";
-const primary=button+" bg-[#148477] text-white";
 const empty={movieId:"",locationId:"",cinemaId:"",hallId:"",start:"",price:"",status:"DRAFT"};
 function Field({label,children}:{label:string;children:ReactNode}){return <label className="block text-xs font-semibold">{label}{children}</label>;}
 
@@ -72,7 +72,7 @@ export default function AdminShowtimes(){
      <Field label="Publication"><select id="showtime-status" className={input} value={form.status} onChange={e=>setForm({...form,status:e.target.value})}><option value="DRAFT">DRAFT</option><option value="PUBLISHED">PUBLISHED</option>{editing?.status==="REMOVED"&&<option value="REMOVED">REMOVED</option>}</select></Field>
     </fieldset>
     {editing&&<p className="mt-3 text-xs">Captured buffer: {editing.capturedBufferMinutes} minutes (settings version {editing.settingsVersion}); retained on edit.</p>}
-    <div className="mt-4 flex gap-3"><button type="submit" className={primary} disabled={saving||!venues}>{saving?"Saving...":editing?"Save Showtime":"Create Showtime"}</button>{editing&&<button type="button" className={button} disabled={saving} onClick={reset}>Cancel edit</button>}</div>
+    <div className="mt-4 flex gap-3"><button type="submit" className={adminPrimaryAction} disabled={saving||!venues}>{saving?"Saving...":editing?"Save Showtime":"Create Showtime"}</button>{editing&&<button type="button" className={button} disabled={saving} onClick={reset}>Cancel edit</button>}</div>
    </form>
   </section>
   {removing&&<section role="alertdialog" aria-label="Remove Showtime" className="rounded-xl border border-solid border-amber-300 bg-amber-50 p-5"><p>Remove {removing.movieTitle} at {vietnamTime(removing.startsAt)}? Its history and Hall layout lock remain.</p><button className={button} disabled={saving} onClick={()=>void mutate(()=>removeShowtime(removing))}>Confirm remove</button><button className={button} disabled={saving} onClick={()=>setRemoving(null)}>Cancel remove</button></section>}

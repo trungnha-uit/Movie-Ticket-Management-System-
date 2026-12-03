@@ -138,6 +138,46 @@ class G6IntegrationTests {
     }
     UUID customer(String name){return jdbc.queryForObject("insert into movie_app.users(email,password_hash,full_name,role,status,email_verified_at) values(?,'synthetic-hash',?,'CUSTOMER','ACTIVE',now()) returning id",UUID.class,name+"@example.test",name);}
     UUID hold(){return holds.confirm(actor,UUID.randomUUID(),new SeatHolds.Selection(showtime,seats)).id();}
+
+    @Test void adminProvisionsOneStaffAccountWithPasswordLoginAndNoCinema() throws Exception {
+        UUID admin = actor("provisioner", "ADMIN");
+        var gate = new CyclicBarrier(2);
+        String route = "/api/v1/admin/users/staff";
+        String password = "StaffExample42";
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var attempts = new ArrayList<Future<org.springframework.test.web.servlet.MvcResult>>();
+            for (String email : List.of("NewStaff@Example.test", "newstaff@example.test")) {
+                attempts.add(executor.submit(() -> {
+                    var auth = principal(admin, "ADMIN");
+                    gate.await(10, TimeUnit.SECONDS);
+                    return mvc.perform(post(route).with(auth).with(csrf()).contentType("application/json")
+                        .content(JSON.writeValueAsString(Map.of("fullName", " New Staff ", "email", email,
+                            "password", password, "role", "ADMIN")))).andReturn();
+                }));
+            }
+            var first = attempts.get(0).get(20, TimeUnit.SECONDS);
+            var second = attempts.get(1).get(20, TimeUnit.SECONDS);
+            assertEquals(List.of(201, 409), java.util.stream.Stream.of(first, second)
+                .map(result -> result.getResponse().getStatus()).sorted().toList());
+            var created = body(first.getResponse().getStatus() == 201 ? first : second);
+            assertEquals("CINEMA_STAFF", created.path("role").asText());
+            assertEquals("ACTIVE", created.path("status").asText());
+            assertEquals("newstaff@example.test", created.path("email").asText());
+            assertEquals("New Staff", created.path("fullName").asText());
+            assertFalse(created.path("emailVerified").asBoolean());
+            assertFalse(created.has("password"));
+            assertFalse(created.has("passwordHash"));
+            UUID staffId = UUID.fromString(created.path("id").asText());
+            var hash = jdbc.queryForObject("select password_hash from movie_app.users where id=?", String.class, staffId);
+            assertTrue(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().matches(password, hash));
+            assertEquals(0, jdbc.queryForObject("select count(*) from movie_app.staff_cinema_assignments where staff_id=?", Integer.class, staffId));
+        }
+        var login = body(mvc.perform(post("/api/v1/identity/login").with(csrf()).contentType("application/json")
+            .content(JSON.writeValueAsString(Map.of("email", "newstaff@example.test", "password", password))))
+            .andExpect(status().isOk()).andReturn());
+        assertEquals("CINEMA_STAFF", login.path("user").path("role").asText());
+    }
+
     PaymentProvider.Evidence evidence(PaymentOperations.Attempt a,String status){
         return new PaymentProvider.Evidence("event:"+status,a.id(),a.bookingId(),a.id().toString(),status.equals("SUCCESS")?"capture:"+a.id():null,a.providerAmount(),a.providerCurrency(),a.environment(),status,status.equals("SUCCESS")?java.time.Instant.now():null);
     }

@@ -1,4 +1,6 @@
 import AdminStaffAssignment from "./admin-staff-assignment";
+import AddStaff from "./add-staff";
+import { adminPrimaryAction } from "./admin-action-styles";
 import { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { Search } from "lucide-react";
@@ -202,7 +204,7 @@ function UpdateUser({
 					</button>
 					<button
 						type="submit"
-						className={`${button} bg-[#137f73] text-white`}
+						className={adminPrimaryAction}
 						disabled={saving || status === user.status}
 					>
 						{saving ? "Saving…" : "Save changes"}
@@ -430,15 +432,35 @@ function BookingsTable({
 
 export function AdminUsersPanel() {
 	const { user } = useOutletContext<{ user: SessionUser }>();
+	const store = useAdminDataStore();
 	const [page, setPage] = useState(0);
 	const [query, setQuery] = useState("");
 	const [search, setSearch] = useState("");
+	const [addingStaff, setAddingStaff] = useState(false);
+	const [createdStaff, setCreatedStaff] = useState<AdminUser>();
 	return (
 		<>
-			<h1 className="text-2xl font-semibold">User management</h1>
-			<p className="pt-2 pb-6 text-sm text-[#7c8799]">
-				Manage account access and status.
-			</p>
+			<div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+				<div>
+					<h1 className="text-2xl font-semibold">User management</h1>
+					<p className="pt-2 text-sm text-[#566178]">Manage staff and account access.</p>
+				</div>
+				<button type="button" className={adminPrimaryAction} onClick={() => {
+					setCreatedStaff(undefined);
+					setAddingStaff(true);
+				}}>Add Staff</button>
+			</div>
+			{createdStaff && <p role="status" className="mb-4! rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+				{createdStaff.fullName} was added. Use Assign Cinema to grant access to a cinema.
+			</p>}
+			{addingStaff && <AddStaff close={() => setAddingStaff(false)} denied={store.deny} created={staff => {
+				store.staffCreated();
+				setPage(0);
+				setQuery(staff.email);
+				setSearch(staff.email);
+				setCreatedStaff(staff);
+				setAddingStaff(false);
+			}} />}
 			<form
 				className="mb-5 flex max-w-lg gap-2"
 				onSubmit={(event) => {

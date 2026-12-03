@@ -35,6 +35,16 @@ fixture('G1 Admin settings (mock API)').page(base).beforeEach(() => {
   unavailable = false; writes.clear();
 });
 
+test.requestHooks(session(), extras, api)('Primary Save settings label stays readable on hover', async t => {
+  await t.navigateTo(base + '/admin/settings')
+    .expect(save.visible).ok()
+    .expect(save.getStyleProperty('color')).eql('rgb(255, 255, 255)')
+    .expect(save.getStyleProperty('background-color')).eql('rgb(17, 118, 108)')
+    .hover(save)
+    .expect(save.getStyleProperty('color')).eql('rgb(255, 255, 255)')
+    .expect(save.getStyleProperty('background-color')).match(/^rgb\((17, 118, 108|16, 110, 100)\)$/);
+});
+
 test.requestHooks(session(), extras, api, writes)('Direct load shows four settings and saves with CSRF and expected version', async t => {
   await t.navigateTo(base + '/admin/settings').expect(field('refundMinutes').value).eql('180')
     .expect(field('maxSeats').value).eql('10').expect(field('holdMinutes').value).eql('10').expect(field('bufferMinutes').value).eql('15');

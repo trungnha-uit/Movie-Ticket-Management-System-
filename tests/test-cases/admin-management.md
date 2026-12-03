@@ -21,6 +21,8 @@ assertion is not evidence that refund handling has been implemented.
 | ADM-M09 | Authorized Admin preloads default sections only; a cached User list renders while a simulated 2.5-second refresh is pending; prefetch and the visible reader share in-flight requests | Frontend store + TestCafe |
 | ADM-M10 | Late reads cannot undo successful status changes; page/search keys are isolated; leaving Admin and 401/403 clear cached data, and another Admin visit starts with an empty store | Frontend store + TestCafe |
 | ADM-M11 | A transient background refresh failure retains the last successful result with an explicit retry notice; retry can replace it with fresh data | Frontend store |
+| ADM-M12 | Only a signed-in Admin with CSRF can create Staff. Two concurrent submissions of the same email create one active Staff account, even when the request supplies an Admin role. Staff can sign in and receives no Cinema assignment until authorized separately. | Security + PostgreSQL/MockMvc |
+| ADM-M13 | Add Staff retains inputs after an email conflict, refreshes the list after success and shows Assign Cinema for the new account. | TestCafe |
 
 Apply V2 only to the dedicated integration database when running automated checks.
 No test should update accounts or send email against the deployed project database.

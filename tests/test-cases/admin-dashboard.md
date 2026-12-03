@@ -25,7 +25,7 @@ tests remain unchanged and cannot establish compliance with that target.
 | ADM-05 | ID-04 | ADMIN can read the uncached report; default period is 30 days; unsupported periods are rejected | Spring MVC security |
 | ADM-06 | ID-04 | Report handles Vietnam midnight/month boundary and compares the immediately preceding equal-length period | Unit |
 | ADM-07 | ID-04 | Confirmed purchased seats aggregate across Showtimes of the same Movie; recent status/currency are preserved | Unit |
-| ADM-08 | ID-04 | Daily/Weekly selection, recent booking search, period request and mobile navigation work | TestCafe |
+| ADM-08 | ID-04 | Daily/Weekly selection, recent booking search, period request and mobile navigation work. On short desktop and mobile viewports, the sidebar scrolls to Showtimes, Sign out remains reachable and a successful sign-out opens login. | TestCafe |
 | ADM-09 | ID-04 | API 401/403 does not display report content; API unavailable offers working retry without sample data | TestCafe |
 | ADM-10 | ID-04 | Empty database returns empty series/rankings, zero totals and clear empty states | Unit + TestCafe |
 

@@ -32,6 +32,7 @@ class AdminManagementSecurityTests {
     @Autowired MockMvc mvc;
     @MockitoBean AdminAccounts accounts;
     @MockitoBean AdminAccountStatus statuses;
+    @MockitoBean StaffProvisioning staff;
     @MockitoBean AdminBookings bookings;
     @MockitoBean IdentityService identity;
     @MockitoBean GoogleOidcUserService google;
@@ -45,7 +46,9 @@ class AdminManagementSecurityTests {
             mvc.perform(get("/api/v1/admin/" + path).with(user("actor").roles(role))).andExpect(status().isForbidden());
         mvc.perform(post("/api/v1/admin/users/" + UUID.randomUUID() + "/status").with(user("actor").roles(role)).with(csrf())
             .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"SUSPENSE\"}")).andExpect(status().isForbidden());
-        verifyNoInteractions(accounts, bookings, statuses);
+        mvc.perform(post("/api/v1/admin/users/staff").with(user("actor").roles(role)).with(csrf())
+            .contentType(MediaType.APPLICATION_JSON).content(staffInput())).andExpect(status().isForbidden());
+        verifyNoInteractions(accounts, bookings, statuses, staff);
     }
     @Test @WithMockUser(roles = "ADMIN") void adminReadsUncachedBoundedPages() throws Exception {
         mvc.perform(get("/api/v1/admin/users?page=2&size=25&q=Alex")).andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"));
@@ -58,6 +61,19 @@ class AdminManagementSecurityTests {
         mvc.perform(post("/api/v1/admin/users/" + UUID.randomUUID() + "/status").contentType(MediaType.APPLICATION_JSON)
             .content("{\"status\":\"SUSPENSE\"}")).andExpect(status().isForbidden());
         verifyNoInteractions(statuses);
+    }
+    @Test void staffCreationRequiresAnAdminSessionAndCsrf() throws Exception {
+        mvc.perform(post("/api/v1/admin/users/staff").with(csrf())
+            .contentType(MediaType.APPLICATION_JSON).content(staffInput())).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/admin/users/staff").with(user("admin").roles("ADMIN"))
+            .contentType(MediaType.APPLICATION_JSON).content(staffInput())).andExpect(status().isForbidden());
+        verifyNoInteractions(staff);
+    }
+
+    private static String staffInput() {
+        return """
+            {"fullName":"New Staff","email":"staff@example.test","password":"Example123"}
+            """;
     }
     @Test void statusUpdateUsesAuthenticatedActorAndOldSessionsAreRejected() throws Exception {
         UUID actor = UUID.randomUUID(), target = UUID.randomUUID();

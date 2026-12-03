@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AdminAccessError } from "../../api/admin-api";
 import { changeBookingSettings, getBookingSettings, SettingsConflictError, type BookingSettings, type SettingsValues } from "../../api/booking-settings-api";
 import { useAdminDataStore } from "./admin-data";
+import { adminPrimaryAction } from "./admin-action-styles";
 
 const fields = [
 	["maxSeats", "Maximum seats per booking", "seats"],
@@ -49,7 +50,7 @@ function SettingsForm({ current, saved, reload }: { current: BookingSettings; sa
 			{current.changedBy ? `Saved by ${current.changedBy}` : "Initial system policy"}</p>
 		{error && <p role="alert" className="text-sm text-[#b23f31]">{error}</p>}
 		<div className="flex flex-wrap gap-3">
-			<button type="submit" disabled={saving || conflict} className={`${button} bg-[#137f73] text-white`}>{saving ? "Saving…" : "Save settings"}</button>
+			<button type="submit" disabled={saving || conflict} className={adminPrimaryAction}>{saving ? "Saving…" : "Save settings"}</button>
 			<button type="button" disabled={saving} className={button} onClick={reload}>Reload current settings</button>
 		</div>
 	</form>;

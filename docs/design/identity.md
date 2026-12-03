@@ -16,6 +16,30 @@ and `password_reset_tokens` tables. No schema migration is applied by startup.
 Profile name/phone read/update endpoints are described in [Customer account](customer-account.md).
 Verified email-change endpoints are implemented by G2; see [email change](email-change.md).
 
+## Provisioned Admin and Cinema Staff accounts
+
+Admin can open **Users → Add Staff** and enter the staff member's name, email
+and initial password. Identity creates an active `CINEMA_STAFF` account with
+no Cinema assignment. Admin then uses **Assign Cinema** on the new row. See
+[ADR 0022](../adr/0022-admin-staff-provisioning.md).
+
+For operator provisioning, an operator with access to the application database can create a fresh account in
+`movie_app.users`. Generate a BCrypt hash locally with Spring Security's
+`BCryptPasswordEncoder` and pass only the hash to the database. Use the
+account holder's own email address and deliver the password privately.
+
+```sql
+INSERT INTO movie_app.users (email, full_name, password_hash, role, status)
+VALUES ('staff@example.com', 'Example Staff', '<bcrypt-hash>', 'CINEMA_STAFF', 'ACTIVE');
+```
+
+Replace the sample email, name and hash. Use `ADMIN` instead of `CINEMA_STAFF`
+when provisioning an Admin. Leave `email_verified_at` unset unless there is
+separate verification evidence. Both roles sign in with email and password at
+`/login`. For Staff, an Admin then opens `/admin/users`, selects **Assign
+Cinema** on the Staff row and saves the assignment. See
+[counter sales](g8-counter-sales.md).
+
 ## Google activation and linking
 
 Spring Security validates Google's OIDC signature, issuer, audience, expiration,

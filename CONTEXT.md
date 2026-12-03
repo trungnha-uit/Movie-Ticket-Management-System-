@@ -92,6 +92,11 @@ _Avoid_: provider webhook, bank-transfer confirmation
 The single Cinema assigned to a Staff member by Admin, defining that Staff member's counter-sale and counter-Ticket printing scope.
 _Avoid_: browser-selected Cinema, Customer ownership
 
+**Staff provisioning**:
+An Admin creates an active Cinema Staff account with an initial password.
+The Staff member receives Cinema-specific access through a separate assignment.
+_Avoid_: public registration, role promotion
+
 **Operating cost input**:
 A documented cost amount recorded for a Cinema and reporting period as an input to the profit report.
 _Avoid_: payroll calculation, inventory management

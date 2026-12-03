@@ -20,6 +20,10 @@ sidebar or checking the session again. Pagination fetches the next data page ins
 that layout. Direct URLs and Back/Forward work. Legacy `?tab=users|bookings` URLs
 redirect to the matching child route.
 
+The sidebar scrolls its navigation and access card within the workspace height.
+The account footer and Sign out stay visible on desktop and in the mobile menu
+while users scroll through the links.
+
 ## Background data loading
 
 After Identity confirms ADMIN access, the shared layout owns an in-memory data
@@ -49,6 +53,15 @@ a backend cold start can still require waiting. This change does not reduce quer
 execution time or replace server authorization.
 
 ## Account and Booking management
+
+**Add Staff** in Users calls `POST /api/v1/admin/users/staff` with the name,
+email and initial password. The Admin and CSRF checks run on the server.
+Success returns 201 and refreshes the list around the new account so the Admin
+can use **Assign Cinema**. Reusing an email returns 409. See
+[Staff provisioning](../adr/0022-admin-staff-provisioning.md).
+
+The primary form actions in Users, Settings, Showtimes and Venues share one
+Admin button style with explicit foreground, background, hover and focus colors.
 
 - `GET /api/v1/admin/users?page=0&size=25&q=` returns accounts across all roles,
   including inactive accounts. Search matches name/email on the server. The response

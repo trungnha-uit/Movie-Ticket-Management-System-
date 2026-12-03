@@ -1,5 +1,13 @@
 # Traceability
 
+Admin Staff provisioning (ADM-M12/13, ADR 0022) maps to
+`AdminManagementSecurityTests`, the Staff provisioning case in
+`G6IntegrationTests` on isolated PostgreSQL, and the `admin-dashboard`
+TestCafe workflow. On 2026-12-03, 8 backend cases and all 18 Admin browser
+cases passed. The browser test covers the conflict and success UI with a
+mock API. The native test covers concurrent duplicate submission, the fixed
+Staff role, the password hash, login and a missing Cinema assignment.
+
 [G10 reporting, Excel and actual admissions verification](g10-reporting.md).
 
 [G9 Customer refunds and settlement verification](g9-customer-refunds.md).

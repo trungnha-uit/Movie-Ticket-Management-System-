@@ -79,6 +79,7 @@ G2 implementation and ECH-01–12 execution remain pending.
 
 Admins:
 - Use seeded/provisioned Admin accounts; public registration does not create Admin accounts.
+- Owner decision (2026-12-03): Admin may provision a new Cinema Staff account from Users. The backend assigns the `CINEMA_STAFF` role and the existing Cinema assignment is a separate action. See [ADR 0022](../adr/0022-admin-staff-provisioning.md).
 - Owner decision (2026-11-17, D04) supersedes the 2026-10-25 reset exception: Admin cannot use Forgot password, even when ACTIVE with a verified email. Cinema Staff are also ineligible; Customer recovery rules remain separate from Admin/Staff provisioning.
 - Owner decision (2026-10-24): Admin can list accounts and change an existing verified account between `ACTIVE` and `SUSPENSE`. `SUSPENSE` blocks password and Google login and invalidates existing sessions on their next request. Status updates must not bypass Customer email verification or change the acting Admin's own status.
 - Admin can browse all Bookings across dates and states. Owner decision (2026-11-16, D02) replaces the 2026-10-24 deferral for Customer-requested refunds: Admin can review, approve or reject eligible requests under section 15. Refund/cancellation email notifications remain deferred. Application and database implementation remains G9.
