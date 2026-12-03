@@ -1,16 +1,17 @@
+import ReportExport from "./report-export";
 import { CloseMonth, SnapshotList } from "./report-close";
 import ProfitReport from "./profit-report";
 import { reportPanel, reportAction, reportField, reportMoney, reportTime } from "./report-styles";
 import { useEffect, useState, type FormEvent } from "react";
 import { useAdminDataStore } from "./admin-data";
 import { AdminAccessError } from "../../api/admin-api";
-import { readReport, type ReportOptions, type Revenue } from "../../api/reports-api";
+import { readReport, readVersionedReport, type ReportOptions, type ReportVersion, type Revenue } from "../../api/reports-api";
 
 const methods: Record<string, string> = { ALL: "All methods", CASH: "Cash", BANK_TRANSFER: "Bank transfer", CARD: "Card" };
 
 function RevenueReport({ options }: { options: ReportOptions }) {
 	const store = useAdminDataStore();
-	const [report, setReport] = useState<Revenue>();
+	const [report, setReport] = useState<Revenue & ReportVersion>();
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const cinemaName = (id: string) => options.cinemas.find(item => item.id === id)?.name ?? id;
@@ -24,7 +25,7 @@ function RevenueReport({ options }: { options: ReportOptions }) {
 		setBusy(true);
 		setError("");
 		setReport(undefined);
-		try { setReport(await readReport<Revenue>("/revenue?" + filters)); }
+		try { setReport(await readVersionedReport<Revenue>("/revenue?" + filters)); }
 		catch (failure) {
 			if (failure instanceof AdminAccessError) store.deny(failure);
 			else setError(failure instanceof Error ? failure.message : "The report could not be loaded.");
@@ -43,7 +44,7 @@ function RevenueReport({ options }: { options: ReportOptions }) {
 		const { from, through, cinemaId, method } = result.filters;
 		const filters = new URLSearchParams({ from, through, method });
 		if (cinemaId) filters.set("cinemaId", cinemaId);
-		setReport(await readReport<Revenue>("/revenue?" + filters));
+		setReport(await readVersionedReport<Revenue>("/revenue?" + filters));
 	}
 	return <section aria-labelledby="revenue-title" className="space-y-4">
 		<div className={reportPanel}>
@@ -65,6 +66,7 @@ function RevenueReport({ options }: { options: ReportOptions }) {
 		{error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 		{report && <div className={reportPanel}>
 			<p className="mt-0 text-sm">{report.filters.from} – {report.filters.through} · {report.filters.cinemaId ? cinemaName(report.filters.cinemaId) : "All Cinemas"} · {methods[report.filters.method]}</p>
+			<ReportExport key={report.id} view={report} />
 			{report.snapshots.length > 0 && <SnapshotList snapshots={report.snapshots} cinemaName={cinemaName} />}
 			{canClose && report.filters.cinemaId && <CloseMonth key={reportMonth + report.filters.cinemaId}
 				kind="BM22" month={reportMonth} cinemaId={report.filters.cinemaId} onClose={() => refreshRevenue(report)} />}

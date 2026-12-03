@@ -24,3 +24,14 @@ Reads preserve each closed scope and list its saved version, actor and cutoff.
 Late evidence retains its original dates and is posted once on the first day of
 the next open month. V17 and [ADR 0021](../adr/0021-reporting-runtime-snapshots.md)
 document the source-write and close serialization.
+
+Revenue and profit reads materialize a versioned view with its own ID and
+database cutoff. Excel uses that exact payload, including its filters, snapshot
+IDs and evidence. The server retains up to 32 views per instance for 15 minutes,
+scoped to the Admin account. An expired or evicted view prompts the Admin to
+run the report again. Saved monthly snapshots remain in PostgreSQL.
+
+The workbook contains the summary, recognition sources, closed versions and,
+for BM23, external input history. Source references and Cinema names are typed
+as text cells. Financial values that exceed Excel's exact numeric precision are
+preserved as text.

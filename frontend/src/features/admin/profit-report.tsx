@@ -1,7 +1,8 @@
+import ReportExport from "./report-export";
 import { CloseMonth, SnapshotList } from "./report-close";
 import { useState, type FormEvent } from "react";
 import { AdminAccessError, mutateAdmin } from "../../api/admin-api";
-import { readReport, reportsPath, type Allocation, type ReportOptions, type ReportSnapshot } from "../../api/reports-api";
+import { readReport, readVersionedReport, reportsPath, type Allocation, type ReportOptions, type ReportSnapshot, type ReportVersion } from "../../api/reports-api";
 import { useAdminDataStore } from "./admin-data";
 import { reportAction, reportField, reportMoney, reportPanel, reportTime } from "./report-styles";
 
@@ -19,7 +20,7 @@ type Profit = { cinemaId: string | null; month: string; totals: Record<string, n
 
 export default function ProfitReport({ options }: { options: ReportOptions }) {
 	const store = useAdminDataStore();
-	const [report, setReport] = useState<Profit>();
+	const [report, setReport] = useState<Profit & ReportVersion>();
 	const [editable, setEditable] = useState<Input[]>([]);
 	const [edit, setEdit] = useState<Input>();
 	const [editorVersion, setEditorVersion] = useState(0);
@@ -36,7 +37,7 @@ export default function ProfitReport({ options }: { options: ReportOptions }) {
 	}
 	const cinemaName = (id: string) => options.cinemas.find(item => item.id === id)?.name ?? id;
 	async function load(filters: URLSearchParams) {
-		const result = await readReport<Profit>("/profit?" + filters);
+		const result = await readVersionedReport<Profit>("/profit?" + filters);
 		setEditable(result.cinemaId
 			? await readReport<Input[]>("/profit/inputs?" + filters)
 			: []);
@@ -99,6 +100,7 @@ export default function ProfitReport({ options }: { options: ReportOptions }) {
 		{report && <>
 			<article className={reportPanel}>
 				<h3 className="mt-0">{options.cinemas.find(item => item.id === report.cinemaId)?.name ?? "All Cinemas"} · {report.month}</h3>
+				<ReportExport key={report.id} view={report} />
 				{report.snapshots.length > 0 && <SnapshotList snapshots={report.snapshots} cinemaName={cinemaName} />}
 				{report.cinemaId && !report.snapshots.length && <CloseMonth kind="BM23" month={report.month} cinemaId={report.cinemaId}
 					disabled={busy || report.missing.length > 0} onClose={() => load(new URLSearchParams({ cinemaId: report.cinemaId ?? "", month: report.month }))} />}

@@ -594,56 +594,6 @@ function TopMovies({ data }: { data: AdminOverview }) {
 	);
 }
 
-function exportReport(data: AdminOverview) {
-	// Prefix spreadsheet formulas; quote every field, including user-controlled titles and names.
-	const cell = (value: string | number) =>
-		`"${String(value)
-			.replace(/^[\s=+@-]/, "'$&")
-			.replaceAll('"', '""')}"`;
-	const rows = [
-		["Report period", data.from, data.through],
-		["Total users", data.users],
-		["Active movies", data.activeMovies],
-		["Bookings", data.current.bookings],
-		["Confirmed revenue", data.current.revenue, "VND"],
-		[],
-		["Date", "Confirmed revenue (VND)"],
-		...data.revenue.map((day) => [day.date, day.revenue]),
-		[],
-		[
-			"Recent booking ID",
-			"Customer",
-			"Movie",
-			"Booked at",
-			"Seats",
-			"Amount",
-			"Currency",
-			"Status",
-		],
-		...data.recentBookings.map((row) => [
-			row.id,
-			row.customer,
-			row.movie,
-			row.createdAt,
-			row.seats,
-			row.amount,
-			row.currency,
-			row.status,
-		]),
-	];
-	const url = URL.createObjectURL(
-		new Blob(
-			["\uFEFF" + rows.map((row) => row.map(cell).join(",")).join("\r\n")],
-			{ type: "text/csv;charset=utf-8;" },
-		),
-	);
-	const anchor = document.createElement("a");
-	anchor.href = url;
-	anchor.download = `cinema-report-${data.from}-${data.through}.csv`;
-	anchor.click();
-	setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 function DashboardReport({ days, query }: { days: number; query: string }) {
 	const store = useAdminDataStore();
 	const { data, error, loading, refresh } = useAdminResource(
@@ -673,14 +623,12 @@ function DashboardReport({ days, query }: { days: number; query: string }) {
 							{data.through.slice(0, 4)}
 						</span>
 					)}
-					<button
-						disabled={!data}
-						onClick={() => data && exportReport(data)}
-						className="inline-flex items-center gap-2 rounded-md border-0 bg-[#148477] px-4 py-2.5 text-xs text-white hover:bg-[#106e64] disabled:cursor-wait disabled:opacity-50"
+					<Link to="/admin/reports"
+						className="inline-flex items-center gap-2 rounded-md bg-[#148477] px-4 py-2.5 text-xs text-white no-underline hover:bg-[#106e64]"
 					>
-						<Download size={14} />
-						Export report
-					</button>
+						<Download size={14} aria-hidden="true" />
+						Open reports
+					</Link>
 				</div>
 			</div>
 			{!data && !error && (

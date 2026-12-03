@@ -20,3 +20,9 @@ export async function readReport<T>(path: string, signal?: AbortSignal): Promise
 	return adminResponse(await fetch(reportsPath + path, { cache: "no-store", signal }));
 }
 
+
+export type ReportVersion = { id: string; version: number; cutoff: string };
+export async function readVersionedReport<T>(path: string): Promise<T & ReportVersion> {
+	const { report, ...version } = await readReport<ReportVersion & { report: T }>(path);
+	return { ...report, ...version };
+}

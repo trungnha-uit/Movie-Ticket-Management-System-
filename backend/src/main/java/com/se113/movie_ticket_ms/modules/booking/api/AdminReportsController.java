@@ -4,7 +4,11 @@ import com.se113.movie_ticket_ms.modules.booking.application.ReportCalendar;
 import com.se113.movie_ticket_ms.modules.booking.application.BookingReports;
 import com.se113.movie_ticket_ms.modules.booking.application.ProfitReports;
 import com.se113.movie_ticket_ms.modules.identity.application.AccountIdentity;
+import com.se113.movie_ticket_ms.modules.booking.application.ReportViews;
+import com.se113.movie_ticket_ms.modules.booking.application.ReportWorkbook;
+import java.io.IOException;
 import java.time.LocalDate;
+import org.springframework.http.MediaType;
 import java.time.YearMonth;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import java.util.Map;
@@ -22,8 +26,13 @@ public class AdminReportsController {
 
     private final BookingReports reports;
     private final ProfitReports profit;
+    private final ReportViews views;
+    private final ReportWorkbook workbook;
 
-    public AdminReportsController(ReportCalendar calendar, BookingReports reports, ProfitReports profit) {
+    public AdminReportsController(ReportCalendar calendar, BookingReports reports, ProfitReports profit,
+            ReportViews views, ReportWorkbook workbook) {
+        this.views = views;
+        this.workbook = workbook;
         this.profit = profit;
         this.reports = reports;
         this.calendar = calendar;
@@ -35,15 +44,17 @@ public class AdminReportsController {
     }
 
     @GetMapping("/revenue")
-    public ResponseEntity<BookingReports.Revenue> revenue(@RequestParam LocalDate from,
+    public ResponseEntity<ReportViews.View<BookingReports.Revenue>> revenue(
+            @AuthenticationPrincipal AccountIdentity actor, @RequestParam LocalDate from,
             @RequestParam LocalDate through, @RequestParam(required = false) UUID cinemaId,
             @RequestParam(defaultValue = "ALL") ReportCalendar.Method method) {
-        return noStore(reports.revenue(new ReportCalendar.Filters(from, through, cinemaId, method)));
+        return noStore(views.revenue(actorId(actor), new ReportCalendar.Filters(from, through, cinemaId, method)));
     }
 
     @GetMapping("/profit")
-    public ResponseEntity<ProfitReports.Profit> profit(@RequestParam(required = false) UUID cinemaId, @RequestParam YearMonth month) {
-        return noStore(profit.profit(cinemaId, month));
+    public ResponseEntity<ReportViews.View<ProfitReports.Profit>> profit(@AuthenticationPrincipal AccountIdentity actor,
+            @RequestParam(required = false) UUID cinemaId, @RequestParam YearMonth month) {
+        return noStore(views.profit(actorId(actor), cinemaId, month));
     }
 
     @PutMapping("/profit/inputs")
@@ -78,6 +89,14 @@ public class AdminReportsController {
         }
         return ResponseEntity.status(503).cacheControl(CacheControl.noStore())
             .body(Map.of("message", "Reporting data is temporarily unavailable."));
+    }
+
+    @GetMapping("/views/{id}/xlsx")
+    public ResponseEntity<byte[]> download(@AuthenticationPrincipal AccountIdentity actor, @PathVariable UUID id) throws IOException {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+            .header("Content-Disposition", "attachment; filename=cinema-report-" + id + ".xlsx")
+            .body(workbook.export(actorId(actor), id));
     }
 
     private static UUID actorId(AccountIdentity actor) {
