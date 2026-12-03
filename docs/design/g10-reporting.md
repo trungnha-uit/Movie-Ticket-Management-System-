@@ -16,3 +16,11 @@ and an amount in VND. Editing a source appends a revision with optimistic
 concurrency. V5 allocates only the difference between revisions. Profit remains
 incomplete until each required component has documented evidence, including
 explicit zero where applicable.
+
+Closing is per Cinema, kind and ended month. Revenue closes the whole month
+across all payment methods. BM23 requires documented input for every component.
+Draft profit can be viewed across all Cinemas; each must have its own inputs.
+Reads preserve each closed scope and list its saved version, actor and cutoff.
+Late evidence retains its original dates and is posted once on the first day of
+the next open month. V17 and [ADR 0021](../adr/0021-reporting-runtime-snapshots.md)
+document the source-write and close serialization.

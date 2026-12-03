@@ -10,9 +10,10 @@ export type Allocation = {
 	originalMonth: string; recognitionMonth: string; effectiveOn: string;
 	amountVnd: number; adjustmentReason: string | null; recordedAt: string;
 };
+export type ReportSnapshot = { id: string; cinemaId: string; month: string; version: number; cutoff: string; closedBy: string; closedAt: string };
 export type Revenue = {
 	filters: { from: string; through: string; cinemaId: string | null; method: string };
-	gross: number; refunds: number; net: number; paidOrders: number; average: number;
+	snapshots: ReportSnapshot[]; gross: number; refunds: number; net: number; paidOrders: number; average: number;
 	lines: { allocation: Allocation; source: { id: string; method: string; occurredAt: string; verifiedAt: string; evidenceId: string } }[];
 };
 export async function readReport<T>(path: string, signal?: AbortSignal): Promise<T> {

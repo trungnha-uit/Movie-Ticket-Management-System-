@@ -1,6 +1,7 @@
+import { CloseMonth, SnapshotList } from "./report-close";
 import { useState, type FormEvent } from "react";
 import { AdminAccessError, mutateAdmin } from "../../api/admin-api";
-import { readReport, reportsPath, type Allocation, type ReportOptions } from "../../api/reports-api";
+import { readReport, reportsPath, type Allocation, type ReportOptions, type ReportSnapshot } from "../../api/reports-api";
 import { useAdminDataStore } from "./admin-data";
 import { reportAction, reportField, reportMoney, reportPanel, reportTime } from "./report-styles";
 
@@ -14,11 +15,12 @@ const inputs = ["B", "D", "E", "G1", "G2", "G3", "G4"] as const;
 type Input = { id: string; cinemaId: string; sourceKey: string; revision: number; component: string; amountVnd: number;
 	occurredOn: string; reference: string; recordedBy: string; recordedAt: string };
 type Profit = { cinemaId: string | null; month: string; totals: Record<string, number>; missing: string[];
-	history: Input[]; allocations: Allocation[]; financialSources: Record<string, { evidenceId: string; occurredAt: string; verifiedAt: string }> };
+	history: Input[]; snapshots: ReportSnapshot[]; allocations: Allocation[]; financialSources: Record<string, { evidenceId: string; occurredAt: string; verifiedAt: string }> };
 
 export default function ProfitReport({ options }: { options: ReportOptions }) {
 	const store = useAdminDataStore();
 	const [report, setReport] = useState<Profit>();
+	const [editable, setEditable] = useState<Input[]>([]);
 	const [edit, setEdit] = useState<Input>();
 	const [editorVersion, setEditorVersion] = useState(0);
 	const [busy, setBusy] = useState(false);
@@ -32,6 +34,15 @@ export default function ProfitReport({ options }: { options: ReportOptions }) {
 		if (failure instanceof AdminAccessError) store.deny(failure);
 		else setError(failure instanceof Error ? failure.message : "The request could not be completed.");
 	}
+	const cinemaName = (id: string) => options.cinemas.find(item => item.id === id)?.name ?? id;
+	async function load(filters: URLSearchParams) {
+		const result = await readReport<Profit>("/profit?" + filters);
+		setEditable(result.cinemaId
+			? await readReport<Input[]>("/profit/inputs?" + filters)
+			: []);
+		setReport(result);
+	}
+
 	async function search(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (busy) return;
@@ -40,7 +51,7 @@ export default function ProfitReport({ options }: { options: ReportOptions }) {
 		const selected = String(values.get("cinemaId"));
 		if (selected) filters.set("cinemaId", selected);
 		setBusy(true); setError(""); setNotice(""); setReport(undefined); setEdit(undefined);
-		try { setReport(await readReport<Profit>("/profit?" + filters)); }
+		try { await load(filters); }
 		catch (failure) { fail(failure); }
 		finally { setBusy(false); }
 	}
@@ -58,7 +69,7 @@ export default function ProfitReport({ options }: { options: ReportOptions }) {
 		try {
 			await mutateAdmin(reportsPath + "/profit/inputs?cinemaId=" + report.cinemaId, "PUT", input);
 			setNotice("Input saved.");
-			setReport(await readReport<Profit>("/profit?" + new URLSearchParams({ cinemaId: report.cinemaId, month: report.month })));
+			await load(new URLSearchParams({ cinemaId: report.cinemaId, month: report.month }));
 			setEdit(undefined); setEditorVersion(value => value + 1);
 		} catch (failure) { fail(failure); }
 		finally { setBusy(false); }
@@ -88,6 +99,9 @@ export default function ProfitReport({ options }: { options: ReportOptions }) {
 		{report && <>
 			<article className={reportPanel}>
 				<h3 className="mt-0">{options.cinemas.find(item => item.id === report.cinemaId)?.name ?? "All Cinemas"} · {report.month}</h3>
+				{report.snapshots.length > 0 && <SnapshotList snapshots={report.snapshots} cinemaName={cinemaName} />}
+				{report.cinemaId && !report.snapshots.length && <CloseMonth kind="BM23" month={report.month} cinemaId={report.cinemaId}
+					disabled={busy || report.missing.length > 0} onClose={() => load(new URLSearchParams({ cinemaId: report.cinemaId ?? "", month: report.month }))} />}
 				<dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
 					{Object.entries(components).map(([key, label]) => <div key={key} className="rounded-lg bg-[#f5f6fa] p-3">
 						<dt className="text-sm">{key} · {label}</dt>
@@ -125,12 +139,13 @@ export default function ProfitReport({ options }: { options: ReportOptions }) {
 			</article>}
 			<article className={reportPanel}>
 				<h3 className="mt-0">Input history</h3>
-				{!report.history.length && <p>No external inputs recorded.</p>}
-				<ul className="m-0 list-none space-y-3 p-0">{report.history.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#f5f6fa] p-3">
+				{report.snapshots.length > 0 && report.cinemaId && <p className="text-sm">Corrections to this source month post to the next open period.</p>}
+				{!(report.cinemaId ? editable : report.history).length && <p>No external inputs recorded.</p>}
+				<ul className="m-0 list-none space-y-3 p-0">{(report.cinemaId ? editable : report.history).map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#f5f6fa] p-3">
 					<div className="min-w-0 wrap-anywhere text-sm"><strong>{item.component} · {item.sourceKey} · revision {item.revision}</strong>
 						<div>{reportMoney(item.amountVnd)} · {item.occurredOn} · {item.reference}</div>
 						<div>Recorded {reportTime(item.recordedAt)} · {item.recordedBy}</div></div>
-					{report.cinemaId && report.history.find(other => other.sourceKey === item.sourceKey)?.id === item.id &&
+					{report.cinemaId && editable.find(other => other.sourceKey === item.sourceKey)?.id === item.id &&
 						<button type="button" className={reportAction + " !bg-[#e8edf1] !text-[#243243]"} disabled={busy} onClick={() => selectInput(item)}>Revise</button>}
 				</li>)}</ul>
 			</article>

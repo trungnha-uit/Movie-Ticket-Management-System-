@@ -21,7 +21,7 @@ public class ProfitReports {
                          LocalDate occurredOn, String reference) {}
     public record Profit(UUID cinemaId, YearMonth month, Map<String, BigDecimal> totals, List<String> missing,
                          List<Input> history, List<BookingReports.Allocation> allocations,
-                         Map<UUID, ReportingPayments.Fact> financialSources) {}
+                         Map<UUID, ReportingPayments.Fact> financialSources, List<BookingReports.Snapshot> snapshots) {}
 
     private final NamedParameterJdbcTemplate jdbc;
     private final BookingReports reports;
@@ -45,6 +45,9 @@ public class ProfitReports {
             cinema_id in (:scope) and ((occurred_on between :from and :through)
                 or id in (select external_input_id from movie_app.report_allocations
                     where report_kind = 'BM23' and cinema_id in (:scope) and recognition_month = :from))
+            and not exists (select 1 from movie_app.report_snapshots snap
+                where snap.report_kind = 'BM23' and snap.month = :from
+                  and snap.cinema_id = external_report_inputs.cinema_id and snap.cutoff < external_report_inputs.recorded_at)
             """, Map.of("scope", scope, "from", month.atDay(1), "through", month.atEndOfMonth()));
         var missing = REQUIRED.stream().filter(component -> scope.isEmpty() || scope.stream().anyMatch(venue ->
             history.stream().noneMatch(input -> input.cinemaId().equals(venue) && input.component().equals(component)
@@ -62,7 +65,16 @@ public class ProfitReports {
         if (totals.keySet().containsAll(overhead)) totals.put("G", overhead.stream().map(totals::get).reduce(BigDecimal.ZERO, BigDecimal::add));
         if (totals.keySet().containsAll(List.of("F", "G"))) totals.put("I", totals.get("F").subtract(totals.get("G")));
         return new Profit(cinema, month, totals, missing, history, allocations,
-            payments.actualFacts(allocations.stream().map(BookingReports.Allocation::financialId).filter(Objects::nonNull).toList()));
+            payments.actualFacts(allocations.stream().map(BookingReports.Allocation::financialId).filter(Objects::nonNull).toList()),
+            reports.snapshots("BM23", cinema, month.atDay(1), month.atDay(1)));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Input> currentInputs(UUID cinema, YearMonth month) {
+        if (cinema == null) throw new IllegalArgumentException("Choose a Cinema.");
+        requireMonth(cinema, month);
+        return inputs("cinema_id = :cinema and occurred_on between :from and :through",
+            Map.of("cinema", cinema, "from", month.atDay(1), "through", month.atEndOfMonth()));
     }
 
     @Transactional

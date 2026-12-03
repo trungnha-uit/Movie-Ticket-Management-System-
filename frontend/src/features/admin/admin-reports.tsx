@@ -1,3 +1,4 @@
+import { CloseMonth, SnapshotList } from "./report-close";
 import ProfitReport from "./profit-report";
 import { reportPanel, reportAction, reportField, reportMoney, reportTime } from "./report-styles";
 import { useEffect, useState, type FormEvent } from "react";
@@ -32,6 +33,18 @@ function RevenueReport({ options }: { options: ReportOptions }) {
 
 	if (!options.firstOpening) return <p role="status" className={reportPanel}>Configure the documented opening date of the first Cinema to run this report.</p>;
 	const monthStart = options.today.slice(0, 7) + "-01";
+	const reportMonth = report?.filters.from.slice(0, 7) ?? "";
+	const reportMonthFirst = reportMonth + "-01";
+	const monthLast = reportMonth ? new Date(Date.UTC(Number(reportMonth.slice(0, 4)), Number(reportMonth.slice(5)), 0)).toISOString().slice(0, 10) : "";
+	const canClose = report && report.filters.cinemaId && report.filters.method === "ALL" && !report.snapshots.length
+		&& monthLast < monthStart && report.filters.through === monthLast
+		&& report.filters.from === (options.firstOpening > reportMonthFirst ? options.firstOpening : reportMonthFirst);
+	async function refreshRevenue(result: Revenue) {
+		const { from, through, cinemaId, method } = result.filters;
+		const filters = new URLSearchParams({ from, through, method });
+		if (cinemaId) filters.set("cinemaId", cinemaId);
+		setReport(await readReport<Revenue>("/revenue?" + filters));
+	}
 	return <section aria-labelledby="revenue-title" className="space-y-4">
 		<div className={reportPanel}>
 			<h2 id="revenue-title" className="mt-0 text-lg">Revenue</h2>
@@ -52,6 +65,9 @@ function RevenueReport({ options }: { options: ReportOptions }) {
 		{error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 		{report && <div className={reportPanel}>
 			<p className="mt-0 text-sm">{report.filters.from} – {report.filters.through} · {report.filters.cinemaId ? cinemaName(report.filters.cinemaId) : "All Cinemas"} · {methods[report.filters.method]}</p>
+			{report.snapshots.length > 0 && <SnapshotList snapshots={report.snapshots} cinemaName={cinemaName} />}
+			{canClose && report.filters.cinemaId && <CloseMonth key={reportMonth + report.filters.cinemaId}
+				kind="BM22" month={reportMonth} cinemaId={report.filters.cinemaId} onClose={() => refreshRevenue(report)} />}
 			<dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
 				{Object.entries({ Collected: reportMoney(report.gross), Refunded: reportMoney(report.refunds),
 					"Net revenue": reportMoney(report.net), "Paid bookings": report.paidOrders,

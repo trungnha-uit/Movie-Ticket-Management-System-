@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
 import java.util.*;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -16,9 +17,10 @@ public class BookingReports {
     public record Allocation(UUID id, UUID cinemaId, UUID financialId, UUID inputId, String component,
                              LocalDate originalMonth, LocalDate recognitionMonth, LocalDate effectiveOn,
                              BigDecimal amountVnd, String adjustmentReason, OffsetDateTime recordedAt) {}
+    public record Snapshot(UUID id, UUID cinemaId, LocalDate month, int version, OffsetDateTime cutoff, UUID closedBy, OffsetDateTime closedAt) {}
     public record RevenueLine(Allocation allocation, ReportingPayments.Fact source) {}
     public record Revenue(ReportCalendar.Filters filters, BigDecimal gross, BigDecimal refunds,
-                          BigDecimal net, long paidOrders, BigDecimal average, List<RevenueLine> lines) {}
+                          BigDecimal net, long paidOrders, BigDecimal average, List<RevenueLine> lines, List<Snapshot> snapshots) {}
 
     private final NamedParameterJdbcTemplate jdbc;
     private final ReportCalendar calendar;
@@ -53,7 +55,38 @@ public class BookingReports {
         }
         var average = bookings.isEmpty() ? BigDecimal.ZERO
             : gross.divide(BigDecimal.valueOf(bookings.size()), 2, RoundingMode.HALF_UP);
-        return new Revenue(filters, gross, refunds, gross.subtract(refunds), bookings.size(), average, lines);
+        return new Revenue(filters, gross, refunds, gross.subtract(refunds), bookings.size(), average, lines,
+            snapshots("BM22", filters.cinemaId(), YearMonth.from(filters.from()).atDay(1), filters.through()));
+    }
+
+    @Transactional
+    public Snapshot close(UUID actor, UUID cinema, String kind, YearMonth month) {
+        if (cinema == null || month == null || (!"BM22".equals(kind) && !"BM23".equals(kind))
+                || !month.isBefore(YearMonth.now(ReportCalendar.ZONE))) {
+            throw new IllegalArgumentException("Choose one Cinema, an ended month and a report type.");
+        }
+        calendar.requireCinema(cinema);
+        var monthStart = month.atDay(1);
+        calendar.requireDates(month.atEndOfMonth(), month.atEndOfMonth());
+        var existing = snapshots(kind, cinema, monthStart, monthStart);
+        if (!existing.isEmpty()) return existing.getFirst();
+        jdbc.queryForObject("select movie_app.close_report_month(:actor, :cinema, :kind, :month)",
+            Map.of("actor", actor, "cinema", cinema, "kind", kind, "month", monthStart), UUID.class);
+        return snapshots(kind, cinema, monthStart, monthStart).getFirst();
+    }
+
+    List<Snapshot> snapshots(String kind, UUID cinema, LocalDate from, LocalDate through) {
+        var params = new HashMap<String, Object>(Map.of("kind", kind, "from", from, "through", through));
+        var sql = "select * from movie_app.report_snapshots where report_kind=:kind and month between :from and :through";
+        if (cinema != null) {
+            params.put("cinema", cinema);
+            sql += " and cinema_id=:cinema";
+        }
+        return jdbc.query(sql + " order by month, cinema_id", params, (rs, row) ->
+            new Snapshot(rs.getObject("id", UUID.class), rs.getObject("cinema_id", UUID.class),
+                rs.getObject("month", LocalDate.class), rs.getInt("version"),
+                rs.getObject("cutoff", OffsetDateTime.class), rs.getObject("closed_by", UUID.class),
+                rs.getObject("closed_at", OffsetDateTime.class)));
     }
 
     void lockPeriods() {

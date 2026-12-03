@@ -123,6 +123,13 @@ Customer Payment Reversals use the original capture's minor units allocated
 over historical seats. Apply it after V15. See the
 [refund runtime contract](../design/g9-customer-refunds.md).
 
+## G10 reporting
+
+V17 keeps existing facts, allocations and snapshots immutable. It uses captured
+screenings for new allocations and serializes closing with source and unresolved
+operation writes. Rehearse and apply V17 only after V14?V16 are installed.
+See [G10 reporting](../design/g10-reporting.md).
+
 ## Integration still pending
 
 - Booking/Payment services still need atomic workflows, actual QR encryption, provider authentication, idempotent dispatch/reconciliation and coherent confirmation/financial-fact writes. Unknown historic provider dates are not fabricated; old successful reversals lacking verified evidence may be enriched once after reconciliation.
