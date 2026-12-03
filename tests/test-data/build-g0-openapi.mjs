@@ -73,8 +73,13 @@ const schemas = {
     admittedCount:integer,qrToken:{...str,nullable:true}}),
   CounterCashReceipt: object({id:uuid,bookingId:uuid,staffId:uuid,requestId:uuid,amount:{type:'number'},currency:str,collectedAt:instant}),
   RefundInput: object({seatIds:ids,reason:text}),
-  DecisionInput: object({decision:{type:'string',enum:['APPROVE','REJECT']},reason:text,expectedVersion:positive}),
-  Refund: object({id:uuid,bookingId:uuid,seatIds:ids,reason:str,amount:money,currency:str,status:{type:'string',enum:['PENDING_REVIEW','APPROVED','PROCESSING','UNCERTAIN','COMPLETED','REJECTED','CLOSED_FAILED']},version:positive,createdAt:instant,observedAt:instant}),
+  DecisionInput: object({decision:{type:'string',enum:['APPROVE','REJECT']},reason:text,expectedVersion:settingsVersion}),
+  Refund: object({id:uuid,bookingId:uuid,customerId:uuid,seatIds:ids,reason:str,amount:{type:'number'},currency:str,
+    status:{type:'string',enum:['PENDING_REVIEW','APPROVED','PROCESSING','UNCERTAIN','COMPLETED','REJECTED','CLOSED_FAILED']},
+    version:settingsVersion,requestedAt:instant,decidedBy:{...uuid,nullable:true},decidedAt:{...instant,nullable:true},
+    decisionReason:{...str,nullable:true},completedAt:{...instant,nullable:true}}),
+  RefundOptions: object({cutoff:instant,serverTime:instant,eligible:{type:'boolean'},
+    seats:{type:'array',items:object({id:uuid,label:str,amount:{type:'number'}})}}),
   Rights: object({purchased:integer,admitted:integer,refunded:integer,blocked:integer,remaining:integer,status:{type:'string',enum:['VALID','PARTIALLY_USED','USED','AWAITING_REFUND','REFUNDED','EXPIRED']}}),
   Ticket: object({id:uuid,bookingId:uuid,movieTitle:str,cinemaName:str,showtimeStartsAt:instant,seatLabels:{type:'array',items:str},buyerName:str,totalAmount:money,currency:str,qrToken:{type:'string',writeOnly:false,description:'Sensitive authenticated response only; never log/cache.'},rights:ref('Rights'),observedAt:instant}),
   MyTickets: object({serverTime:instant,tickets:{type:'array',items:object({id:uuid,bookingId:uuid,customerName:str,
@@ -99,7 +104,7 @@ const schemas = {
   Report: object({id:uuid,kind:{type:'string',enum:['BM22','BM23']},version:positive,state:{type:'string',enum:['DRAFT','CLOSED']},cutoff:instant,from:date,to:date,cinemaId:{...uuid,nullable:true},method:{type:'string',enum:['CASH','BANK_TRANSFER','CARD','ALL']},complete:{type:'boolean'},missingInputs:{type:'array',items:str},unresolvedOperations:{type:'array',items:uuid},sourceIds:{type:'array',items:uuid},totals:object({gross:money,refunds:money,net:money,paidBookingCount:integer,average:money,A:money,B:money,C:money,D:money,E:money,F:money,G:money,I:money},[]),adjustments:{type:'array',items:object({sourceId:uuid,originalOn:date,effectiveOn:date,amount:money,reason:str})}}),
   ArchiveRequest: object({id:uuid,bookingId:uuid,requestedAt:instant,retrievalDueAt:instant,status:str}),
 };
-for(const name of ['Movie','Location','Cinema','Hall','Layout','Showtime','Booking','Refund','Ticket','InputRecord']) schemas[`${name}Page`]=list(name);
+for(const name of ['Movie','Location','Cinema','Hall','Layout','Showtime','Booking','Ticket','InputRecord']) schemas[`${name}Page`]=list(name);
 schemas.MoviePage=object({items:{type:'array',items:ref('Movie')},total:{type:'integer',format:'int64',minimum:0},page:integer,size:{...positive,maximum:100}});
 schemas.ShowtimePage=object({items:{type:'array',items:ref('Showtime')},total:{type:'integer',format:'int64',minimum:0},page:integer,size:{...positive,maximum:100}});
 schemas.PublicScreeningPage=object({items:{type:'array',items:ref('PublicScreening')},total:{type:'integer',format:'int64',minimum:0},page:integer,size:{...positive,maximum:100},serverTime:instant});
@@ -227,10 +232,23 @@ op('/api/v1/staff/check-ins/preview','post','previewTicket','TicketValidation','
 op('/api/v1/staff/check-ins','post','confirmCheckIn','TicketValidation','CINEMA_STAFF','CheckInInput','CheckIn','Atomic online admission using E=N-A-R-B. Both Cinema window boundaries are inclusive. Identical replay returns the original audit receipt.',{key:true});
 for(const path of ['/api/v1/tickets/mine','/api/v1/staff/showtimes','/api/v1/staff/check-ins/preview','/api/v1/staff/check-ins'])
  for(const entry of Object.values(paths[path])) entry['x-implementation-status']='implemented-g7';
-op('/api/v1/bookings/{bookingId}/refund-requests','post','requestRefund','CustomerRefunds','CUSTOMER','RefundInput','Refund','Own online paid purchase only; A=0, strict captured cutoff, distinct eligible seats and budget checked/reserved atomically. Amount server-derived; one-seat purchase only full. Retry recognized before fresh eligibility. Counter/cash refunds are not authorized.',{key:true,status:201});
-op('/api/v1/refund-requests','get','myRefundRequests','CustomerRefunds','CUSTOMER',null,'RefundPage','Own requests, including continuing requests after cutoff or entry.',{page:true});
-op('/api/v1/admin/refund-requests','get','reviewRefundRequests','CustomerRefunds','ADMIN',null,'RefundPage','Customer-originated requests only; no arbitrary confirmed cancellation.',{page:true});
-op('/api/v1/admin/refund-requests/{refundId}/decision','post','decideRefund','CustomerRefunds','ADMIN','DecisionInput','Refund','Approve/reject with reason/version. Approval persists intent, not completion. Original accepted request continues after cutoff/entry. Completion/safe closure are internal verified contracts, never public success flags.',{key:true});
+schemas.RefundPage=object({items:{type:'array',items:ref('Refund')},hasMore:{type:'boolean'}});
+op('/api/v1/bookings/{bookingId}/refund-options','get','refundOptions','CustomerRefunds','CUSTOMER',null,
+ 'RefundOptions','Owned Booking with authoritative cutoff, observed time and eligible original-price seats.');
+op('/api/v1/bookings/{bookingId}/refund-requests','post','requestRefund','CustomerRefunds','CUSTOMER','RefundInput','Refund',
+ 'Own verified online purchase only, with zero admissions and strict pre-cutoff creation. Reserve captured price and seat rights atomically.',{key:true,status:201});
+op('/api/v1/refund-requests','get','myRefundRequests','CustomerRefunds','CUSTOMER',null,'RefundPage',
+ 'Owned requests, including ongoing operations after cutoff or entry.',{queryParams:[query('page',integer)]});
+op('/api/v1/admin/refund-requests','get','reviewRefundRequests','CustomerRefunds','ADMIN',null,'RefundPage',
+ 'Review Customer-originated requests.',{queryParams:[query('page',integer),query('status',str)]});
+op('/api/v1/admin/refund-requests/{refundId}/decision','post','decideRefund','CustomerRefunds','ADMIN','DecisionInput','Refund',
+ 'Approve or reject an existing Customer request. Approval precedes verified provider completion.',{key:true});
+op('/api/v1/admin/refund-requests/{refundId}/reconcile','post','reconcileRefund','CustomerRefunds','ADMIN',null,'Refund',
+ 'Process or observe the original approved provider operation. Amount, reference and outcome are server-owned.');
+for(const [path,entries] of Object.entries(paths))
+ if(path.includes('refund-requests')||path.endsWith('/refund-options'))
+  for(const entry of Object.values(entries)) entry['x-implementation-status']='implemented-g9';
+
 const reportFilters=[query('from',date,true),query('to',date,true),query('cinemaId',uuid),query('method',{type:'string',enum:['CASH','BANK_TRANSFER','CARD','ALL'],default:'ALL'})];
 op('/api/v1/admin/reports/revenue','get','revenueReport','BookingReports','ADMIN',null,'Report','BM22 trusted occurrence-date VND, Vietnam inclusive date filters/end next midnight exclusive. No future/pre-first-Cinema-opening dates. Source facts exclude TEST/SANDBOX/FAKE/demo, even under CARD/ALL. Adjustment effective first day of next open month.',{queryParams:reportFilters});
 op('/api/v1/admin/reports/profit','get','profitReport','BookingReports','ADMIN',null,'Report','BM23 ended month: A by Showtime month, net external B/costs by occurrence/incurred month, explicit completeness and source trace. No loss clamping.',{queryParams:[query('month',{type:'string',pattern:'^[0-9]{4}-(0[1-9]|1[0-2])$'},true),query('cinemaId',uuid)]});
@@ -243,8 +261,8 @@ paths['/api/v1/admin/reports/{reportId}/excel'].get.responses['200'].content={'a
 op('/api/v1/admin/bookings/{bookingId}/archive-retrieval','post','requestArchiveRetrieval','BookingPurchases','ADMIN',null,'ArchiveRequest','Read-only historical detail request with 24h deadline/actor audit. App role grants no storage/restore access or revived Ticket rights.',{key:true,status:201,gate:'G11 operator/storage/key configuration and verified archive transfer/retrieval required.'});
 const spec={openapi:'3.0.3',info:{title:'Movie Ticket G0 target contracts',version:'0.1.0-design',description:'DESIGN ONLY. New operations are not implemented. x-policy-gate marks blocked detail. Existing endpoints are not redefined except explicitly marked target revisions. See docs/design/g0-http-contracts.md and tests/traceability/g0-contract-mapping.md.'},servers:[{url:'/'}],paths,components:{securitySchemes:{sessionCookie:{type:'apiKey',in:'cookie',name:'JSESSIONID',description:'Spring HTTP-only secure session. Active role/verification/ownership and Staff assignment enforced server-side.'},csrfToken:{type:'apiKey',in:'header',name:'X-CSRF-TOKEN',description:'Obtain via existing GET /api/v1/identity/csrf; required for browser session mutations.'},providerAuthentication:{type:'apiKey',in:'header',name:'Authorization',description:'Placeholder transport only; each provider adapter must define and verify actual headers/signatures/raw bytes. Not a shared browser API key.'}},parameters,schemas,responses:sharedResponses},'x-mapping':'../../tests/traceability/g0-contract-mapping.md'};
 // Detect invalid internal references/duplicate operations and incomplete authorization.
-spec.info.version='0.8.0-g8';
-spec.info.description='Target contracts with G1-G8 runtime schemas, including counter sales, cash receipts, transfers and Ticket printing. Other operations retain their declared implementation status. PayPal Sandbox acceptance is deferred by the owner; implementation markers do not claim provider smoke success or deployment. See docs/design/g0-http-contracts.md and docs/reports/g6-implementation.md.';
+spec.info.version='0.9.0-g9';
+spec.info.description='Target contracts with G1-G9 runtime schemas, including Customer refund requests and reconciliation. Other operations retain their declared implementation status. PayPal Sandbox acceptance is deferred by the owner; implementation markers do not claim provider smoke success or deployment. See docs/design/g0-http-contracts.md and docs/reports/g6-implementation.md.';
 const operationIds=new Set();
 function visit(value){if(!value||typeof value!=='object')return;if(value.$ref){assert(value.$ref.startsWith('#/'));let target=spec;for(const part of value.$ref.slice(2).split('/'))target=target?.[part];assert(target,`Missing ${value.$ref}`);}for(const child of Object.values(value))visit(child);}
 visit(spec);

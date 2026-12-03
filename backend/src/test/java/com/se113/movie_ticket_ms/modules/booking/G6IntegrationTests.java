@@ -36,6 +36,7 @@ class G6IntegrationTests {
     static final AtomicInteger refunds=new AtomicInteger();
     static final Map<String,Map<String,Object>> refunded=new ConcurrentHashMap<>();
     static volatile boolean loseRefundResponse;
+    static volatile boolean safeRefundFailure;
     static final com.sun.net.httpserver.HttpServer provider;
     static {
         try{
@@ -47,7 +48,10 @@ class G6IntegrationTests {
                     String key=path.split("/")[2];
                     if(exchange.getRequestMethod().equals("POST")){
                         refunds.incrementAndGet();var order=JSON.readValue(new String(exchange.getRequestBody().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8),PaymentProvider.Order.class);
-                        refunded.putIfAbsent(key,Map.of("status","SUCCESS","reference",key,"occurredAt",java.time.Instant.now(),"amount",order.amount(),"currency",order.currency()));
+                        refunded.putIfAbsent(key,safeRefundFailure ?
+                            Map.of("status","FAILED","reference",key,"amount",order.amount(),"currency",order.currency(),
+                                "no_operation_can_succeed",true,"no_money_returned",true) :
+                            Map.of("status","SUCCESS","reference",key,"occurredAt",java.time.Instant.now(),"amount",order.amount(),"currency",order.currency()));
                     }
                     response=refunded.get(key);
                     if(loseRefundResponse&&exchange.getRequestMethod().equals("POST")){
@@ -104,9 +108,15 @@ class G6IntegrationTests {
                 """, Boolean.class)))
             jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V15__counter_cinema_and_whole_group.sql")));
 
+        if (Boolean.FALSE.equals(jdbc.queryForObject("""
+                select exists(select 1 from information_schema.columns
+                where table_schema='movie_app' and table_name='refund_requests' and column_name='decision_request_id')
+                """, Boolean.class)))
+            jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V16__customer_refund_dispatch_and_quotes.sql")));
+
     }
     @BeforeEach void fixture(){
-        creates.set(0);refunds.set(0);orders.clear();outcomes.clear();refunded.clear();loseRefundResponse=false;
+        creates.set(0);refunds.set(0);orders.clear();outcomes.clear();refunded.clear();loseRefundResponse=false;safeRefundFailure=false;
         jdbc.execute("truncate movie_app.users,movie_app.movies,movie_app.locations,movie_app.seat_layouts cascade");
         jdbc.execute("with v as (insert into movie_app.system_setting_versions(max_seats,m_seat_holds,m_movie_gap,m_refund,source) values(10,10,15,180,'INITIAL_OWNER_POLICY') returning id) insert into movie_app.current_system_settings select true,id from v");
         actor=customer("buyer");
@@ -519,6 +529,156 @@ class G6IntegrationTests {
     private tools.jackson.databind.JsonNode body(org.springframework.test.web.servlet.MvcResult result) {
         try { return JSON.readTree(result.getResponse().getContentAsString()); }
         catch (java.io.UnsupportedEncodingException failure) { throw new IllegalStateException(failure); }
+    }
+
+    @Test void customerRefundRecoversLostProviderResponseAndFailedLocalCommit() throws Exception {
+        UUID booking = paidOnline();
+        UUID admin = actor("refund-admin","ADMIN");
+        UUID staff = actor("refund-staff","CINEMA_STAFF");
+        jdbc.update("insert into movie_app.staff_cinema_assignments(staff_id,cinema_id,assigned_by) values(?,?,?)",staff,cinema,admin);
+        jdbc.update("update movie_app.cinemas set check_in_opens_before_minutes=1441 where id=?",cinema);
+        var options = body(mvc.perform(get("/api/v1/bookings/" + booking + "/refund-options").with(principal(actor)))
+            .andExpect(status().isOk()).andReturn());
+        assertEquals(2,options.path("seats").size());
+        UUID key = UUID.randomUUID();
+        var request = refund(booking,key,List.of(seats.getFirst()));
+        assertEquals("PENDING_REVIEW",request.path("status").asText());
+        assertEquals(125000,request.path("amount").asInt());
+        assertEquals(request,refund(booking,key,List.of(seats.getFirst())));
+        mvc.perform(post("/api/v1/bookings/"+booking+"/refund-requests").with(principal(customer("other-refund"))).with(csrf())
+            .header("Idempotency-Key",UUID.randomUUID()).contentType("application/json")
+            .content(JSON.writeValueAsString(Map.of("seatIds",seats,"reason","Not my purchase")))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/bookings/"+booking+"/refund-requests").with(principal(actor)).with(csrf())
+            .header("Idempotency-Key",UUID.randomUUID()).contentType("application/json")
+            .content(JSON.writeValueAsString(Map.of("seatIds",seats,"reason","Cannot claim the same seat twice")))).andExpect(status().isConflict());
+        var second = refund(booking,UUID.randomUUID(),List.of(seats.getLast()));
+        assertEquals("REJECTED",review(admin,second,"REJECT",UUID.randomUUID()).path("status").asText());
+        var reviewKey=UUID.randomUUID();
+        var approved=review(admin,request,"APPROVE",reviewKey);
+        assertEquals("APPROVED",approved.path("status").asText());
+        assertEquals(approved,review(admin,request,"APPROVE",reviewKey));
+        assertEquals(0,refunds.get());
+
+        loseRefundResponse=true;
+        assertEquals("UNCERTAIN",reconcileRefund(admin,request).path("status").asText());
+        assertEquals(1,refunds.get());
+        String code=body(mvc.perform(get("/api/v1/tickets/mine").with(principal(actor))).andExpect(status().isOk()).andReturn())
+            .path("tickets").get(0).path("qrToken").asText();
+        assertEquals("ACCEPTED",enter(staff,code,UUID.randomUUID(),1).path("result").asText());
+        assertEquals(request.path("id"),refund(booking,key,List.of(seats.getFirst())).path("id"));
+        assertEquals("AWAITING_REFUND",jdbc.queryForObject("select rights_status from movie_app.ticket_admission_rights where booking_id=?",String.class,booking));
+
+        jdbc.execute("""
+            create function movie_app.g9_fault() returns trigger language plpgsql as $$ begin
+            raise exception 'injected refund accounting failure'; end $$;
+            create trigger g9_fault before insert on movie_app.financial_events for each row
+            when (new.kind='REFUND') execute function movie_app.g9_fault();
+            """);
+        try {
+            mvc.perform(post("/api/v1/admin/refund-requests/"+request.path("id").asText()+"/reconcile")
+                .with(principal(admin,"ADMIN")).with(csrf())).andExpect(status().isServiceUnavailable());
+            assertEquals("BOOKED",jdbc.queryForObject("select state from movie_app.showtime_seats where showtime_id=? and seat_id=?",String.class,showtime,seats.getFirst()));
+        } finally {
+            jdbc.execute("drop trigger g9_fault on movie_app.financial_events; drop function movie_app.g9_fault()");
+        }
+        assertEquals("COMPLETED",reconcileRefund(admin,request).path("status").asText());
+        assertEquals("COMPLETED",reconcileRefund(admin,request).path("status").asText());
+        assertEquals(1,refunds.get());
+        assertEquals("AVAILABLE",jdbc.queryForObject("select state from movie_app.showtime_seats where showtime_id=? and seat_id=?",String.class,showtime,seats.getFirst()));
+        assertEquals("BOOKED",jdbc.queryForObject("select state from movie_app.showtime_seats where showtime_id=? and seat_id=?",String.class,showtime,seats.getLast()));
+        assertEquals("USED",jdbc.queryForObject("select rights_status from movie_app.ticket_admission_rights where booking_id=?",String.class,booking));
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.financial_events where booking_id=? and kind='REFUND'",Integer.class,booking));
+    }
+
+    @Test void customerRefundSafeFailureRestoresOnlyItsBlockThenCompletesTwoPartials() throws Exception {
+        UUID booking=paidOnline();
+        UUID admin=actor("partial-admin","ADMIN");
+        var failed=refund(booking,UUID.randomUUID(),List.of(seats.getFirst()));
+        UUID otherAdmin=actor("partial-admin-two","ADMIN");
+        var reviewGate=new CyclicBarrier(2);
+        try (var pool=Executors.newFixedThreadPool(2)) {
+            var first=pool.submit(()->{reviewGate.await();return reviewRace(admin,failed);});
+            var next=pool.submit(()->{reviewGate.await();return reviewRace(otherAdmin,failed);});
+            assertEquals(Set.of(200,409),Set.of(first.get(20,TimeUnit.SECONDS),next.get(20,TimeUnit.SECONDS)));
+        }
+        assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.refund_decision_audit where refund_request_id=? and actor_kind='ADMIN'",
+            Integer.class,UUID.fromString(failed.path("id").asText())));
+        safeRefundFailure=true;
+        assertEquals("CLOSED_FAILED",reconcileRefund(admin,failed).path("status").asText());
+        assertEquals(2,jdbc.queryForObject("select remaining_admissions from movie_app.ticket_admission_rights where booking_id=?",Integer.class,booking));
+        safeRefundFailure=false;
+        for (UUID seat:seats) {
+            var request=refund(booking,UUID.randomUUID(),List.of(seat));
+            review(admin,request,"APPROVE",UUID.randomUUID());
+            assertEquals("COMPLETED",reconcileRefund(admin,request).path("status").asText());
+        }
+        assertEquals("REFUNDED",jdbc.queryForObject("select rights_status from movie_app.ticket_admission_rights where booking_id=?",String.class,booking));
+        assertEquals(0,jdbc.queryForObject("select admitted_count from movie_app.tickets where booking_id=?",Integer.class,booking));
+        assertEquals(250000,jdbc.queryForObject("select sum(amount_vnd)::int from movie_app.financial_events where booking_id=? and kind='REFUND'",Integer.class,booking));
+    }
+
+    @Test void refundRequestRacesFirstAdmission() throws Exception {
+        UUID booking=paidOnline();
+        UUID admin=actor("race-refund-admin","ADMIN");
+        UUID staff=actor("race-refund-staff","CINEMA_STAFF");
+        jdbc.update("insert into movie_app.staff_cinema_assignments(staff_id,cinema_id,assigned_by) values(?,?,?)",staff,cinema,admin);
+        jdbc.update("update movie_app.cinemas set check_in_opens_before_minutes=1441 where id=?",cinema);
+        String code=body(mvc.perform(get("/api/v1/tickets/mine").with(principal(actor))).andExpect(status().isOk()).andReturn())
+            .path("tickets").get(0).path("qrToken").asText();
+        var gate=new CyclicBarrier(2);
+        try (var pool=Executors.newFixedThreadPool(2)) {
+            var arrival=pool.submit(()->{ gate.await(); return enter(staff,code,UUID.randomUUID(),1).path("result").asText(); });
+            var requested=pool.submit(()->{
+                gate.await();
+                return mvc.perform(post("/api/v1/bookings/"+booking+"/refund-requests").with(principal(actor)).with(csrf())
+                    .header("Idempotency-Key",UUID.randomUUID()).contentType("application/json")
+                    .content(JSON.writeValueAsString(Map.of("seatIds",seats,"reason","Race fixture")))).andReturn();
+            });
+            var response=requested.get(20,TimeUnit.SECONDS);
+            String admission=arrival.get(20,TimeUnit.SECONDS);
+            if (response.getResponse().getStatus()==409) {
+                assertEquals("ACCEPTED",admission);
+                assertEquals(0,jdbc.queryForObject("select count(*) from movie_app.refund_requests where booking_id=?",Integer.class,booking));
+            } else {
+                assertEquals(201,response.getResponse().getStatus());
+                assertEquals("AWAITING_REFUND",admission);
+            }
+
+        }
+    }
+
+    private int reviewRace(UUID admin, tools.jackson.databind.JsonNode request) throws Exception {
+        return mvc.perform(post("/api/v1/admin/refund-requests/"+request.path("id").asText()+"/decision")
+            .with(principal(admin,"ADMIN")).with(csrf()).header("Idempotency-Key",UUID.randomUUID()).contentType("application/json")
+            .content(JSON.writeValueAsString(Map.of("decision","APPROVE","reason","Concurrent review",
+                "expectedVersion",request.path("version").asLong())))).andReturn().getResponse().getStatus();
+    }
+
+    private UUID paidOnline() {
+        UUID booking=hold();
+        var attempt=payments.start(actor,booking,UUID.randomUUID(),"FAKE");
+        outcomes.put(attempt.id(),evidence(attempt,"SUCCESS"));
+        payments.reconcile(attempt.id());
+        return booking;
+    }
+
+    private tools.jackson.databind.JsonNode refund(UUID booking, UUID key, List<UUID> selected) throws Exception {
+        return body(mvc.perform(post("/api/v1/bookings/"+booking+"/refund-requests").with(principal(actor)).with(csrf())
+            .header("Idempotency-Key",key).contentType("application/json")
+            .content(JSON.writeValueAsString(Map.of("seatIds",selected,"reason","Customer refund fixture"))))
+            .andExpect(status().isCreated()).andReturn());
+    }
+
+    private tools.jackson.databind.JsonNode review(UUID admin, tools.jackson.databind.JsonNode request, String decision, UUID key) throws Exception {
+        return body(mvc.perform(post("/api/v1/admin/refund-requests/"+request.path("id").asText()+"/decision")
+            .with(principal(admin,"ADMIN")).with(csrf()).header("Idempotency-Key",key).contentType("application/json")
+            .content(JSON.writeValueAsString(Map.of("decision",decision,"reason","Admin reviewed request","expectedVersion",request.path("version").asLong()))))
+            .andExpect(status().isOk()).andReturn());
+    }
+
+    private tools.jackson.databind.JsonNode reconcileRefund(UUID admin, tools.jackson.databind.JsonNode request) throws Exception {
+        return body(mvc.perform(post("/api/v1/admin/refund-requests/"+request.path("id").asText()+"/reconcile")
+            .with(principal(admin,"ADMIN")).with(csrf())).andExpect(status().isOk()).andReturn());
     }
 
     private UUID actor(String name, String role) {

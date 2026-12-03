@@ -17,6 +17,10 @@ public class TicketAdmissions {
         int remainingAdmissions, String status) {}
     public record AdmissionTicket(UUID ticketId, UUID bookingId, Rights rights) {}
 
+    public Optional<Rights> forBooking(UUID booking) {
+        return repository.forBooking(booking).map(AdmissionTicket::rights);
+    }
+
     public Optional<AdmissionTicket> forCode(String hash) {
         return repository.forCode(hash);
     }

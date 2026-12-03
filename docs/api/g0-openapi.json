@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Movie Ticket G0 target contracts",
-    "version": "0.8.0-g8",
-    "description": "Target contracts with G1-G8 runtime schemas, including counter sales, cash receipts, transfers and Ticket printing. Other operations retain their declared implementation status. PayPal Sandbox acceptance is deferred by the owner; implementation markers do not claim provider smoke success or deployment. See docs/design/g0-http-contracts.md and docs/reports/g6-implementation.md."
+    "version": "0.9.0-g9",
+    "description": "Target contracts with G1-G9 runtime schemas, including Customer refund requests and reconciliation. Other operations retain their declared implementation status. PayPal Sandbox acceptance is deferred by the owner; implementation markers do not claim provider smoke success or deployment. See docs/design/g0-http-contracts.md and docs/reports/g6-implementation.md."
   },
   "servers": [
     {
@@ -5317,6 +5317,97 @@
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
     },
+    "/api/v1/bookings/{bookingId}/refund-options": {
+      "get": {
+        "operationId": "refundOptions",
+        "tags": [
+          "CustomerRefunds"
+        ],
+        "summary": "refundOptions",
+        "description": "Owned Booking with authoritative cutoff, observed time and eligible original-price seats.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "CustomerRefunds",
+        "x-srs-ids": [
+          "ID-21",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "REF-01–12",
+          "RSL-01–12",
+          "RAD-01–16",
+          "SRH-06–10"
+        ],
+        "x-role": "CUSTOMER",
+        "x-implementation-status": "implemented-g9",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
     "/api/v1/bookings/{bookingId}/refund-requests": {
       "post": {
         "operationId": "requestRefund",
@@ -5324,7 +5415,7 @@
           "CustomerRefunds"
         ],
         "summary": "requestRefund",
-        "description": "Own online paid purchase only; A=0, strict captured cutoff, distinct eligible seats and budget checked/reserved atomically. Amount server-derived; one-seat purchase only full. Retry recognized before fresh eligibility. Counter/cash refunds are not authorized.",
+        "description": "Own verified online purchase only, with zero admissions and strict pre-cutoff creation. Reserve captured price and seat rights atomically.",
         "security": [
           {
             "sessionCookie": [],
@@ -5417,7 +5508,7 @@
           "SRH-06–10"
         ],
         "x-role": "CUSTOMER",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g9",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -5429,7 +5520,7 @@
           "CustomerRefunds"
         ],
         "summary": "myRefundRequests",
-        "description": "Own requests, including continuing requests after cutoff or entry.",
+        "description": "Owned requests, including ongoing operations after cutoff or entry.",
         "security": [
           {
             "sessionCookie": []
@@ -5440,10 +5531,14 @@
             "$ref": "#/components/parameters/RequestId"
           },
           {
-            "$ref": "#/components/parameters/Cursor"
-          },
-          {
-            "$ref": "#/components/parameters/Limit"
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
           }
         ],
         "responses": {
@@ -5505,7 +5600,7 @@
           "SRH-06–10"
         ],
         "x-role": "CUSTOMER",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g9",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -5517,7 +5612,7 @@
           "CustomerRefunds"
         ],
         "summary": "reviewRefundRequests",
-        "description": "Customer-originated requests only; no arbitrary confirmed cancellation.",
+        "description": "Review Customer-originated requests.",
         "security": [
           {
             "sessionCookie": []
@@ -5528,10 +5623,22 @@
             "$ref": "#/components/parameters/RequestId"
           },
           {
-            "$ref": "#/components/parameters/Cursor"
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
           },
           {
-            "$ref": "#/components/parameters/Limit"
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5593,7 +5700,7 @@
           "SRH-06–10"
         ],
         "x-role": "ADMIN",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g9",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -5605,7 +5712,7 @@
           "CustomerRefunds"
         ],
         "summary": "decideRefund",
-        "description": "Approve/reject with reason/version. Approval persists intent, not completion. Original accepted request continues after cutoff/entry. Completion/safe closure are internal verified contracts, never public success flags.",
+        "description": "Approve or reject an existing Customer request. Approval precedes verified provider completion.",
         "security": [
           {
             "sessionCookie": [],
@@ -5698,7 +5805,99 @@
           "SRH-06–10"
         ],
         "x-role": "ADMIN",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g9",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
+    "/api/v1/admin/refund-requests/{refundId}/reconcile": {
+      "post": {
+        "operationId": "reconcileRefund",
+        "tags": [
+          "CustomerRefunds"
+        ],
+        "summary": "reconcileRefund",
+        "description": "Process or observe the original approved provider operation. Amount, reference and outcome are server-owned.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "refundId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refund"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "CustomerRefunds",
+        "x-srs-ids": [
+          "ID-21",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "REF-01–12",
+          "RSL-01–12",
+          "RAD-01–16",
+          "SRH-06–10"
+        ],
+        "x-role": "ADMIN",
+        "x-implementation-status": "implemented-g9",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -8556,9 +8755,9 @@
           },
           "expectedVersion": {
             "type": "integer",
-            "format": "int32",
+            "format": "int64",
             "minimum": 1,
-            "maximum": 2147483647
+            "description": "Database bigint version; distinct from int32 setting values. Clients reject versions they cannot represent exactly."
           }
         }
       },
@@ -8568,14 +8767,18 @@
         "required": [
           "id",
           "bookingId",
+          "customerId",
           "seatIds",
           "reason",
           "amount",
           "currency",
           "status",
           "version",
-          "createdAt",
-          "observedAt"
+          "requestedAt",
+          "decidedBy",
+          "decidedAt",
+          "decisionReason",
+          "completedAt"
         ],
         "properties": {
           "id": {
@@ -8583,6 +8786,10 @@
             "format": "uuid"
           },
           "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerId": {
             "type": "string",
             "format": "uuid"
           },
@@ -8599,9 +8806,7 @@
             "type": "string"
           },
           "amount": {
-            "type": "string",
-            "pattern": "^-?[0-9]+(\\.[0-9]{1,2})?$",
-            "description": "Exact decimal; VND original purchase/report value. No floating point repricing."
+            "type": "number"
           },
           "currency": {
             "type": "string"
@@ -8620,17 +8825,79 @@
           },
           "version": {
             "type": "integer",
-            "format": "int32",
+            "format": "int64",
             "minimum": 1,
-            "maximum": 2147483647
+            "description": "Database bigint version; distinct from int32 setting values. Clients reject versions they cannot represent exactly."
           },
-          "createdAt": {
+          "requestedAt": {
             "type": "string",
             "format": "date-time"
           },
-          "observedAt": {
+          "decidedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "decisionReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "RefundOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cutoff",
+          "serverTime",
+          "eligible",
+          "seats"
+        ],
+        "properties": {
+          "cutoff": {
             "type": "string",
             "format": "date-time"
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "seats": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "label",
+                "amount"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                }
+              }
+            }
           }
         }
       },
@@ -9648,31 +9915,6 @@
           }
         }
       },
-      "RefundPage": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "items",
-          "nextCursor",
-          "observedAt"
-        ],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Refund"
-            }
-          },
-          "nextCursor": {
-            "type": "string",
-            "nullable": true
-          },
-          "observedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
       "TicketPage": {
         "type": "object",
         "additionalProperties": false,
@@ -9868,6 +10110,25 @@
           },
           "layouts": {
             "$ref": "#/components/schemas/Layouts"
+          }
+        }
+      },
+      "RefundPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "hasMore"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Refund"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
           }
         }
       }
