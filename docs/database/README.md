@@ -116,6 +116,13 @@ captured Hall. It keeps cash confirmation and the whole-group admission audit
 consistent at the database boundary. Apply it after V14. See the
 [counter runtime contract](../design/g8-counter-sales.md).
 
+## G9 refund dispatch
+
+V16 adds a durable dispatch timestamp and decision idempotency key. New
+Customer Payment Reversals use the original capture's minor units allocated
+over historical seats. Apply it after V15. See the
+[refund runtime contract](../design/g9-customer-refunds.md).
+
 ## Integration still pending
 
 - Booking/Payment services still need atomic workflows, actual QR encryption, provider authentication, idempotent dispatch/reconciliation and coherent confirmation/financial-fact writes. Unknown historic provider dates are not fabricated; old successful reversals lacking verified evidence may be enriched once after reconciliation.

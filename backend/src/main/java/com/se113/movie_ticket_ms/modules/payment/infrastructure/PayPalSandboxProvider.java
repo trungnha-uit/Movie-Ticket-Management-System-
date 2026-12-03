@@ -70,6 +70,37 @@ public final class PayPalSandboxProvider implements PaymentProvider {
         return reversal(r,o);
     }
     public Reversal queryRefund(Order o,String reference){return reversal(call("GET","/v2/payments/refunds/"+safe(reference),null,o.key().toString()),o);}
+    @Override
+    public Reversal refundCustomer(Order order, UUID key) {
+        var capture = safe(order.captureReference());
+        var body = Map.of("amount", Map.of("value",order.amount().toPlainString(),"currency_code",order.currency()),
+            "invoice_id",key.toString());
+        return customerReversal(call("POST","/v2/payments/captures/"+capture+"/refund",body,key.toString()), order, key);
+    }
+
+    @Override
+    public Reversal queryCustomerRefund(Order order, String reference) {
+        var response = call("GET","/v2/payments/refunds/"+safe(reference),null,order.key().toString());
+        if (!reference.equals(response.path("id").asText())) throw new ProviderHttp.Uncertain();
+        return customerReversal(response, order, order.key());
+    }
+
+    private Reversal customerReversal(JsonNode response, Order order, UUID key) {
+        boolean captureMatches = false;
+        for (var link : response.path("links")) {
+            if ("up".equals(link.path("rel").asText())) {
+                var uri = java.net.URI.create(link.path("href").asText());
+                captureMatches |= ("/v2/payments/captures/" + safe(order.captureReference())).equals(uri.getPath());
+            }
+        }
+        if (!captureMatches || !key.toString().equals(response.path("invoice_id").asText()))
+            throw new ProviderHttp.Uncertain();
+        var result = reversal(response, order);
+        if ("SUCCESS".equals(result.status()) && response.path("update_time").isTextual())
+            return new Reversal("SUCCESS",result.reference(),Instant.parse(response.path("update_time").asText()));
+        return result;
+    }
+
     private Reversal reversal(JsonNode r,Order o){
         if(new BigDecimal(r.path("amount").path("value").asText()).compareTo(o.amount())!=0||!o.currency().equals(r.path("amount").path("currency_code").asText()))throw new ProviderHttp.Uncertain();
         String state=r.path("status").asText();

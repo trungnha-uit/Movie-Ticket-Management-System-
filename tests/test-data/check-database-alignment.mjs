@@ -10,7 +10,7 @@ const {PGlite}=await import(pathToFileURL(resolve(engineRoot,'dist/index.js')));
 const {btree_gist}=await import(pathToFileURL(resolve(engineRoot,'dist/contrib/btree_gist.js')));
 const migrationNames=['V1__movie_ticket_schema.sql','V2__account_suspense_status.sql',
   'V3__versioned_settings_and_counter_sales.sql','V4__refunds_and_admission_rights.sql','V5__reporting_and_retention_evidence.sql',
-  'V6__finite_settings_timestamps.sql','V7__email_change_operations.sql','V8__catalog_time_and_archived_screening_guards.sql','V9__showtime_versions_and_unused_inventory.sql','V10__showtime_purchase_serialization.sql','V11__screening_revision_references.sql','V12__payment_dispatch_evidence.sql','V13__original_vnd_system_reversal.sql','V14__check_in_receipt_remaining_admissions.sql','V15__counter_cinema_and_whole_group.sql'];
+  'V6__finite_settings_timestamps.sql','V7__email_change_operations.sql','V8__catalog_time_and_archived_screening_guards.sql','V9__showtime_versions_and_unused_inventory.sql','V10__showtime_purchase_serialization.sql','V11__screening_revision_references.sql','V12__payment_dispatch_evidence.sql','V13__original_vnd_system_reversal.sql','V14__check_in_receipt_remaining_admissions.sql','V15__counter_cinema_and_whole_group.sql','V16__customer_refund_dispatch_and_quotes.sql'];
 let db=new PGlite({extensions:{btree_gist}});
 const results=[];
 const one=async(sql,args=[]) => (await db.query(sql,args)).rows[0];
@@ -50,19 +50,20 @@ async function hold(f,seats,{counter=false,cash=false}={}) {
     return b;
   });
 }
-async function confirm(f,b,{cash=false,live=false}={}) {
+async function confirm(f,b,{cash=false,live=false,fx=false}={}) {
   return transaction(async()=>{
     let payment;
     if(cash) await db.query(`INSERT INTO movie_app.cash_receipts(booking_id,staff_id,request_id,amount,currency,environment)
       VALUES($1,$2,gen_random_uuid(),$3,'VND','TEST')`,[b.id,f.staff,b.total_amount]);
     else {
       payment=await one(`INSERT INTO movie_app.payment_attempts(booking_id,provider,provider_environment,payment_method,
-        provider_reference,amount,currency,provider_amount,provider_currency,exchange_rate,status,is_active)
-        VALUES($1,$2,$3,$4,gen_random_uuid()::text,$5,'VND',$5,'VND',1,'SUCCESS',false) RETURNING *`,
-        [b.id,live?'SEPAY':'FAKE',live?'LIVE':'TEST',live?'BANK_TRANSFER':'FAKE',b.total_amount]);
+        provider_reference,amount,currency,provider_amount,provider_currency,exchange_rate,exchange_rate_source,exchange_rate_quoted_at,status,is_active)
+        VALUES($1,$2,$3,$4,gen_random_uuid()::text,$5,'VND',$6,$7,$8,$9,case when $9::text is null then null else now() end,'SUCCESS',false) RETURNING *`,
+        [b.id,fx?'PAYPAL':live?'SEPAY':'FAKE',fx?'SANDBOX':live?'LIVE':'TEST',fx?'CARD':live?'BANK_TRANSFER':'FAKE',b.total_amount,
+          fx?'0.05':b.total_amount,fx?'USD':'VND',fx?'0.00017':'1',fx?'test quote':null]);
       await db.query(`INSERT INTO movie_app.payment_events(payment_attempt_id,event_type,reported_status,verification_status,
         reported_reference,reported_amount,reported_currency,provider_occurred_at,processed_at)
-        VALUES($1,'CALLBACK','SUCCESS','VERIFIED',$2,$3,'VND',clock_timestamp(),clock_timestamp())`,[payment.id,payment.provider_reference,b.total_amount]);
+        VALUES($1,'CALLBACK','SUCCESS','VERIFIED',$2,$3,$4,clock_timestamp(),clock_timestamp())`,[payment.id,payment.provider_reference,payment.provider_amount,payment.provider_currency]);
     }
     await db.query(`UPDATE movie_app.bookings SET status='CONFIRMED',confirmed_at=now() WHERE id=$1`,[b.id]);
     await db.query(`UPDATE movie_app.showtime_seats SET state='BOOKED',hold_expires_at=NULL WHERE booking_id=$1`,[b.id]);
@@ -205,6 +206,20 @@ try {
     await confirm(f,cash,{cash:true});
     assert.equal((await one('SELECT count(*)::int n FROM movie_app.payment_attempts WHERE booking_id=$1',[cash.id])).n,0);
     assert.equal((await one('SELECT admitted_count FROM movie_app.tickets WHERE booking_id=$1',[cash.id])).admitted_count,0);
+  });
+  await check('G9 disjoint refunds allocate exactly the captured provider minor units', async()=>{
+    const fx=await fixture({seatCount:3});
+    const booking=await hold(fx,fx.seats);
+    const {payment}=await confirm(fx,booking,{fx:true});
+    let cents=0;
+    for(const seat of fx.seats){
+      const request=await refund(fx,booking,[seat],crypto.randomUUID());
+      const original=await one('select amount from movie_app.refund_requests where id=$1',[request]);
+      assert.equal(Number(original.amount),100);
+      const quote=await one('select movie_app.customer_refund_quote($1,$2)*100 as cents',[request,payment.id]);
+      cents+=Number(quote.cents);
+    }
+    assert.equal(cents,5);
   });
   await check('G8 Counter cash and audit cannot commit partial completion',async()=>{
     const counter=await fixture({start:"clock_timestamp()-interval '5 minutes'",seatCount:2});
