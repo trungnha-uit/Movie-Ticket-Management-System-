@@ -16,6 +16,10 @@ import org.springframework.test.context.*;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.util.ReflectionTestUtils.getField;
 import static org.springframework.test.util.ReflectionTestUtils.setField;
 
@@ -80,7 +84,7 @@ class G6IntegrationTests {
     @Autowired MockMvc mvc;
     @Autowired org.springframework.transaction.PlatformTransactionManager manager;
     @Autowired com.se113.movie_ticket_ms.modules.tickets.infrastructure.TicketQrTokens qr;
-    UUID actor,showtime;List<UUID> seats;
+    UUID actor,showtime,cinema;List<UUID> seats;
     @BeforeAll static void schema(@Autowired JdbcTemplate jdbc)throws Exception{
         assertEquals("g6_tests",jdbc.queryForObject("select current_database()",String.class));
         if(Boolean.FALSE.equals(jdbc.queryForObject("select exists(select 1 from pg_namespace where nspname='movie_app')",Boolean.class))){
@@ -88,6 +92,11 @@ class G6IntegrationTests {
         }
         else if(!jdbc.queryForObject("select pg_get_functiondef('movie_app.guard_financial_source()'::regprocedure)",String.class).contains("ELSIF v.amount=p.provider_amount"))
             jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V13__original_vnd_system_reversal.sql")));
+        if (Boolean.FALSE.equals(jdbc.queryForObject("""
+                select exists(select 1 from information_schema.columns
+                where table_schema='movie_app' and table_name='ticket_validation_logs' and column_name='remaining_after')
+                """, Boolean.class)))
+            jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V14__check_in_receipt_remaining_admissions.sql")));
     }
     @BeforeEach void fixture(){
         creates.set(0);refunds.set(0);orders.clear();outcomes.clear();refunded.clear();loseRefundResponse=false;
@@ -95,7 +104,7 @@ class G6IntegrationTests {
         jdbc.execute("with v as (insert into movie_app.system_setting_versions(max_seats,m_seat_holds,m_movie_gap,m_refund,source) values(10,10,15,180,'INITIAL_OWNER_POLICY') returning id) insert into movie_app.current_system_settings select true,id from v");
         actor=customer("buyer");
         UUID location=jdbc.queryForObject("insert into movie_app.locations(name,code) values('G6','g6') returning id",UUID.class);
-        UUID cinema=jdbc.queryForObject("insert into movie_app.cinemas(location_id,name,address,check_in_opens_before_minutes,check_in_closes_after_minutes) values(?,'G6 cinema','Test',60,60) returning id",UUID.class,location);
+        cinema=jdbc.queryForObject("insert into movie_app.cinemas(location_id,name,address,check_in_opens_before_minutes,check_in_closes_after_minutes) values(?,'G6 cinema','Test',60,60) returning id",UUID.class,location);
         UUID layout=jdbc.queryForObject("insert into movie_app.seat_layouts(name) values('G6 layout') returning id",UUID.class);
         for(int n=1;n<=2;n++)jdbc.update("insert into movie_app.seat_layout_positions(seat_layout_id,seat_code,row_label,column_number,position_x,position_y) values(?,?,'A',?,?,0)",layout,"A"+n,n,n);
         UUID hall=jdbc.queryForObject("insert into movie_app.halls(cinema_id,seat_layout_id,name) values(?,?,'G6 Hall') returning id",UUID.class,cinema,layout);
@@ -302,12 +311,90 @@ class G6IntegrationTests {
         assertEquals("CONFIRMED",holds.read(actor,booking).hold().status());assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.tickets",Integer.class));
     }
     org.springframework.test.web.servlet.request.RequestPostProcessor principal(UUID id){
+        return principal(id, "CUSTOMER");
+    }
+    org.springframework.test.web.servlet.request.RequestPostProcessor principal(UUID id, String role){
         var version=jdbc.queryForObject("select updated_at from movie_app.users where id=?",java.sql.Timestamp.class,id).toInstant();
         return org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication(
             new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
                 new com.se113.movie_ticket_ms.modules.identity.application.AccountIdentity.SessionUser(id,version),null,
-                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_CUSTOMER"))));
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + role))));
     }
+    @Test void issuedQrSupportsScopedPreviewAndConcurrentGroupAdmission() throws Exception {
+        UUID booking = hold();
+        var attempt = payments.start(actor, booking, UUID.randomUUID(), "FAKE");
+        outcomes.put(attempt.id(), evidence(attempt, "SUCCESS"));
+        payments.reconcile(attempt.id());
+        var customerTickets = mvc.perform(get("/api/v1/tickets/mine").with(principal(actor)))
+            .andExpect(status().isOk()).andReturn();
+        var ticket = JSON.readTree(customerTickets.getResponse().getContentAsString()).path("tickets").get(0);
+        assertEquals(booking.toString(), ticket.path("bookingId").asText());
+        String code = ticket.path("qrToken").asText();
+        assertEquals(43, code.length());
+        var other = mvc.perform(get("/api/v1/tickets/mine").with(principal(customer("different-owner"))))
+            .andExpect(status().isOk()).andReturn();
+        assertTrue(JSON.readTree(other.getResponse().getContentAsString()).path("tickets").isEmpty());
+
+        UUID staff = actor("check-in-staff", "CINEMA_STAFF");
+        UUID secondStaff = actor("check-in-second", "CINEMA_STAFF");
+        UUID admin = actor("check-in-admin", "ADMIN");
+        String previewPath = "/api/v1/staff/check-ins/preview";
+        String scan = JSON.writeValueAsString(Map.of("qrToken", code, "showtimeId", showtime));
+        for (var principal : List.of(principal(actor), principal(admin, "ADMIN"), principal(staff, "CINEMA_STAFF"))) {
+            mvc.perform(post(previewPath).with(principal).with(csrf()).contentType("application/json").content(scan))
+                .andExpect(status().isForbidden());
+        }
+        jdbc.update("insert into movie_app.staff_cinema_assignments(staff_id,cinema_id,assigned_by) values(?,?,?),(?,?,?)",
+            staff, cinema, admin, secondStaff, cinema, admin);
+        mvc.perform(post(previewPath).with(principal(staff, "CINEMA_STAFF")).contentType("application/json").content(scan))
+            .andExpect(status().isForbidden());
+        var early = mvc.perform(post(previewPath).with(principal(staff, "CINEMA_STAFF")).with(csrf())
+            .contentType("application/json").content(scan)).andExpect(status().isOk()).andReturn();
+        assertEquals("CHECK_IN_TOO_EARLY", JSON.readTree(early.getResponse().getContentAsString()).path("result").asText());
+        jdbc.update("update movie_app.cinemas set check_in_opens_before_minutes=1441 where id=?", cinema);
+        var dashboard = mvc.perform(get("/api/v1/staff/showtimes").with(principal(staff, "CINEMA_STAFF")))
+            .andExpect(status().isOk()).andReturn();
+        assertEquals(showtime.toString(), JSON.readTree(dashboard.getResponse().getContentAsString()).path("showtimes").get(0).path("id").asText());
+        var preview = mvc.perform(post(previewPath).with(principal(staff, "CINEMA_STAFF")).with(csrf())
+            .contentType("application/json").content(scan)).andExpect(status().isOk()).andReturn();
+        assertEquals("VALID", JSON.readTree(preview.getResponse().getContentAsString()).path("result").asText());
+        assertEquals(0, jdbc.queryForObject("select count(*) from movie_app.ticket_validation_logs", Integer.class));
+
+        var firstKey = UUID.randomUUID();
+        var first = enter(staff, code, firstKey, 1);
+        assertEquals("ACCEPTED", first.path("result").asText());
+        assertEquals(1, first.path("remainingAdmissions").asInt());
+        var gate = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var left = pool.submit(() -> { gate.await(); return enter(staff, code, UUID.randomUUID(), 1); });
+            var right = pool.submit(() -> { gate.await(); return enter(secondStaff, code, UUID.randomUUID(), 1); });
+            assertEquals(Set.of("ACCEPTED", "FULLY_USED"),
+                Set.of(left.get(20, TimeUnit.SECONDS).path("result").asText(), right.get(20, TimeUnit.SECONDS).path("result").asText()));
+        }
+        assertEquals(first, enter(staff, code, firstKey, 1));
+        mvc.perform(post("/api/v1/staff/check-ins").with(principal(staff, "CINEMA_STAFF")).with(csrf())
+            .header("Idempotency-Key", firstKey).contentType("application/json")
+            .content(JSON.writeValueAsString(Map.of("qrToken", code, "showtimeId", showtime, "count", 2))))
+            .andExpect(status().isConflict());
+        assertEquals(2, jdbc.queryForObject("select count(*) from movie_app.ticket_validation_logs where result='ACCEPTED'", Integer.class));
+        assertEquals(2, jdbc.queryForObject("select count(*) from movie_app.showtime_seats where booking_id=? and state='BOOKED'", Integer.class, booking));
+    }
+
+    private UUID actor(String name, String role) {
+        return jdbc.queryForObject("""
+            insert into movie_app.users(email,password_hash,full_name,role,status,email_verified_at)
+            values(?,'synthetic-hash',?,?,'ACTIVE',now()) returning id
+            """, UUID.class, name + "@example.test", name, role);
+    }
+
+    private tools.jackson.databind.JsonNode enter(UUID staff, String code, UUID key, int count) throws Exception {
+        var receipt = mvc.perform(post("/api/v1/staff/check-ins").with(principal(staff, "CINEMA_STAFF")).with(csrf())
+            .header("Idempotency-Key", key).contentType("application/json")
+            .content(JSON.writeValueAsString(Map.of("qrToken", code, "showtimeId", showtime, "count", count))))
+            .andExpect(status().isOk()).andReturn();
+        return JSON.readTree(receipt.getResponse().getContentAsString());
+    }
+
     @Test void ownedApiRequiresCustomerAndCsrf()throws Exception{
         UUID booking=hold();String path="/api/v1/bookings/"+booking+"/payment-attempts";
         var post=org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path);

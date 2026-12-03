@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Movie Ticket G0 target contracts",
-    "version": "0.6.0-g6",
-    "description": "Target contracts with G1-G6 runtime schemas, including owned online payment methods/Attempts/status/refresh and authenticated provider hints. Other operations retain their declared implementation status. PayPal Sandbox acceptance is deferred by the owner; implementation markers do not claim provider smoke success or deployment. See docs/design/g0-http-contracts.md and docs/reports/g6-implementation.md."
+    "version": "0.7.0-g7",
+    "description": "Target contracts with G1-G7 runtime schemas, including online payments, My Tickets and Staff check-in. Other operations retain their declared implementation status. PayPal Sandbox acceptance is deferred by the owner; implementation markers do not claim provider smoke success or deployment. See docs/design/g0-http-contracts.md and docs/reports/g6-implementation.md."
   },
   "servers": [
     {
@@ -3786,12 +3786,12 @@
     },
     "/api/v1/tickets/mine": {
       "get": {
-        "operationId": "myTicketsTarget",
+        "operationId": "myTickets",
         "tags": [
           "TicketRights"
         ],
-        "summary": "myTicketsTarget",
-        "description": "TARGET REVISION of existing endpoint; G7 must coordinate frontend migration. Principal-owned upcoming/open-window Tickets always retained; recent history through Showtime.start + 720 hours inclusive. Authoritative refund-aware rights; never delete old transactions.",
+        "summary": "myTickets",
+        "description": "Principal-owned upcoming and open-window Tickets always retained. Recent history includes Showtime start plus 720 hours inclusive. Refund-aware rights and original recoverable QR.",
         "security": [
           {
             "sessionCookie": []
@@ -3800,12 +3800,6 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
-          },
-          {
-            "$ref": "#/components/parameters/Cursor"
-          },
-          {
-            "$ref": "#/components/parameters/Limit"
           }
         ],
         "responses": {
@@ -3828,7 +3822,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TicketPage"
+                  "$ref": "#/components/schemas/MyTickets"
                 }
               }
             }
@@ -3867,7 +3861,7 @@
           "RAD-01–16"
         ],
         "x-role": "CUSTOMER",
-        "x-implementation-status": "target-revision",
+        "x-implementation-status": "implemented-g7",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -4331,6 +4325,87 @@
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
     },
+    "/api/v1/staff/showtimes": {
+      "get": {
+        "operationId": "staffCheckInShowtimes",
+        "tags": [
+          "TicketValidation"
+        ],
+        "summary": "staffCheckInShowtimes",
+        "description": "Published Showtimes for the current Staff Cinema assignment.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffDashboard"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "TicketValidation",
+        "x-srs-ids": [
+          "ID-19",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "VAL; see ticket-validation.md",
+          "RAD-01–16",
+          "CTR-13–15"
+        ],
+        "x-role": "CINEMA_STAFF",
+        "x-implementation-status": "implemented-g7",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
     "/api/v1/staff/check-ins/preview": {
       "post": {
         "operationId": "previewTicket",
@@ -4338,7 +4413,7 @@
           "TicketValidation"
         ],
         "summary": "previewTicket",
-        "description": "Sensitive QR stays out of URL. Preview consumes no rights; authoritative window/rights checked again at confirm.",
+        "description": "Sensitive QR stays in the body. Preview is read-only; confirmation rechecks rights and the Cinema window.",
         "security": [
           {
             "sessionCookie": [],
@@ -4418,7 +4493,7 @@
           "CTR-13–15"
         ],
         "x-role": "CINEMA_STAFF",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g7",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -4430,7 +4505,7 @@
           "TicketValidation"
         ],
         "summary": "confirmCheckIn",
-        "description": "Atomic audited count using E=N-A-R-B and inclusive Cinema window. No universal max 10. Identical replay returns original result; new group uses new key. Counter group uses full present group count.",
+        "description": "Atomic online admission using E=N-A-R-B. Both Cinema window boundaries are inclusive. Identical replay returns the original audit receipt.",
         "security": [
           {
             "sessionCookie": [],
@@ -4456,7 +4531,7 @@
           }
         },
         "responses": {
-          "201": {
+          "200": {
             "description": "Success",
             "headers": {
               "X-Request-ID": {
@@ -4513,7 +4588,7 @@
           "CTR-13–15"
         ],
         "x-role": "CINEMA_STAFF",
-        "x-implementation-status": "not-implemented",
+        "x-implementation-status": "implemented-g7",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
@@ -7739,6 +7814,170 @@
           }
         }
       },
+      "MyTickets": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "serverTime",
+          "tickets"
+        ],
+        "properties": {
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tickets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "bookingId",
+                "customerName",
+                "details",
+                "startsAt",
+                "checkInOpensAt",
+                "checkInClosesAt",
+                "seatCount",
+                "admittedCount",
+                "refundedCount",
+                "blockedCount",
+                "remainingAdmissions",
+                "status",
+                "qrToken"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "bookingId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "customerName": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "startsAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "checkInOpensAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "checkInClosesAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "seatCount": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "admittedCount": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "refundedCount": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "blockedCount": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "remainingAdmissions": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "VALID",
+                    "PARTIALLY_USED",
+                    "USED",
+                    "AWAITING_REFUND",
+                    "REFUNDED",
+                    "EXPIRED"
+                  ]
+                },
+                "qrToken": {
+                  "type": "string",
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "StaffDashboard": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cinema",
+          "serverTime",
+          "showtimes"
+        ],
+        "properties": {
+          "cinema": {
+            "type": "string",
+            "nullable": true
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "showtimes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "movie",
+                "hall",
+                "startsAt",
+                "opensAt",
+                "closesAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "movie": {
+                  "type": "string"
+                },
+                "hall": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "opensAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "closesAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          }
+        }
+      },
       "PreviewInput": {
         "type": "object",
         "additionalProperties": false,
@@ -7749,7 +7988,8 @@
         "properties": {
           "qrToken": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 512
           },
           "showtimeId": {
             "type": "string",
@@ -7768,7 +8008,8 @@
         "properties": {
           "qrToken": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 512
           },
           "showtimeId": {
             "type": "string",
@@ -7788,6 +8029,7 @@
         "required": [
           "ticketId",
           "showtimeId",
+          "result",
           "rights",
           "opensAt",
           "closesAt",
@@ -7796,14 +8038,70 @@
         "properties": {
           "ticketId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true
           },
           "showtimeId": {
             "type": "string",
             "format": "uuid"
           },
+          "result": {
+            "type": "string",
+            "enum": [
+              "VALID",
+              "PARTIALLY_USED",
+              "INVALID_QR",
+              "FULLY_USED",
+              "WRONG_SHOWTIME",
+              "INVALID_SHOWTIME",
+              "CHECK_IN_TOO_EARLY",
+              "CHECK_IN_TOO_LATE",
+              "AWAITING_REFUND",
+              "REFUNDED"
+            ]
+          },
           "rights": {
-            "$ref": "#/components/schemas/Rights"
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "purchasedCount",
+              "admittedCount",
+              "refundedCount",
+              "blockedCount",
+              "remainingAdmissions",
+              "status"
+            ],
+            "properties": {
+              "purchasedCount": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "admittedCount": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "refundedCount": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "blockedCount": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "remainingAdmissions": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "nullable": true
           },
           "opensAt": {
             "type": "string",
@@ -7837,13 +8135,23 @@
           },
           "ticketId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true
           },
           "result": {
             "type": "string",
             "enum": [
               "ACCEPTED",
-              "REJECTED"
+              "INVALID_QR",
+              "FULLY_USED",
+              "WRONG_SHOWTIME",
+              "INVALID_COUNT",
+              "EXCEEDS_REMAINING",
+              "INVALID_SHOWTIME",
+              "CHECK_IN_TOO_EARLY",
+              "CHECK_IN_TOO_LATE",
+              "AWAITING_REFUND",
+              "REFUNDED"
             ]
           },
           "admittedCount": {
@@ -7854,7 +8162,8 @@
           "remainingAdmissions": {
             "type": "integer",
             "format": "int32",
-            "minimum": 0
+            "minimum": 0,
+            "nullable": true
           },
           "processedAt": {
             "type": "string",

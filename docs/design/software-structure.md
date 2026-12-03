@@ -8,6 +8,11 @@ Live schema update 2026-11-30: V6–V13 were applied as Supabase migration
 See [deployment record](../database/supabase-deployment-2026-11-30.md).
 Earlier delivery-time "not a live rollout" notes below retain historical context.
 
+G7 application delivery: My Tickets uses server time and refund-aware admission
+rights. The Staff workspace lists Showtime choices for its assigned Cinema and
+separates QR preview from atomic check-in. V14 stores the accepted check-in
+allowance for replay. See the [G7 contract](g7-ticket-validation.md).
+
 G6 application delivery 2026-11-30: Booking composes durable Payment Attempts,
 verified outcomes, atomic purchase/seat/Ticket confirmation and late-capture
 resolution through module contracts. Payment owns immutable quotes, external

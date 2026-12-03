@@ -102,9 +102,15 @@ Settings use a numeric domain rejecting fractions and values outside int32 repre
 
 The owner confirmed the remaining D08 daily rule: adjustments for a closed source period use **the first day of the next open month**, retaining the provider date/original period and server recording time separately. V5 validates source amount/component/basis and adjustment effective date.
 
+## G7 check-in receipt
+
+V14 extends the existing validation audit with the remaining allowance captured
+by each accepted operation. Existing audit rows stay intact. Apply V14 after
+V13 before enabling the Staff API. See the [G7 contract](../design/g7-ticket-validation.md).
+My Tickets uses the V4 rights view and Showtime-based history rule.
+
 ## Integration still pending
 
-- Existing backend Admin/Staff edit/reset behavior must align with D04. Existing MyTickets Java still uses N−A and issuance age; use the new rights/history contracts before serving refund-aware Tickets. These remaining G2/G7 behaviors are separate from the implemented G1 settings API/UI.
 - Booking/Payment services still need atomic workflows, actual QR encryption, provider authentication, idempotent dispatch/reconciliation and coherent confirmation/financial-fact writes. Unknown historic provider dates are not fabricated; old successful reversals lacking verified evidence may be enriched once after reconciliation.
 - Reporting writes source facts/explicit zero inputs and uses `close_report_month`; API/Excel filters and consistent all-Cinema composition over fixed per-Cinema source scope remain G10. Application role/ownership/CSRF remain server responsibilities.
 - D10 tables do not upload/encrypt storage objects, schedule backup, restore keys, alert operators or purge history. Existing FK/history protections remain; G11 must implement verified dependency-safe removal and measured restore before cleanup. App Admin gains no infrastructure permissions.

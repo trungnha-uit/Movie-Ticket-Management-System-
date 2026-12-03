@@ -1,6 +1,6 @@
--- Generated target schema from V1..V13; NOT an observation of the live database.
--- Run ONLY on a new empty application database. Existing V1+V2: apply V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13 in order.
--- Existing installed V3-V5 bundle: rehearse and apply V6 then V7 then V8 then V9 then V10 then V11 then V12 then V13; preserve existing snapshots.
+-- Generated target schema from V1..V14; NOT an observation of the live database.
+-- Run ONLY on a new empty application database. Existing V1+V2: apply V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14 in order.
+-- Existing installed V3-V5 bundle: rehearse and apply V6 then V7 then V8 then V9 then V10 then V11 then V12 then V13 then V14; preserve existing snapshots.
 -- Original context-only export is preserved in current_db.before-alignment.sql.
 -- Source of truth: backend/src/main/resources/db/migration/*.sql.
 -- Regenerate: node tests/test-data/build-database-schema.mjs
@@ -2313,3 +2313,26 @@ BEGIN
     NEW.recorded_at:=clock_timestamp(); RETURN NEW;
 END $$;
 COMMIT;
+
+-- ===== V14__check_in_receipt_remaining_admissions.sql =====
+SET search_path = movie_app, pg_temp;
+
+-- Keep the allowance observed by each accepted operation immutable for replay.
+-- Older audit rows have no captured figure and retain NULL.
+ALTER TABLE ticket_validation_logs ADD COLUMN remaining_after integer
+    CHECK (remaining_after IS NULL OR (remaining_after >= 0 AND result = 'ACCEPTED'));
+
+CREATE FUNCTION capture_check_in_remaining() RETURNS trigger LANGUAGE plpgsql
+SET search_path = movie_app, pg_temp AS $$
+BEGIN
+    IF NEW.result = 'ACCEPTED' THEN
+        SELECT remaining_admissions INTO STRICT NEW.remaining_after
+        FROM ticket_admission_rights WHERE ticket_id = NEW.ticket_id;
+    END IF;
+    RETURN NEW;
+END $$;
+
+CREATE TRIGGER capture_check_in_remaining BEFORE INSERT ON ticket_validation_logs
+    FOR EACH ROW EXECUTE FUNCTION capture_check_in_remaining();
+
+RESET search_path;

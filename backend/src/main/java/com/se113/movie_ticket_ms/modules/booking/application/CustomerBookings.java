@@ -11,6 +11,9 @@ public class CustomerBookings {
     private final CustomerBookingRepository repository;
     public CustomerBookings(CustomerBookingRepository repository) { this.repository = repository; }
     public record Purchase(UUID id, UUID showtimeId, int seatCount) {}
+    public java.util.Optional<UUID> confirmedOnlineShowtime(UUID bookingId) {
+        return repository.confirmedOnlineShowtime(bookingId);
+    }
     public List<Purchase> confirmed(UUID customerId) {
         return repository.confirmed(customerId);
     }

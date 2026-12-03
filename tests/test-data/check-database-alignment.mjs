@@ -10,7 +10,7 @@ const {PGlite}=await import(pathToFileURL(resolve(engineRoot,'dist/index.js')));
 const {btree_gist}=await import(pathToFileURL(resolve(engineRoot,'dist/contrib/btree_gist.js')));
 const migrationNames=['V1__movie_ticket_schema.sql','V2__account_suspense_status.sql',
   'V3__versioned_settings_and_counter_sales.sql','V4__refunds_and_admission_rights.sql','V5__reporting_and_retention_evidence.sql',
-  'V6__finite_settings_timestamps.sql','V7__email_change_operations.sql','V8__catalog_time_and_archived_screening_guards.sql','V9__showtime_versions_and_unused_inventory.sql','V10__showtime_purchase_serialization.sql','V11__screening_revision_references.sql','V12__payment_dispatch_evidence.sql','V13__original_vnd_system_reversal.sql'];
+  'V6__finite_settings_timestamps.sql','V7__email_change_operations.sql','V8__catalog_time_and_archived_screening_guards.sql','V9__showtime_versions_and_unused_inventory.sql','V10__showtime_purchase_serialization.sql','V11__screening_revision_references.sql','V12__payment_dispatch_evidence.sql','V13__original_vnd_system_reversal.sql','V14__check_in_receipt_remaining_admissions.sql'];
 let db=new PGlite({extensions:{btree_gist}});
 const results=[];
 const one=async(sql,args=[]) => (await db.query(sql,args)).rows[0];
@@ -106,6 +106,49 @@ try {
     VALUES(10,10,15,180,'INITIAL_OWNER_POLICY','infinity')`,[],/settings_finite_effective_at/));
   const paid=await confirm(f,b);
   await check('captured purchase and Ticket are consistent',async()=>assert.equal((await one('SELECT remaining_admissions FROM movie_app.ticket_admission_rights WHERE booking_id=$1',[b.id])).remaining_admissions,5));
+  await check('G7 partial entry, excess, final entry and immutable replay receipt',async()=>{
+    const group=await fixture();
+    const booking=await hold(group,group.seats.slice(0,5));
+    const {ticket}=await confirm(group,booking);
+    const enter=(key,count,hash=ticket.qr_token_hash,staff=group.staff,showtime=group.showtime)=>one(
+      'select result, admitted_count, remaining_after, scanned_at from movie_app.check_in_ticket($1,$2,$3,$4,$5)',
+      [key,hash,staff,showtime,count]);
+    assert.equal((await enter(crypto.randomUUID(),1,'unknown')).result,'INVALID_QR');
+    assert.equal((await enter(crypto.randomUUID(),1,ticket.qr_token_hash,group.staff,f.showtime)).result,'WRONG_SHOWTIME');
+    assert.equal((await enter(crypto.randomUUID(),0)).result,'INVALID_COUNT');
+    await assert.rejects(()=>enter(crypto.randomUUID(),1,ticket.qr_token_hash,group.customer),/CINEMA_STAFF/);
+    const firstKey=crypto.randomUUID();
+    const first=await enter(firstKey,3);
+    assert.equal(first.result,'ACCEPTED');
+    assert.equal(first.remaining_after,2);
+    assert.equal((await enter(crypto.randomUUID(),3)).result,'EXCEEDS_REMAINING');
+    const final=await enter(crypto.randomUUID(),2);
+    assert.equal(final.result,'ACCEPTED');
+    assert.equal(final.remaining_after,0);
+    assert.deepEqual(await enter(firstKey,3),first);
+    await assert.rejects(()=>enter(firstKey,2),/payload conflict/);
+    assert.equal((await enter(crypto.randomUUID(),1)).result,'FULLY_USED');
+    assert.equal((await one("select count(*)::int n from movie_app.showtime_seats where booking_id=$1 and state='BOOKED'",[booking.id])).n,5);
+    assert.equal((await one("select count(*)::int n from movie_app.ticket_validation_logs where ticket_id=$1 and result='ACCEPTED'",[ticket.id])).n,2);
+  });
+  await check('G7 Cinema-specific close rejects a new group while the old receipt replays',async()=>{
+    const short=await fixture({start:"clock_timestamp()+interval '5 seconds'",seatCount:2});
+    const booking=await hold(short,short.seats);
+    const {ticket}=await confirm(short,booking);
+    await db.query('update movie_app.cinemas set check_in_closes_after_minutes=0 where id=$1',[short.cinema]);
+    const enter=key=>one('select result, remaining_after, scanned_at from movie_app.check_in_ticket($1,$2,$3,$4,1)',
+      [key,ticket.qr_token_hash,short.staff,short.showtime]);
+    const key=crypto.randomUUID();
+    const original=await enter(key);
+    assert.equal(original.result,'ACCEPTED');
+    const {delay}=await one('select greatest(0,ceil(extract(epoch from (starts_at-clock_timestamp()))*1000))::int delay from movie_app.showtimes where id=$1',[short.showtime]);
+    await new Promise(resolve=>setTimeout(resolve,delay+30));
+    assert.equal((await enter(crypto.randomUUID())).result,'CHECK_IN_TOO_LATE');
+    assert.deepEqual(await enter(key),original);
+    assert.equal((await one('select admitted_count from movie_app.tickets where id=$1',[ticket.id])).admitted_count,1);
+    await rejects('update movie_app.cinemas set check_in_closes_after_minutes=-1 where id=$1',[short.cinema],/check constraint/);
+    await rejects('update movie_app.cinemas set check_in_opens_before_minutes=null where id=$1',[short.cinema],/not-null constraint/);
+  });
   const key=(await one('SELECT gen_random_uuid() id')).id;
   const refundId=await refund(f,b,f.seats.slice(0,2),key);
   await check('partial refund blocks admissions but keeps seats BOOKED',async()=>{

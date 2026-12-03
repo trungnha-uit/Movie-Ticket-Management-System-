@@ -57,7 +57,7 @@ public class IdentitySecurity {
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/booking/settings").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/movies", "/api/v1/movies/*", "/api/v1/genres", "/api/v1/showtimes", "/api/v1/showtimes/*").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/locations", "/api/v1/cinemas", "/api/v1/cinemas/*/halls").permitAll()
-                .requestMatchers("/api/v1/ticket-validation/**").hasRole("CINEMA_STAFF")
+                .requestMatchers("/api/v1/ticket-validation/**", "/api/v1/staff/**").hasRole("CINEMA_STAFF")
                 .anyRequest().authenticated())
             .exceptionHandling(errors -> errors
                 .authenticationEntryPoint((request, response, ex) -> {
