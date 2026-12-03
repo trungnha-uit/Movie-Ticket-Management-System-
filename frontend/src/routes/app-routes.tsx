@@ -1,4 +1,4 @@
-import { Route, Routes, useLocation } from "react-router-dom";
+﻿import { Route, Routes, useLocation } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import Page from "../cinema-discovery";
 import MovieShowtime from "../movie-showtime";
@@ -20,6 +20,7 @@ import PageErrorBoundary from "../shared/page-error-boundary";
 
 const CreateCounterBooking = lazy(() => import("../features/staff/create-counter-booking"));
 const CounterBookings = lazy(() => import("../features/staff/counter-bookings"));
+const AdminReports = lazy(() => import("../features/admin/admin-reports"));
 const AdminRefunds = lazy(() => import("../features/admin/admin-refunds"));
 const AdminShowtimes = lazy(() => import("../features/admin/admin-showtimes"));
 const AdminVenues = lazy(() => import("../features/admin/admin-venues"));
@@ -46,7 +47,8 @@ export default function AppRoutes() {
 				<Route path="dashboard" element={<AdminOverviewPanel />} />
 				<Route path="users" element={<AdminUsersPanel />} />
 				<Route path="bookings" element={<AdminBookingsPanel />} />
-				<Route path="refunds" element={<Suspense fallback={<p role="status">Loading refund requests...</p>}><AdminRefunds /></Suspense>} />
+				<Route path="reports" element={<Suspense fallback={<p role="status">Loading reports...</p>}><AdminReports /></Suspense>} />
+                <Route path="refunds" element={<Suspense fallback={<p role="status">Loading refund requests...</p>}><AdminRefunds /></Suspense>} />
 				<Route path="movies" element={<AdminMoviesPanel />} />
 				<Route path="settings" element={<AdminSettings />} />
 				<Route path="showtimes" element={<Suspense fallback={<p role="status">Loading Showtimes...</p>}><AdminShowtimes /></Suspense>} />
@@ -66,3 +68,4 @@ export default function AppRoutes() {
 		</PageErrorBoundary>
 	);
 }
+

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+﻿import { useState, type ReactNode } from "react";
 import {
 	Link,
 	Outlet,
@@ -777,7 +777,7 @@ export default function AdminDashboard({ user }: { user: SessionUser }) {
 	const [mobileMenu, setMobileMenu] = useState(false);
 	const { pathname } = useLocation();
 	const active =
-		pathname === "/admin/refunds" ? "refunds" : pathname === "/admin/showtimes" ? "showtimes" : pathname === "/admin/venues" ? "venues" : pathname === "/admin/settings" ? "settings" : pathname === "/admin/movies"
+		pathname === "/admin/reports" ? "reports" : pathname === "/admin/refunds" ? "refunds" : pathname === "/admin/showtimes" ? "showtimes" : pathname === "/admin/venues" ? "venues" : pathname === "/admin/settings" ? "settings" : pathname === "/admin/movies"
 			? "movies"
 			: pathname === "/admin/users"
 				? "users"
@@ -854,7 +854,8 @@ export default function AdminDashboard({ user }: { user: SessionUser }) {
 							to: "/admin/bookings",
 							icon: Ticket,
 						},
-						{ id: "refunds", label: "Refund requests", to: "/admin/refunds", icon: Ticket },
+						{ id: "reports", label: "Reports", to: "/admin/reports", icon: TrendingUp },
+                        { id: "refunds", label: "Refund requests", to: "/admin/refunds", icon: Ticket },
 						{ id: "settings", label: "Settings", to: "/admin/settings", icon: Settings },
 						{ id: "venues", label: "Venues", to: "/admin/venues", icon: LayoutDashboard },
 						{ id: "showtimes", label: "Showtimes", to: "/admin/showtimes", icon: CalendarDays },
@@ -943,7 +944,7 @@ export default function AdminDashboard({ user }: { user: SessionUser }) {
 										? "Movie"
 										: active === "users"
 											? "User"
-											: active === "refunds" ? "Refund requests" : active === "showtimes" ? "Showtimes" : active === "venues" ? "Venues" : active === "settings" ? "Settings" : "Booking"}
+											: active === "reports" ? "Reports" : active === "refunds" ? "Refund requests" : active === "showtimes" ? "Showtimes" : active === "venues" ? "Venues" : active === "settings" ? "Settings" : "Booking"}
 							</span>
 						</span>
 					</div>
@@ -1003,3 +1004,4 @@ export function AdminOverviewPanel() {
 		</section>
 	);
 }
+
