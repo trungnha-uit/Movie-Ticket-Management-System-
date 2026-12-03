@@ -2,6 +2,9 @@
 
 Baseline: owner decision 2026-11-16, [ADR 0009](../../docs/adr/0009-customer-refund-approval.md), SRS ID-21/BM20/QD54–57 and UC-17/18. These are specifications for G9, not implemented automation or executed results. All REF cases are **Not Run**. Use an isolated database and a deterministic fake Payment Provider, never live refunds.
 
+Current result: see [G9 verification](../traceability/g9-customer-refunds.md) for
+the cases run since this baseline and the remaining acceptance limits.
+
 D05 release/uncertainty behavior was subsequently decided on 2026-11-17 in
 [ADR 0012](../../docs/adr/0012-refund-completion-seat-release.md), with planned
 [RSL-01–12](refund-seat-release.md). Approval alone does not release seats.

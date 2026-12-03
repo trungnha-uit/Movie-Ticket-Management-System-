@@ -777,7 +777,7 @@ export default function AdminDashboard({ user }: { user: SessionUser }) {
 	const [mobileMenu, setMobileMenu] = useState(false);
 	const { pathname } = useLocation();
 	const active =
-		pathname === "/admin/showtimes" ? "showtimes" : pathname === "/admin/venues" ? "venues" : pathname === "/admin/settings" ? "settings" : pathname === "/admin/movies"
+		pathname === "/admin/refunds" ? "refunds" : pathname === "/admin/showtimes" ? "showtimes" : pathname === "/admin/venues" ? "venues" : pathname === "/admin/settings" ? "settings" : pathname === "/admin/movies"
 			? "movies"
 			: pathname === "/admin/users"
 				? "users"
@@ -854,6 +854,7 @@ export default function AdminDashboard({ user }: { user: SessionUser }) {
 							to: "/admin/bookings",
 							icon: Ticket,
 						},
+						{ id: "refunds", label: "Refund requests", to: "/admin/refunds", icon: Ticket },
 						{ id: "settings", label: "Settings", to: "/admin/settings", icon: Settings },
 						{ id: "venues", label: "Venues", to: "/admin/venues", icon: LayoutDashboard },
 						{ id: "showtimes", label: "Showtimes", to: "/admin/showtimes", icon: CalendarDays },
@@ -863,8 +864,8 @@ export default function AdminDashboard({ user }: { user: SessionUser }) {
 							to={item.to}
 							aria-current={active === item.id ? "page" : undefined}
 							onClick={() => setMobileMenu(false)}
-							onPointerEnter={() => store.prefetch(item.id)}
-							onFocus={() => store.prefetch(item.id)}
+							onPointerEnter={() => item.id !== "refunds" && store.prefetch(item.id)}
+							onFocus={() => item.id !== "refunds" && store.prefetch(item.id)}
 							className={`flex items-center gap-3 rounded-md px-3 py-3 text-xs no-underline transition-colors ${active === item.id ? "bg-[#1d3c37] text-[#dff5ed]" : "text-[#8a94a5] hover:bg-[#1a2431] hover:text-white"}`}
 						>
 							<item.icon size={17} />
@@ -942,7 +943,7 @@ export default function AdminDashboard({ user }: { user: SessionUser }) {
 										? "Movie"
 										: active === "users"
 											? "User"
-											: active === "showtimes" ? "Showtimes" : active === "venues" ? "Venues" : active === "settings" ? "Settings" : "Booking"}
+											: active === "refunds" ? "Refund requests" : active === "showtimes" ? "Showtimes" : active === "venues" ? "Venues" : active === "settings" ? "Settings" : "Booking"}
 							</span>
 						</span>
 					</div>

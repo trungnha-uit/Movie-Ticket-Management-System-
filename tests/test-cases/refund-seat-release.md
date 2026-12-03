@@ -2,6 +2,9 @@
 
 Baseline: owner decision 2026-11-17, [ADR 0012](../../docs/adr/0012-refund-completion-seat-release.md), SRS ID-21/BM20/QD55–57 and UC-18. These planned G9 cases extend [REF-01–12](customer-refunds.md). All RSL cases are **Not Run**; this file adds no executable automation or application/database implementation.
 
+Current result: see [G9 verification](../traceability/g9-customer-refunds.md) for
+the cases run since this baseline and the remaining acceptance limits.
+
 Fixture: an eligible Customer owns a paid five-seat Booking with a Ticket, no admitted people, and an eligible partial request for two seats. The request reserves the server-calculated refund amount and blocks the requested admissions. Other cases use independent full-refund and concurrent/replay fixtures. Use an isolated database, controlled server time and a deterministic fake provider; no real refunds. D09 cutoff follows [ADR 0016](../../docs/adr/0016-settings-refund-cutoff-history-and-routes.md); first-entry eligibility and E=N-A-R-B now follow [ADR 0013](../../docs/adr/0013-refund-admission-eligibility-and-counts.md)/[RAD-01–16](refund-admission-rights.md).
 
 | Case | Scenario | Expected result | Planned verification |

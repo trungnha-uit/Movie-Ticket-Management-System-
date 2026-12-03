@@ -1,5 +1,9 @@
 # Running tests
 
+G9 uses the native G6 integration and browser runners below. The isolated fake
+provider exercises refund review, final failure, uncertain result recovery and
+completion. See [G9 verification](../../tests/traceability/g9-customer-refunds.md).
+
 G8 uses the same isolated runners for cash, transfer, printing and whole-group
 admission. See the [G8 evidence](../../tests/traceability/g8-counter-sales.md).
 

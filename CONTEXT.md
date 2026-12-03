@@ -72,6 +72,10 @@ _Avoid_: refund completion, proof of returned money
 A restriction preventing the requested portion of a Ticket from being used for admission while its refund request is unresolved. It does not make the corresponding BOOKED seats available for sale.
 _Avoid_: Seat Hold, released seat
 
+**Refund dispatch claim**:
+The persisted record that an approved Customer refund operation may already have been sent to its payment provider. Recovery uses that original operation identity and evidence.
+_Avoid_: refund completion, authority to send another refund
+
 **Payment reconciliation reversal**:
 A refund or cancellation required to resolve a payment outcome, such as a late successful payment whose seats cannot be fulfilled.
 _Avoid_: Customer refund request, Customer cancellation

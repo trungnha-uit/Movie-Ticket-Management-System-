@@ -9,11 +9,11 @@ async function fixtureCall(path,body){
  const response=await fetch('http://127.0.0.1:18089'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer g6-browser-fixture','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
  if(!response.ok)throw new Error('Fixture control failed');return response.json();
 }
-async function checkout(t,index){
+async function checkout(t,index,firstSeat="E1",secondSeat="E2"){
  await t.navigateTo(`${base}/login?returnTo=${encodeURIComponent('/seat-selection?showtime='+ids[index])}`)
   .typeText(Selector('input[type="email"]'),process.env.G6_CUSTOMER_EMAIL).typeText(Selector('input[type="password"]'),'G5BrowserTests2026!')
   .click(Selector('button[type="submit"]')).expect(Selector('h1').innerText).eql('G5 film');
- await t.click(Selector('.seat-selection-seat').withExactText('E1')).click(Selector('.seat-selection-seat').withExactText('E2')).click(button('Confirm seats'))
+ await t.click(Selector('.seat-selection-seat').withExactText(firstSeat)).click(Selector('.seat-selection-seat').withExactText(secondSeat)).click(button('Confirm seats'))
   .click(Selector('a').withExactText('Resume Booking')).expect(button('Pay captured seat total').hasAttribute('disabled')).notOk();
  const id=await ClientFunction(()=>new URLSearchParams(location.search).get('booking'))();
  return {id,hold:(await read(id)).hold};
@@ -125,4 +125,31 @@ test('Staff cash sale prints the same paid Ticket and separately admits the whol
   .resizeWindow(375, 812)
   .expect(ClientFunction(() => document.documentElement.scrollWidth <= innerWidth)()).ok()
   .takeScreenshot('g8-counter-ticket-mobile.png');
+});
+
+test('Customer submits a refund and Admin verifies completion through the original provider operation',async t=>{
+ const {id}=await checkout(t,3,"E3","E4");
+ await t.click(button('Pay captured seat total'));
+ const attempt=await Selector('[data-testid="attempt-id"]').innerText;
+ await fixtureCall('/orders/'+attempt+'/outcome',{status:'SUCCESS'});
+ await t.click(button('Check payment status')).click(Selector('a').withText('View Ticket and QR'));
+ const target=Selector('.account-ticket').withText(id);
+ await t.click(target.find('button').withExactText('Request a refund'))
+  .click(Selector('dialog label').withText('E3')).click(Selector('dialog label').withText('E4'))
+  .typeText('#refund-reason','Browser refund fixture').click(button('Submit request'))
+  .expect(Selector('[role="status"]').withText('submitted for review').exists).ok()
+  .expect(target.getAttribute('data-status')).eql('AWAITING_REFUND')
+  .click(button('Sign out'))
+  .navigateTo(base+'/login?returnTo=%2Fadmin%2Frefunds')
+  .typeText(Selector('input[type="email"]'),process.env.G9_ADMIN_EMAIL)
+  .typeText(Selector('input[type="password"]'),'G5BrowserTests2026!')
+  .click(Selector('button[type="submit"]'));
+ const review=Selector('article[aria-label="Customer refund request"]').withText(id);
+ await t.expect(review.innerText).contains('Pending review')
+  .typeText(review.find('textarea'),'Approved for browser fixture')
+  .click(review.find('button').withExactText('Approve request'))
+  .expect(review.innerText).contains('Approved')
+  .click(review.find('button').withExactText('Check provider status'))
+  .expect(review.innerText).contains('Refund completed')
+  .takeScreenshot('g9-admin-refund.png');
 });

@@ -34,6 +34,8 @@ try{
   await install('g6_browser_tests','backend/src/main/resources/db/migration/V14__check_in_receipt_remaining_admissions.sql');
  if(!command('g6_browser_tests',"select 1 from information_schema.columns where table_schema='movie_app' and table_name='bookings' and column_name='counter_cinema_id'"))
   await install('g6_browser_tests','backend/src/main/resources/db/migration/V15__counter_cinema_and_whole_group.sql');
+ if(!command('g6_browser_tests',"select 1 from information_schema.columns where table_schema='movie_app' and table_name='refund_requests' and column_name='decision_request_id'"))
+  await install('g6_browser_tests','backend/src/main/resources/db/migration/V16__customer_refund_dispatch_and_quotes.sql');
  command('g6_browser_tests','create extension if not exists pgcrypto with schema extensions');
  const run=randomUUID();
  const seed=(await readFile(join(root,'tests/test-data/g5-browser-seed.sql'),'utf8')).replaceAll("current_database()<>'g5_browser_tests'","current_database()<>'g6_browser_tests'").replaceAll('__RUN__',run);
@@ -54,6 +56,8 @@ try{
      ('2038-01-05T12:00:00Z'::timestamptz-clock_timestamp()))/60)+5
      from movie_app.locations l where l.id=c.location_id and l.code='g5-${run}';
    commit;`);
+ command('g6_browser_tests', `update movie_app.users set password_hash=extensions.crypt('G5BrowserTests2026!',extensions.gen_salt('bf')) where email='g5-admin-${run}@example.test'`);
+ process.env.G9_ADMIN_EMAIL='g5-admin-'+run+'@example.test';
  process.env.G7_STAFF_EMAIL='g7-staff-'+run+'@example.test';
  process.env.G6_CUSTOMER_EMAIL='g5-customer-'+run+'@example.test';
  process.env.G6_SHOWTIMES=command('g6_browser_tests',`select string_agg(s.id::text,',' order by starts_at) from movie_app.showtimes s join movie_app.movies m on m.id=s.movie_id where m.slug='g5-${run}'`);
@@ -76,7 +80,7 @@ try{
  if(!failures){
   const state=JSON.parse(command('g6_browser_tests',`select json_build_object('bookings',count(*),'confirmed',count(*) filter(where b.status='CONFIRMED'),'attempts',(select count(*) from movie_app.payment_attempts p where p.booking_id in (select id from movie_app.bookings where customer_id=b.customer_id)),'tickets',(select count(*) from movie_app.tickets t where t.booking_id in(select id from movie_app.bookings where customer_id=b.customer_id))) from movie_app.bookings b where b.customer_id=(select id from movie_app.users where email='g5-customer-${run}@example.test') group by b.customer_id`));
   await writeFile(join(output,'database-final-state.json'),JSON.stringify({run,...state,providerCreates:provider.stats.creates},null,2));
-  if(state.bookings!==3||state.confirmed!==2||state.attempts!==4||state.tickets!==2||provider.stats.creates!==4)throw new Error('Unexpected browser/native DB state');
+  if(state.bookings!==4||state.confirmed!==3||state.attempts!==5||state.tickets!==3||provider.stats.creates!==5||provider.stats.refunds!==1)throw new Error('Unexpected browser/native DB state');
   const counter = JSON.parse(command('g6_browser_tests',`
     select json_build_object('receipts', count(distinct c.id), 'tickets', count(distinct t.id),
         'admissions', max(t.admitted_count), 'audit', count(distinct a.id), 'collections', count(distinct f.id))
@@ -88,7 +92,15 @@ try{
   if(counter.receipts!==1||counter.tickets!==1||counter.admissions!==2||counter.audit!==1||counter.collections!==1)
    throw new Error('Unexpected counter receipt, Ticket or admission state');
   await writeFile(join(output,'counter-final-state.json'),JSON.stringify(counter,null,2));
-  console.log('PASS native DB reconciliation: 3 Bookings, 4 Attempts/dispatches, 2 confirmed Tickets.');
+  const refunded = JSON.parse(command('g6_browser_tests', `
+    select json_build_object('requests',count(distinct r.id),'refunded',sum(r.amount),'facts',count(distinct f.id))
+    from movie_app.refund_requests r join movie_app.users u on u.id=r.customer_id
+    join movie_app.financial_events f on f.booking_id=r.booking_id and f.kind='REFUND'
+    where r.status='COMPLETED' and u.email='g5-customer-${run}@example.test'
+  `));
+  if(refunded.requests!==1 || refunded.facts!==1 || refunded.refunded!==200000) throw new Error('Unexpected G9 refund evidence');
+  await writeFile(join(output,'refund-final-state.json'),JSON.stringify(refunded,null,2));
+  console.log('PASS native DB reconciliation for online purchases, counter sale and one refund.');
  }
  exitStatus=failures?1:0;
 }catch(error){console.error(error);}

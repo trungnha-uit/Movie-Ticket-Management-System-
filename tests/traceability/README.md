@@ -1,5 +1,7 @@
 # Traceability
 
+[G9 Customer refunds and settlement verification](g9-customer-refunds.md).
+
 [G7 My Tickets and Staff check-in verification](g7-ticket-validation.md).
 
 2026-11-30: BKG-UI-01–03 in [page recovery cases](../test-cases/page-recovery.md)

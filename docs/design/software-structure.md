@@ -8,6 +8,11 @@ Live schema update 2026-11-30: V6–V13 were applied as Supabase migration
 See [deployment record](../database/supabase-deployment-2026-11-30.md).
 Earlier delivery-time "not a live rollout" notes below retain historical context.
 
+G9 application delivery: Booking owns the Customer request and review workflow.
+Payment prepares and reconciles one durable approved reversal per request.
+Verified evidence and the V4 rights transition finalize together. See the
+[refund runtime contract](g9-customer-refunds.md).
+
 G8 application delivery: Staff works within the assigned Cinema to create
 Counter Bookings, collect cash or reconcile an electronic transfer, and print
 the original Ticket. Whole-group entry is a separate audited action. See the

@@ -2,6 +2,9 @@
 
 Baseline: owner decision 2026-11-17, [ADR 0013](../../docs/adr/0013-refund-admission-eligibility-and-counts.md), SRS ID-19/BM18/QD46–51 and ID-21/BM20/QD54–57, UC-17/18/26. These planned G7/G9 cases are all **Not Run**. No application, SQL or executable automation is changed by this specification.
 
+Current result: see [G9 verification](../traceability/g9-customer-refunds.md) for
+the cases run since this baseline and the remaining acceptance limits.
+
 Use an isolated database, controlled server clock, deterministic fake refund provider and synchronized concurrent operations. Default fixture: a paid online Customer Booking for five seats, one Ticket/QR, actual admitted count zero, valid refund request timing and a valid check-in window. Independent fixtures isolate each race/result. `N` = original purchases, `A` = actual admissions, `R` = successfully refunded seats, `B` = distinct unresolved blocked seats, `E=N-A-R-B` = immediately usable admissions. D09 cutoff/version follows [ADR 0016](../../docs/adr/0016-settings-refund-cutoff-history-and-routes.md) and SRH cases; this suite isolates admission-right invariants.
 
 | Case | Scenario | Expected result | Planned verification |

@@ -100,6 +100,14 @@ reader does not generate replacement credentials or issue new tickets.
 
 Verified G6 checkout issues the Ticket and QR. Customers recover it in My Tickets after signing in again. Empty accounts show an empty state.
 
+## Customer refunds
+
+My Tickets opens a seat-specific refund form for a Booking. The server provides
+the captured cutoff and original prices, then checks eligibility again at
+submission. The refund request history shows pending review, decision,
+processing, awaiting verification and final outcomes. See
+[the G9 runtime contract](g9-customer-refunds.md).
+
 ## Verification
 
 Backend: `IdentityProfileTests`, `MyTicketsTests`, `TicketQrTokensTests`; opt-in

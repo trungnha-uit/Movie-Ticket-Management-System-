@@ -1,3 +1,4 @@
+import { RefundDialog, RefundHistory } from "./customer-refunds";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -52,7 +53,7 @@ function isPast(ticket: CustomerTicket, now: number) {
 	);
 }
 
-function TicketCard({ ticket, now }: { ticket: CustomerTicket; now: number }) {
+function TicketCard({ ticket, now, requestRefund }: { ticket: CustomerTicket; now: number; requestRefund: () => void }) {
 	const status = ticket.remainingAdmissions > 0 && now > Date.parse(ticket.checkInClosesAt)
 		? "EXPIRED" : ticket.status;
 	const inactive = status !== "VALID" && status !== "PARTIALLY_USED";
@@ -142,6 +143,8 @@ function TicketCard({ ticket, now }: { ticket: CustomerTicket; now: number }) {
 							<dt>Blocked by refund</dt><dd>{ticket.blockedCount}</dd>
 						</div>}
 					</dl>
+					{status === "VALID" && ticket.admittedCount === 0 && ticket.remainingAdmissions > 0 &&
+						<button type="button" onClick={requestRefund} className={actionClass + " mt-5 min-h-11"}>Request a refund</button>}
 					<p className="mb-0 mt-5 break-all border-t border-dashed border-[#e1d9ce] pt-4 font-mono text-[10px] text-[#93887b]">
 						BOOKING {ticket.bookingId}
 					</p>
@@ -196,6 +199,8 @@ export default function AccountPage() {
 	const [tickets, setTickets] = useState<CustomerTicket[]>([]);
 	const [ticketError, setTicketError] = useState("");
 	const [ticketLoading, setTicketLoading] = useState(true);
+	const [refundBooking, setRefundBooking] = useState<string>();
+	const [refundsSubmitted, setRefundsSubmitted] = useState(0);
 	const [reload, setReload] = useState(0);
 	const [now, setNow] = useState(0);
 	useEffect(() => {
@@ -530,6 +535,10 @@ export default function AccountPage() {
 										</button>
 									))}
 								</div>
+								{customer && <>
+									{refundsSubmitted > 0 && <p role="status" className="text-sm text-[#315d43]">Refund request submitted for review.</p>}
+									<RefundHistory key={refundsSubmitted} highlight={refundsSubmitted > 0} />
+								</>}
 								{ticketError && (
 									<div
 										role="alert"
@@ -578,7 +587,7 @@ export default function AccountPage() {
 								) : (
 									<div className="grid gap-5">
 										{visibleTickets.map((ticket) => (
-											<TicketCard key={ticket.id} ticket={ticket} now={now} />
+											<TicketCard key={ticket.id} ticket={ticket} now={now} requestRefund={()=>setRefundBooking(ticket.bookingId)} />
 										))}
 									</div>
 								)}
@@ -591,6 +600,11 @@ export default function AccountPage() {
 						)}
 					</div>
 				)}
+				{refundBooking && <RefundDialog booking={refundBooking} close={()=>setRefundBooking(undefined)} done={()=>{
+					setRefundBooking(undefined);
+					setRefundsSubmitted(value=>value+1);
+					setReload(value=>value+1);
+				}} />}
 				<footer className="mt-14 flex flex-wrap justify-between gap-3 border-t border-[#e2d9cb] pt-6 text-[9px] uppercase tracking-[.13em] text-[#aa9a86]">
 					<span>The Lumière Cinémathèque</span>
 					<span>For the love of the big screen.</span>
