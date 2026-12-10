@@ -126,6 +126,11 @@ test('Staff cash sale prints the same paid Ticket and separately admits the whol
   .resizeWindow(375, 812)
   .expect(ClientFunction(() => document.documentElement.scrollWidth <= innerWidth)()).ok()
   .takeScreenshot('g8-counter-ticket-mobile.png');
+ const reference=await ClientFunction(()=>new URLSearchParams(location.search).get('booking'))();
+ await t.click(Selector('a').withExactText('Back to sales'))
+  .typeText(Selector('input[title="Enter the 36-character Booking reference."]'),reference)
+  .click(button('Look up Booking'))
+  .expect(Selector('[role="status"]').withText('Verified collection recorded').innerText).contains('Ticket issued');
 });
 
 test('Customer submits a refund and Admin verifies completion through the original provider operation',async t=>{

@@ -569,6 +569,11 @@ class G6IntegrationTests {
         assertNull(jdbc.queryForObject("select customer_id from movie_app.bookings where id=?", UUID.class, id));
 
         String path = "/api/v1/staff/bookings/" + id;
+        var unpaidDiagnostic = body(mvc.perform(get(path + "/purchase-status").with(staffPrincipal))
+            .andExpect(status().isOk()).andReturn());
+        assertFalse(unpaidDiagnostic.path("collectionRecorded").asBoolean());
+        assertFalse(unpaidDiagnostic.path("ticketIssued").asBoolean());
+        mvc.perform(get(path + "/purchase-status").with(principal(actor))).andExpect(status().isForbidden());
         mvc.perform(get(path + "/ticket").with(staffPrincipal)).andExpect(status().isNotFound());
         mvc.perform(post(path + "/admission").with(staffPrincipal).with(csrf()).header("Idempotency-Key",UUID.randomUUID()))
             .andExpect(status().isNotFound());
@@ -585,6 +590,12 @@ class G6IntegrationTests {
         assertEquals(0,jdbc.queryForObject("select count(*) from movie_app.payment_attempts",Integer.class));
         assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.showtime_seats where booking_id=? and state='BOOKED'",Integer.class,id));
 
+        var diagnosticResponse = mvc.perform(get(path + "/purchase-status").with(staffPrincipal))
+            .andExpect(status().isOk()).andReturn();
+        assertEquals("no-store", diagnosticResponse.getResponse().getHeader("Cache-Control"));
+        var diagnostic = body(diagnosticResponse);
+        assertEquals(JSON.valueToTree(Map.of("bookingId", id, "bookingStatus", "CONFIRMED",
+            "collectionRecorded", true, "ticketIssued", true)), diagnostic);
         var ticket = body(mvc.perform(get(path + "/ticket").with(staffPrincipal)).andExpect(status().isOk()).andReturn());
         var reprint = body(mvc.perform(get(path + "/ticket").with(staffPrincipal)).andExpect(status().isOk()).andReturn());
         assertEquals(ticket,reprint);
@@ -609,6 +620,7 @@ class G6IntegrationTests {
         mvc.perform(put(assignment).with(adminPrincipal).with(csrf()).contentType("application/json").content(reassign)).andExpect(status().isOk());
         mvc.perform(put(assignment).with(adminPrincipal).with(csrf()).contentType("application/json").content(reassign)).andExpect(status().isConflict());
         mvc.perform(get(path + "/ticket").with(staffPrincipal)).andExpect(status().isNotFound());
+        mvc.perform(get(path + "/purchase-status").with(staffPrincipal)).andExpect(status().isNotFound());
         assertEquals(cinema,jdbc.queryForObject("select counter_cinema_id from movie_app.bookings where id=?",UUID.class,id));
         assertEquals(2,jdbc.queryForObject("select count(*) from movie_app.staff_cinema_assignment_audit where staff_id=?",Integer.class,staff));
     }

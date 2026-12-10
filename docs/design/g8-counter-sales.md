@@ -1,10 +1,23 @@
 # G8 counter sales
 
+G11 adds read-only Payment and Ticket lookup under Staff Sales. A Staff member
+enters the exact Booking reference. The backend verifies the current assignment
+against the Cinema of the captured screening for both online and counter purchases.
+It returns only Booking state, whether a verified collection was recorded, and
+whether a Ticket exists. This endpoint reads local records without calling the
+provider and exposes neither customer details nor Ticket QR. Counter printing and
+online check-in continue through their existing scoped endpoints.
+
 Admin selects a Cinema for a Staff member in Users. The assignment version is
 the latest assignment audit ID. A concurrent change returns HTTP 409 and the
 dialog can reload the current assignment. Counter actions use the authenticated
 Staff member's current Cinema. Historical purchases keep their original Cinema
 and Staff independently of later assignments.
+
+The Staff workspace shares the Admin sidebar and header layout. Its sidebar
+links to Overview, Sales, Create Booking and Check-in and keeps Sign out in
+the account footer. The header shows the current section and opens the sidebar
+on narrow screens.
 
 ## Counter purchase
 

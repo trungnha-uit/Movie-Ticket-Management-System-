@@ -57,6 +57,7 @@ const schemas = {
   SeatMap:object({customerId:uuid,screening:ref('PublicScreening'),seats:{type:'array',items:object({id:uuid,code:str,row:str,column:positive,state:{type:'string',enum:['AVAILABLE','HELD','BOOKED','SELECTED']}})},holds:{type:'array',items:ref('HeldBooking')},maxSeats:positive,serverTime:instant}),
   Buyer: object({name:text,contact:text}),
   CounterInput: object({showtimeId:uuid,seatIds:ids,buyer:ref('Buyer'),method:{type:'string',enum:['CASH','BANK_TRANSFER']}}),
+  StaffPurchaseStatus: object({bookingId:uuid,bookingStatus:str,collectionRecorded:{type:'boolean'},ticketIssued:{type:'boolean'}}),
   Booking: object({id:uuid,showtimeId:uuid,channel:{type:'string',enum:['ONLINE','COUNTER']},status:{type:'string',enum:['HELD','CONFIRMED','EXPIRED','CANCELLED','REVERSAL_PENDING','REVERSED']},seatIds:ids,totalAmount:money,currency:{type:'string',enum:['VND']},holdStartedAt:instant,holdExpiresAt:instant,settingsVersion:positive,capturedMaxSeats:positive,capturedHoldMinutes:positive,capturedRefundMinutes:positive,observedAt:instant}),
   AttemptInput: object({method:{type:'string',enum:['BANK_TRANSFER','CARD','FAKE']}}),
   AttemptCheckout:object({orderReference:str,redirectUrl:{type:'string',nullable:true},qrUrl:{type:'string',nullable:true},qrPayload:{type:'string',nullable:true}}),
@@ -229,6 +230,8 @@ op('/api/v1/staff/bookings/{bookingId}/admission','post','admitCounterGroup','Ti
 for(const [path,entries] of Object.entries(paths))
  if(path.startsWith('/api/v1/staff/bookings')||path.includes('/counter-seats')||path==='/api/v1/admin/staff/{staffId}/cinema')
   for(const entry of Object.values(entries)) entry['x-implementation-status']='implemented-g8';
+op('/api/v1/staff/bookings/{bookingId}/purchase-status','get','staffPurchaseStatus','CounterSales','CINEMA_STAFF',null,'StaffPurchaseStatus','Exact Booking lookup in the Staff Cinema. Reads recorded collection and Ticket existence without exposing buyer data, provider credentials or Ticket QR.');
+paths['/api/v1/staff/bookings/{bookingId}/purchase-status'].get['x-implementation-status']='implemented-g11';
 op('/api/v1/staff/showtimes','get','staffCheckInShowtimes','TicketValidation','CINEMA_STAFF',null,'StaffDashboard','Published Showtimes for the current Staff Cinema assignment.');
 op('/api/v1/staff/check-ins/preview','post','previewTicket','TicketValidation','CINEMA_STAFF','PreviewInput','Preview','Sensitive QR stays in the body. Preview is read-only; confirmation rechecks rights and the Cinema window.');
 op('/api/v1/staff/check-ins','post','confirmCheckIn','TicketValidation','CINEMA_STAFF','CheckInInput','CheckIn','Atomic online admission using E=N-A-R-B. Both Cinema window boundaries are inclusive. Identical replay returns the original audit receipt.',{key:true});

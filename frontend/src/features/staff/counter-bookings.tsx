@@ -8,6 +8,7 @@ import {
 } from "../../api/counter-sales-api";
 import type { PaymentAttempt } from "../../api/payments-api";
 import { counterMoney, counterTime, panel, primary, secondary } from "./counter-styles";
+import PurchaseStatus from "./purchase-status";
 
 type Operation = "cash" | "transfer" | "admission";
 
@@ -244,6 +245,6 @@ export default function CounterBookings() {
 				: <Link className={primary} to="/staff/create-booking">New counter Booking</Link>}
 		</div>
 		{id ? <SaleDetails id={id} key={id} />
-			: <SaleList key={page} page={page} follow={next => setParams({ page: String(next) })} />}
+			: <><PurchaseStatus /><SaleList key={page} page={page} follow={next => setParams({ page: String(next) })} /></>}
 	</main>;
 }

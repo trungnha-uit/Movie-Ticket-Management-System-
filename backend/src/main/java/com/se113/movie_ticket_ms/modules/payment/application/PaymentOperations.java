@@ -33,6 +33,11 @@ public class PaymentOperations {
     public Attempt get(UUID id){return find("id=?",id).stream().findFirst().orElseThrow(com.se113.movie_ticket_ms.modules.booking.application.SeatHolds.Missing::new);}
     public Optional<Attempt> byKey(UUID key){return find("idempotency_key=?",key).stream().findFirst();}
     public Optional<Attempt> latest(UUID booking){return find("booking_id=? order by created_at desc,id desc limit 1",booking).stream().findFirst();}
+    public boolean hasVerifiedCollection(UUID booking) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+            select exists(select 1 from movie_app.financial_events where booking_id=? and kind='COLLECTION')
+            """, Boolean.class, booking));
+    }
     public Optional<Attempt> active(UUID booking){return find("booking_id=? and is_active",booking).stream().findFirst();}
     public Optional<Attempt> byOrder(String provider,String environment,String reference){return find("provider=? and provider_environment=? and provider_order_reference=?",provider,environment,reference).stream().findFirst();}
     public record Verified(UUID eventId,boolean accepted,PaymentProvider.Evidence evidence) {}

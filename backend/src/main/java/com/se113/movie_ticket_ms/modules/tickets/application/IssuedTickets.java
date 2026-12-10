@@ -32,4 +32,8 @@ public class IssuedTickets {
     public Optional<String> hash(UUID booking) {
         return repository.forBooking(booking).map(CustomerTicketRepository.StoredTicket::tokenHash);
     }
+
+    public boolean exists(UUID booking) {
+        return repository.forBooking(booking).isPresent();
+    }
 }

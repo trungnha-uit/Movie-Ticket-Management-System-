@@ -5049,6 +5049,95 @@
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
     },
+    "/api/v1/staff/bookings/{bookingId}/purchase-status": {
+      "get": {
+        "operationId": "staffPurchaseStatus",
+        "tags": [
+          "CounterSales"
+        ],
+        "summary": "staffPurchaseStatus",
+        "description": "Exact Booking lookup in the Staff Cinema. Reads recorded collection and Ticket existence without exposing buyer data, provider credentials or Ticket QR.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffPurchaseStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "CounterSales",
+        "x-srs-ids": [
+          "ID-20",
+          "ID-17",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "CTR-01–16"
+        ],
+        "x-role": "CINEMA_STAFF",
+        "x-implementation-status": "implemented-g11",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
     "/api/v1/staff/showtimes": {
       "get": {
         "operationId": "staffCheckInShowtimes",
@@ -8154,6 +8243,31 @@
               "CASH",
               "BANK_TRANSFER"
             ]
+          }
+        }
+      },
+      "StaffPurchaseStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bookingId",
+          "bookingStatus",
+          "collectionRecorded",
+          "ticketIssued"
+        ],
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingStatus": {
+            "type": "string"
+          },
+          "collectionRecorded": {
+            "type": "boolean"
+          },
+          "ticketIssued": {
+            "type": "boolean"
           }
         }
       },

@@ -3,6 +3,7 @@ package com.se113.movie_ticket_ms.modules.booking.api;
 import com.se113.movie_ticket_ms.modules.booking.application.BookingPayments;
 import com.se113.movie_ticket_ms.modules.booking.application.CounterSales;
 import com.se113.movie_ticket_ms.modules.booking.application.SeatHolds;
+import com.se113.movie_ticket_ms.modules.booking.application.StaffPurchaseStatus;
 import com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository.CounterBuyer;
 import com.se113.movie_ticket_ms.modules.identity.application.AccountIdentity;
 import com.se113.movie_ticket_ms.modules.scheduling.application.PublicShowtimes;
@@ -24,10 +25,12 @@ import org.springframework.web.bind.annotation.*;
 public class CounterSalesController {
     private final CounterSales sales;
     private final BookingPayments payments;
+    private final StaffPurchaseStatus purchaseStatus;
 
-    public CounterSalesController(CounterSales sales, BookingPayments payments) {
+    public CounterSalesController(CounterSales sales, BookingPayments payments, StaffPurchaseStatus purchaseStatus) {
         this.sales = sales;
         this.payments = payments;
+        this.purchaseStatus = purchaseStatus;
     }
 
     public record Buyer(String name, String contact) {}
@@ -54,6 +57,11 @@ public class CounterSalesController {
     @GetMapping("/bookings/{id}")
     public ResponseEntity<?> read(Authentication auth, @PathVariable UUID id) {
         return ok(sales.read(staff(auth),id));
+    }
+
+    @GetMapping("/bookings/{id}/purchase-status")
+    public ResponseEntity<?> purchaseStatus(Authentication auth, @PathVariable UUID id) {
+        return ok(purchaseStatus.read(staff(auth), id));
     }
 
     @PostMapping("/bookings/{id}/end")

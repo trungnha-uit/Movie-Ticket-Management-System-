@@ -12,6 +12,8 @@ export type CounterTicket = { id: string; bookingId: string; buyerName: string; 
 
 const sales = "staff/bookings";
 const sale = (id: string) => sales + "/" + encodeURIComponent(id);
+export type StaffPurchaseStatus = { bookingId: string; bookingStatus: string; collectionRecorded: boolean; ticketIssued: boolean };
+export const staffPurchaseStatus = (id: string) => bookingRequest<StaffPurchaseStatus>(sale(id) + "/purchase-status");
 export const counterSeats = (id: string, signal: AbortSignal) =>
 	bookingRequest<CounterSeatMap>("staff/showtimes/" + encodeURIComponent(id) + "/counter-seats", { signal });
 export const counterSales = (page: number, signal: AbortSignal) => bookingRequest<{ items: CounterSale[]; hasMore: boolean }>(
