@@ -53,6 +53,7 @@ public class IdentitySecurity {
                     "/api/v1/identity/email-verification/confirm", "/api/v1/identity/email-verification/resend",
                     "/api/v1/identity/password-reset", "/api/v1/identity/password-reset/confirm").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                .requestMatchers("/api/v1/identity/password-change").hasAnyRole("ADMIN", "CINEMA_STAFF")
                 .requestMatchers("/api/v1/identity/email-change", "/api/v1/identity/email-change/**").hasRole("CUSTOMER")
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/booking/settings").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/movies", "/api/v1/movies/*", "/api/v1/genres", "/api/v1/showtimes", "/api/v1/showtimes/*").permitAll()

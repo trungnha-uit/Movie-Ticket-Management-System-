@@ -25,7 +25,7 @@ async function readJson(response: Response): Promise<Record<string, unknown>> {
 	return body as Record<string, unknown>;
 }
 
-async function postIdentity(action: "login" | "logout" | "register" | "password-reset" | "password-reset/confirm" | "email-verification/confirm" | "email-verification/resend" | "profile" | "email-change" | "email-change/confirm" | "email-change/resend", payload: object, expectedStatus: string | null, operationKey?: string) {
+async function postIdentity(action: "login" | "logout" | "register" | "password-reset" | "password-reset/confirm" | "password-change" | "email-verification/confirm" | "email-verification/resend" | "profile" | "email-change" | "email-change/confirm" | "email-change/resend", payload: object, expectedStatus: string | null, operationKey?: string) {
 	if (!apiBase) throw new Error("The account service is not available yet. Please try again later.");
 	const endpoint = apiBase.href.replace(/\/$/, "");
 	try {
@@ -39,6 +39,7 @@ async function postIdentity(action: "login" | "logout" | "register" | "password-
 		});
 		const result = await readJson(response);
 		if (!response.ok) {
+			if (action === "password-change" && typeof result.message === "string") throw new Error(result.message);
 			if (action.startsWith("email-change")) {
                 if (response.status === 401) throw new Error("Your session expired. Sign in again to change email.");
                 if (typeof result.message === "string") throw new Error(result.message);
@@ -89,6 +90,10 @@ export async function currentUser(signal?: AbortSignal): Promise<SessionUser | n
 }
 
 export const signOut = () => postIdentity("logout", {}, "SIGNED_OUT");
+
+export async function changeWorkspacePassword(currentPassword: string, newPassword: string) {
+	await postIdentity("password-change", { currentPassword, newPassword }, "PASSWORD_CHANGED");
+}
 
 export type CustomerProfile = SessionUser & { phone: string | null };
 

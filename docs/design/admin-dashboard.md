@@ -7,6 +7,10 @@ and `/admin/dashboard`; Movie, User and Booking are child routes at `/admin/movi
 `/admin/users` and `/admin/bookings`. The earlier Movie/Revenue section anchors
 are replaced by real section navigation. See [Movie creation](admin-movies.md).
 
+**Change password** is available in the sidebar and prompts for the
+current password. **Reset password** in Users applies to Cinema Staff rows.
+See [workspace password management](identity.md#workspace-password-management).
+
 G1 delivery 2026-11-19 adds a fifth WORKSPACE item, Settings, at `/admin/settings`
 in this same layout. It loads the current configuration directly, uses optimistic
 PUT with CSRF, and requires explicit reload on version conflict. Settings are not

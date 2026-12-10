@@ -41,7 +41,15 @@ Customers:
 
 Owner decision (2026-11-17, D04): only an authenticated active Customer may update their own permitted name/phone profile fields under SRS ID-05/BM05/QD13–14 and UC-09. Admin and Cinema Staff cannot self-edit profile fields: the backend rejects their profile mutations and the UI offers no Edit profile action or editable profile form. Session identity/role display and authorized workspace navigation do not grant profile editing or Customer ticket access. Preserve account ID, verified email, role/status, credentials, provider links and Booking/Ticket ownership; email change and password recovery remain separate workflows. See [ADR 0011](../adr/0011-customer-profile-and-password-reset-roles.md). Code/UI/test alignment remains G2.
 
-Owner decision (2026-11-17, D04): Forgot password is restricted to ACTIVE Customers with their current verified email, including Google Customers creating a first password. Admin and Cinema Staff are ineligible. This replaces the 2026-10-25 Admin exception. Enforce eligibility at request and token redemption; do not issue reset tokens/email to those roles or accept previously issued Admin tokens under the new policy. Customer tokens remain one-time, expire after 30 minutes and invalidate old sessions on successful password change. This does not introduce a provisioning or administrative password-reset function.
+Owner decision (2026-11-17, D04): Forgot password is restricted to ACTIVE Customers with their current verified email, including Google Customers creating a first password. Admin and Cinema Staff are ineligible. This replaces the 2026-10-25 Admin exception. Enforce eligibility at request and token redemption; do not issue reset tokens/email to those roles or accept previously issued Admin tokens under the new policy. Customer tokens remain one-time, expire after 30 minutes and invalidate old sessions on successful password change.
+
+Owner decision (2026-12-04): active Admin and Cinema Staff may change their
+own password in their authenticated dashboard after verifying their current
+password. Admin may also set a replacement password for a Cinema Staff account
+in Users. Both operations preserve identity and account status. Self-change
+refreshes the initiating session and expires the others. A Staff password reset
+expires all earlier sessions of the target. Neither operation sends a recovery
+email. See [ADR 0023](../adr/0023-workspace-password-management.md).
 
 ## Email Verification Rules
 

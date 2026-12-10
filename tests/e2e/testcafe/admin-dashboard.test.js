@@ -27,6 +27,39 @@ const logoutApi = RequestMock().onRequestTo(/\/api\/v1\/identity\/csrf$/).respon
   .onRequestTo({ url: logoutUrl, method: 'post' }).respond({ status: 'SIGNED_OUT' }, 200, headers);
 const sidebarLogout = Selector('aside button[aria-label="Sign out"]');
 const sidebarLinks = Selector('nav[aria-label="Workspace sections"]');
+
+const resetTarget = { ...first, role: 'CINEMA_STAFF', email: 'reset-staff@example.test' };
+const staffResetUrl = new RegExp('/api/v1/admin/users/staff/' + resetTarget.id + '/password-reset$');
+test.requestHooks(session(), RequestMock()
+  .onRequestTo(userUrl).respond({ ...users, items: [users.items[0], resetTarget, pending] }, 200, headers)
+  .onRequestTo(bookingsUrl).respond({ items: [booking], total: 1, page: 0, size: 25 }, 200, headers)
+  .onRequestTo(reportUrl).respond(reportData, 200, headers)
+  .onRequestTo(/\/api\/v1\/identity\/csrf$/).respond({ token: 'test-csrf' }, 200, headers)
+  .onRequestTo({ url: staffResetUrl, method: 'post' }).respond((request, response) => {
+    const body = JSON.parse(request.body.toString());
+    if (body.newPassword === 'Replacement123' && Object.keys(body).length === 1 && request.headers['x-csrf-token'] === 'test-csrf') {
+      response.setBody(JSON.stringify({ status: 'STAFF_PASSWORD_RESET' }));
+    } else {
+      response.statusCode = 400;
+      response.setBody(JSON.stringify({ message: 'Unexpected reset request.' }));
+    }
+  }, 200, headers))('Admin can reset a Staff password from Users', async t => {
+    const dialog = Selector('dialog');
+    await t.navigateTo(base + '/admin/users')
+      .expect(Selector('aside button').withExactText('Change password').visible).ok()
+      .expect(Selector('#users-panel button[aria-label^="Reset password for"]').count).eql(1)
+      .click(Selector('button[aria-label="Reset password for reset-staff@example.test"]'))
+      .expect(dialog.innerText).contains(resetTarget.email)
+      .expect(dialog.find('input[name="currentPassword"]').exists).notOk()
+      .typeText(dialog.find('input[name="newPassword"]'), 'Replacement123')
+      .typeText(dialog.find('input[name="confirmation"]'), 'Replacement123')
+      .click(dialog.find('button').withExactText('Reset Staff password'))
+      .expect(dialog.find('[role="status"]').innerText).contains('Staff password reset')
+      .expect(dialog.find('input[type="password"]').exists).notOk()
+      .click(dialog.find('button').withExactText('Done'))
+      .expect(url()).eql('/admin/users');
+  });
+
 const sidebarCanClick = ClientFunction(css => {
   const element = document.querySelector(css);
   if (!element) return false;

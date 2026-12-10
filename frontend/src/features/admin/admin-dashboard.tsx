@@ -15,8 +15,6 @@ import {
 	Clapperboard,
 	Download,
 	LayoutDashboard,
-	LogOut,
-	Menu,
 	Search,
 	Settings,
 	ShieldCheck,
@@ -24,10 +22,11 @@ import {
 	TrendingUp,
 	Users,
 	Wallet,
-	X,
 } from "lucide-react";
 import { type AdminOverview, type RevenueDay } from "../../api/admin-api";
 import { signOut, type SessionUser } from "../../api/identity-api";
+import WorkspaceLayout from "../../shared/workspace-layout";
+import WorkspacePasswordAction from "../identity/workspace-password-action";
 import { useAdminDataStore, useAdminResource } from "./admin-data";
 import { AdminRefreshNotice } from "./admin-workspace";
 
@@ -715,19 +714,23 @@ function DashboardReport({ days, query }: { days: number; query: string }) {
 	);
 }
 
+const sections = [
+	{ id: "overview", label: "Overview", to: "/admin", icon: LayoutDashboard },
+	{ id: "movies", label: "Movie", to: "/admin/movies", icon: Clapperboard },
+	{ id: "users", label: "User", to: "/admin/users", icon: Users },
+	{ id: "bookings", label: "Booking", to: "/admin/bookings", icon: Ticket },
+	{ id: "reports", label: "Reports", to: "/admin/reports", icon: TrendingUp },
+	{ id: "refunds", label: "Refund requests", to: "/admin/refunds", icon: Ticket },
+	{ id: "settings", label: "Settings", to: "/admin/settings", icon: Settings },
+	{ id: "venues", label: "Venues", to: "/admin/venues", icon: LayoutDashboard },
+	{ id: "showtimes", label: "Showtimes", to: "/admin/showtimes", icon: CalendarDays },
+];
+
 export default function AdminDashboard({ user }: { user: SessionUser }) {
 	const store = useAdminDataStore();
 	const [query, setQuery] = useState("");
-	const [mobileMenu, setMobileMenu] = useState(false);
 	const { pathname } = useLocation();
-	const active =
-		pathname === "/admin/reports" ? "reports" : pathname === "/admin/refunds" ? "refunds" : pathname === "/admin/showtimes" ? "showtimes" : pathname === "/admin/venues" ? "venues" : pathname === "/admin/settings" ? "settings" : pathname === "/admin/movies"
-			? "movies"
-			: pathname === "/admin/users"
-				? "users"
-				: pathname === "/admin/bookings"
-					? "bookings"
-					: "overview";
+	const active = sections.find(section => section.to === pathname)?.id ?? "overview";
 	const [loggingOut, setLoggingOut] = useState(false);
 	const [logoutError, setLogoutError] = useState("");
 	const navigate = useNavigate();
@@ -742,84 +745,23 @@ export default function AdminDashboard({ user }: { user: SessionUser }) {
 			setLoggingOut(false);
 		}
 	}
-	const initials = user.fullName
-		.split(/\s+/)
-		.filter(Boolean)
-		.slice(0, 2)
-		.map((part) => part[0])
-		.join("");
 	return (
-		<div className="admin-dashboard flex h-dvh overflow-hidden bg-[#f5f6fa] font-[Arial,Helvetica,sans-serif] text-[#252c3b] [&_h1]:m-0 [&_h2]:m-0 [&_p]:mb-0 [&_p]:mt-0 [&_svg]:shrink-0">
-			{mobileMenu && (
-				<button
-					aria-label="Close navigation"
-					className="fixed inset-0 z-30 border-0 bg-black/40 md:hidden"
-					onClick={() => setMobileMenu(false)}
-				/>
-			)}
-			<aside
-				aria-label="Admin navigation"
-				className={`${mobileMenu ? "flex" : "hidden"} fixed inset-y-0 left-0 z-40 w-[216px] shrink-0 flex-col bg-[#111821] text-[#8a94a5] md:static md:flex`}
-			>
-				<Link
-					to="/admin"
-					className="flex h-20 shrink-0 items-center gap-2.5 px-6 text-[22px] tracking-[-.035em] text-[#f6f8fb] no-underline"
-				>
-					<span className="grid h-7 w-7 place-items-center rounded-lg bg-[#8cd1bb] text-[#153d35]">
-						<Clapperboard size={17} />
-					</span>
-					<span className="flex flex-col leading-tight">
-						<strong className="whitespace-nowrap text-[15px]">THE LUMIÈRE</strong>
-						<small className="mt-1 text-[8px] tracking-[.12em]">CINÉMATHÈQUE</small>
-					</span>
-					<span className="sr-only">Admin dashboard</span>
-				</Link>
-				<div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [color-scheme:dark] [&>*]:shrink-0">
-					<p className="px-6 pb-3 pt-6 text-[9px] tracking-[.12em] text-[#647084]">
-						WORKSPACE
-					</p>
-					<nav aria-label="Workspace sections" className="space-y-1 px-3">
-						{[
-							{
-								id: "overview",
-								label: "Overview",
-								to: "/admin",
-								icon: LayoutDashboard,
-							},
-							{
-								id: "movies",
-								label: "Movie",
-								to: "/admin/movies",
-								icon: Clapperboard,
-							},
-							{ id: "users", label: "User", to: "/admin/users", icon: Users },
-							{
-								id: "bookings",
-								label: "Booking",
-								to: "/admin/bookings",
-								icon: Ticket,
-							},
-							{ id: "reports", label: "Reports", to: "/admin/reports", icon: TrendingUp },
-	                        { id: "refunds", label: "Refund requests", to: "/admin/refunds", icon: Ticket },
-							{ id: "settings", label: "Settings", to: "/admin/settings", icon: Settings },
-							{ id: "venues", label: "Venues", to: "/admin/venues", icon: LayoutDashboard },
-							{ id: "showtimes", label: "Showtimes", to: "/admin/showtimes", icon: CalendarDays },
-						].map((item) => (
-							<Link
-								key={item.id}
-								to={item.to}
-								aria-current={active === item.id ? "page" : undefined}
-								onClick={() => setMobileMenu(false)}
-								onPointerEnter={() => item.id !== "refunds" && store.prefetch(item.id)}
-								onFocus={() => item.id !== "refunds" && store.prefetch(item.id)}
-								className={`flex items-center gap-3 rounded-md px-3 py-3 text-xs no-underline transition-colors ${active === item.id ? "bg-[#1d3c37] text-[#dff5ed]" : "text-[#8a94a5] hover:bg-[#1a2431] hover:text-white"}`}
-							>
-								<item.icon size={17} />
-								{item.label}
-							</Link>
-						))}
-					</nav>
-					<p className="px-6 pb-3 pt-9 text-[9px] tracking-[.12em] text-[#647084]">
+		<WorkspaceLayout
+			workspace="Admin"
+			home="/admin"
+			fullName={user.fullName}
+			roleLabel="Administrator"
+			sections={sections}
+			active={active}
+			onSectionIntent={id => { if (id !== "refunds") store.prefetch(id); }}
+			onSignOut={logout}
+			signingOut={loggingOut}
+			signOutError={logoutError}
+			accountActions={<WorkspacePasswordAction />}
+			className="admin-dashboard bg-[#f5f6fa] text-[#252c3b] [&_h1]:m-0 [&_h2]:m-0 [&_p]:mb-0 [&_p]:mt-0 [&_svg]:shrink-0"
+			sidebarExtra={
+				<>
+					<p className="px-6 pb-3 pt-9 text-[9px] tracking-[.12em] text-[#8a94a5]">
 						PLATFORM
 					</p>
 					<Link
@@ -842,87 +784,28 @@ export default function AdminDashboard({ user }: { user: SessionUser }) {
 							</p>
 						</div>
 					</div>
+				</>
+			}
+			headerActions={active === "overview" && (
+				<label className="flex w-44 items-center gap-2 rounded-md border border-solid border-[#e6e9ef] bg-[#fafbfd] px-3 py-2 text-[#939bad] sm:w-60">
+					<Search size={13} />
+					<input
+						type="search"
+						aria-label="Search recent bookings"
+						placeholder="Search recent bookings?"
+						value={query}
+						onChange={(event) => setQuery(event.target.value)}
+						className="w-full min-w-0 border-0 bg-transparent text-[11px] text-[#566178] outline-none"
+					/>
+				</label>
+			)}
+		>
+			<main className="min-h-0 flex-1 overflow-y-auto scroll-smooth p-4 md:p-7">
+				<div className="mx-auto max-w-[1600px]">
+					<Outlet context={{ user, query }} />
 				</div>
-				<div className="shrink-0 border-0 border-t border-solid border-[#25303e] pb-[env(safe-area-inset-bottom)]">
-					<div className="flex items-center gap-2.5 px-4 py-2">
-						<span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#d9cbb7] text-[11px] text-[#413a31]">
-							{initials}
-						</span>
-						<div className="min-w-0 flex-1">
-							<p className="truncate text-[11px] text-[#e3e7ed]">
-								{user.fullName}
-							</p>
-							<p className="pt-1 text-[10px]">Administrator</p>
-						</div>
-						<button
-							aria-label="Sign out"
-							disabled={loggingOut}
-							onClick={logout}
-							className="grid size-11 shrink-0 place-items-center rounded-lg border-0 bg-transparent text-[#8a94a5] hover:text-white disabled:opacity-40"
-						>
-							<LogOut size={15} />
-						</button>
-					</div>
-					{logoutError && (
-						<p role="alert" className="px-4 pb-4 text-[11px] text-[#f2b6aa]">
-							{logoutError}
-						</p>
-					)}
-				</div>
-			</aside>
-			<div className="flex min-w-0 flex-1 flex-col">
-				<header className="flex min-h-16 shrink-0 items-center justify-between gap-4 border-0 border-b border-solid border-[#e6e9ef] bg-white px-5 md:px-7">
-					<div className="flex items-center gap-3">
-						<button
-							aria-label={
-								mobileMenu ? "Close admin navigation" : "Open admin navigation"
-							}
-							aria-expanded={mobileMenu}
-							className="border-0 bg-transparent p-1 text-[#697387] md:hidden"
-							onClick={() => setMobileMenu(!mobileMenu)}
-						>
-							{mobileMenu ? <X size={20} /> : <Menu size={20} />}
-						</button>
-						<span className="hidden text-[11px] text-[#8a93a5] sm:block">
-							Workspace <span className="mx-2 text-[#c2c9d4]">/</span>
-							<span className="text-[#354056]">
-								{active === "overview"
-									? "Overview"
-									: active === "movies"
-										? "Movie"
-										: active === "users"
-											? "User"
-											: active === "reports" ? "Reports" : active === "refunds" ? "Refund requests" : active === "showtimes" ? "Showtimes" : active === "venues" ? "Venues" : active === "settings" ? "Settings" : "Booking"}
-							</span>
-						</span>
-					</div>
-					<div className="flex min-w-0 items-center gap-5">
-						{active === "overview" && (
-							<label className="flex w-44 items-center gap-2 rounded-md border border-solid border-[#e6e9ef] bg-[#fafbfd] px-3 py-2 text-[#939bad] sm:w-60">
-								<Search size={13} />
-								<input
-									type="search"
-									aria-label="Search recent bookings"
-									placeholder="Search recent bookings…"
-									value={query}
-									onChange={(event) => setQuery(event.target.value)}
-									className="w-full min-w-0 border-0 bg-transparent text-[11px] text-[#566178] outline-none"
-								/>
-							</label>
-						)}
-						<span className="hidden items-center gap-1.5 whitespace-nowrap text-[10px] text-[#697387] lg:flex">
-							<span className="h-1.5 w-1.5 rounded-full bg-[#148477]" />
-							Admin workspace
-						</span>
-					</div>
-				</header>
-				<main className="min-h-0 flex-1 overflow-y-auto scroll-smooth p-4 md:p-7">
-					<div className="mx-auto max-w-[1600px]">
-						<Outlet context={{ user, query }} />
-					</div>
-				</main>
-			</div>
-		</div>
+			</main>
+		</WorkspaceLayout>
 	);
 }
 

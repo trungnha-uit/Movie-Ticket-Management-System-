@@ -468,6 +468,104 @@ class IdentityIntegrationTests {
         mvc.perform(get("/api/v1/identity/me").session(session)).andExpect(status().isUnauthorized());
     }
 
+    @ParameterizedTest @ValueSource(strings = {"ADMIN", "CINEMA_STAFF"})
+    void workspacePasswordChangeRequiresOldPasswordAndRevokesOtherSessions(String role) throws Exception {
+        var customer = passwordSession();
+        var change = Map.of("currentPassword", "Password123", "newPassword", "Replacement123");
+        assertEquals(403, postJson("password-change", change, customer).getResponse().getStatus());
+        assertEquals(401, postJson("password-change", change, null).getResponse().getStatus());
+        jdbc.update("update movie_app.users set role=?", role);
+        var current = loginSession(email, "Password123");
+        var other = loginSession(email, "Password123");
+        var original = identity.authenticate(email, "Password123");
+
+        mvc.perform(post("/api/v1/identity/password-change").session(current)
+            .contentType("application/json").content(JSON.writeValueAsString(change))).andExpect(status().isForbidden());
+        var wrong = postJson("password-change", Map.of("currentPassword", "Wrong123", "newPassword", "Replacement123"), current);
+        assertEquals(400, wrong.getResponse().getStatus());
+        assertEquals("INCORRECT_CURRENT_PASSWORD", body(wrong).get("code").asText());
+        assertEquals(400, postJson("password-change", Map.of("newPassword", "Replacement123"), current).getResponse().getStatus());
+        assertEquals(400, postJson("password-change",
+            Map.of("currentPassword", "Password123", "newPassword", "密".repeat(24) + "1"), current).getResponse().getStatus());
+        assertEquals(original, identity.authenticate(email, "Password123"));
+        mvc.perform(get("/api/v1/identity/me").session(other)).andExpect(status().isOk());
+
+        var changed = postJson("password-change", change, current);
+        assertEquals(200, changed.getResponse().getStatus());
+        assertEquals("PASSWORD_CHANGED", body(changed).get("status").asText());
+        mvc.perform(get("/api/v1/identity/me").session(current)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.user.id").value(original.id().toString()));
+        mvc.perform(get("/api/v1/identity/me").session(other)).andExpect(status().isUnauthorized());
+        assertThrows(RuntimeException.class, () -> identity.authenticate(email, "Password123"));
+        var updated = identity.authenticate(email, "Replacement123");
+        assertEquals(original.id(), updated.id());
+        assertEquals(role, updated.role());
+        assertEquals(original.status(), updated.status());
+        assertNotEquals("Replacement123", updated.passwordHash());
+        verify(mail, never()).passwordReset(anyString(), anyString(), anyString());
+    }
+
+    @Test void concurrentWorkspacePasswordChangesCanUseTheOldPasswordOnlyOnce() throws Exception {
+        passwordSession();
+        jdbc.update("update movie_app.users set role='CINEMA_STAFF'");
+        var first = loginSession(email, "Password123");
+        var second = loginSession(email, "Password123");
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var responses = workers.invokeAll(List.<Callable<Integer>>of(
+                () -> postJson("password-change", Map.of("currentPassword", "Password123", "newPassword", "First123"), first).getResponse().getStatus(),
+                () -> postJson("password-change", Map.of("currentPassword", "Password123", "newPassword", "Second123"), second).getResponse().getStatus()));
+            int firstStatus = responses.get(0).get();
+            int secondStatus = responses.get(1).get();
+            assertEquals(List.of(200, 401), Stream.of(firstStatus, secondStatus).sorted().toList());
+            identity.authenticate(email, firstStatus == 200 ? "First123" : "Second123");
+            assertThrows(RuntimeException.class, () -> identity.authenticate(email, firstStatus == 200 ? "Second123" : "First123"));
+        }
+    }
+
+    @Test void adminCanResetStaffPasswordWithoutChangingAccountStatusOrGrantingAccess() throws Exception {
+        passwordSession();
+        var customer = identity.authenticate(email, "Password123");
+        UUID adminId = UUID.randomUUID(), staffId = UUID.randomUUID();
+        jdbc.update("insert into movie_app.users (id,email,full_name,password_hash,role,status) values (?,?,?,?,?,'ACTIVE')",
+            adminId, "admin@fixture.test", "Admin", customer.passwordHash(), "ADMIN");
+        jdbc.update("insert into movie_app.users (id,email,full_name,password_hash,role,status) values (?,?,?,?,?,'ACTIVE')",
+            staffId, "staff@fixture.test", "Staff", customer.passwordHash(), "CINEMA_STAFF");
+        var admin = loginSession("admin@fixture.test", "Password123");
+        var staff = loginSession("staff@fixture.test", "Password123");
+        mvc.perform(post("/api/v1/admin/users/staff/" + staffId + "/password-reset").session(admin)
+            .contentType("application/json").content("{\"newPassword\":\"Replacement123\"}")).andExpect(status().isForbidden());
+        assertEquals(403, reissueStaffPassword(staffId, "Replacement123", staff).getResponse().getStatus());
+        assertEquals(404, reissueStaffPassword(adminId, "Replacement123", admin).getResponse().getStatus());
+        assertEquals(404, reissueStaffPassword(customer.id(), "Replacement123", admin).getResponse().getStatus());
+        var changed = reissueStaffPassword(staffId, "Replacement123", admin);
+        assertEquals(200, changed.getResponse().getStatus());
+        assertEquals(1, body(changed).size());
+        assertEquals("STAFF_PASSWORD_RESET", body(changed).get("status").asText());
+        mvc.perform(get("/api/v1/identity/me").session(staff)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/identity/me").session(admin)).andExpect(status().isOk());
+        assertThrows(RuntimeException.class, () -> identity.authenticate("staff@fixture.test", "Password123"));
+        assertEquals(staffId, identity.authenticate("staff@fixture.test", "Replacement123").id());
+
+        jdbc.update("update movie_app.users set status='SUSPENSE' where id=?", staffId);
+        assertEquals(200, reissueStaffPassword(staffId, "Suspended123", admin).getResponse().getStatus());
+        assertEquals("SUSPENSE", jdbc.queryForObject("select status from movie_app.users where id=?", String.class, staffId));
+        assertThrows(RuntimeException.class, () -> identity.authenticate("staff@fixture.test", "Suspended123"));
+        verify(mail, never()).passwordReset(anyString(), anyString(), anyString());
+    }
+
+    private MockHttpSession loginSession(String accountEmail, String password) throws Exception {
+        var result = postJson("login", Map.of("email", accountEmail, "password", password), null);
+        assertEquals(200, result.getResponse().getStatus());
+        return (MockHttpSession) result.getRequest().getSession();
+    }
+
+    private MvcResult reissueStaffPassword(UUID id, String newPassword, MockHttpSession session) throws Exception {
+        var csrf = csrf(session);
+        return mvc.perform(post("/api/v1/admin/users/staff/" + id + "/password-reset").session(csrf.session())
+            .header("X-CSRF-TOKEN", csrf.value()).contentType("application/json")
+            .content(JSON.writeValueAsString(Map.of("newPassword", newPassword)))).andReturn();
+    }
+
     @Test void customerProfilePersistsAndKeepsTheCurrentSession() throws Exception {
         var session = passwordSession();
         var before = body(mvc.perform(get("/api/v1/identity/me").session(session)).andReturn()).get("user");

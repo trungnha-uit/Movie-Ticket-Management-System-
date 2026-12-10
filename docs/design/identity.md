@@ -164,6 +164,21 @@ Frontend Identity actions allow up to 180 seconds (three minutes) per request,
 including the preceding CSRF request, to accommodate Render free-plan startup.
 Responses are processed as soon as they arrive; this is a timeout, not a fixed delay.
 
+## Workspace password management
+
+Admin and Cinema Staff open **Change password** in the signed-in sidebar.
+`POST /api/v1/identity/password-change` accepts `currentPassword` and
+`newPassword` and returns `PASSWORD_CHANGED`. Verification and replacement
+run in one account transaction. Only the initiating session is refreshed.
+
+Admin opens **Reset password** on a Staff row in Users.
+`POST /api/v1/admin/users/staff/{id}/password-reset` accepts `newPassword`
+and returns `STAFF_PASSWORD_RESET`. Identity checks the target role, records
+the Admin and target IDs in the application log and expires the Staff member's
+earlier sessions. The replacement uses the same password policy as provisioning.
+Both endpoints require CSRF. Credentials are omitted from responses.
+See [ADR 0023](../adr/0023-workspace-password-management.md).
+
 ## Email/password accounts
 
 Passwords use BCrypt, with at least eight characters including a number and at most

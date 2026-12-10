@@ -128,6 +128,10 @@ Nghiệm thu: tạo Booking/Showtime trước và sau đổi config cho kết qu
 
 ### G2 — Hoàn thiện Identity/Profile theo SRS — P1
 
+Ngày 04/12/2026, chủ dự án bổ sung đổi mật khẩu trong dashboard cho Admin/Staff
+với mật khẩu hiện tại và cấp lại mật khẩu Staff từ Admin Users. Forgot password
+công khai vẫn dành cho Customer. Xem [ADR 0023](../adr/0023-workspace-password-management.md).
+
 Tiến độ 25/11/2026: G2.1–G2.7 đã có commit riêng; G2.8 bổ sung hồi quy cạnh tranh,
 biên reset, UI lỗi/retry và trình duyệt với backend thật. Xem
 [báo cáo G2](../reports/g2-implementation.md) và

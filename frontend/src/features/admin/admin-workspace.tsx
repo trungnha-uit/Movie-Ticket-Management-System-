@@ -6,11 +6,13 @@ import { useOutletContext } from "react-router-dom";
 import { Search } from "lucide-react";
 import {
 	AdminAccessError,
+	resetStaffPassword,
 	updateAdminUser,
 	type AdminUser,
 } from "../../api/admin-api";
 import { type SessionUser } from "../../api/identity-api";
 import { useAdminDataStore, useAdminResource } from "./admin-data";
+import WorkspacePasswordDialog from "../identity/workspace-password-dialog";
 
 const button =
 	"rounded-lg border border-solid border-[#dce3e9] bg-white px-4 py-2 text-xs text-[#344355] hover:bg-[#edf7f3] disabled:cursor-not-allowed disabled:opacity-40";
@@ -232,6 +234,7 @@ function UsersTable({
 	);
 	const [selected, setSelected] = useState<AdminUser | null>(null);
 	const [assignmentUser, setAssignmentUser] = useState<AdminUser | null>(null);
+	const [passwordUser, setPasswordUser] = useState<AdminUser | null>(null);
 	const [notice, setNotice] = useState("");
 	if (!data) return <LoadState error={error} retry={refresh} />;
 	return (
@@ -306,10 +309,16 @@ function UsersTable({
 									>
 										Update
 									</button>
-									{user.role === "CINEMA_STAFF" && <button type="button" className={button + " ml-2"}
-										aria-label={"Assign Cinema to " + user.email} onClick={() => { setAssignmentUser(user); setNotice(""); }}>
-										Assign Cinema
-									</button>}
+									{user.role === "CINEMA_STAFF" && <>
+										<button type="button" className={button + " ml-2"}
+											aria-label={"Assign Cinema to " + user.email} onClick={() => { setAssignmentUser(user); setNotice(""); }}>
+											Assign Cinema
+										</button>
+										<button type="button" className={button + " ml-2"}
+											aria-label={"Reset password for " + user.email} onClick={() => setPasswordUser(user)}>
+											Reset password
+										</button>
+									</>}
 								</td>
 							</tr>
 						))}
@@ -327,6 +336,14 @@ function UsersTable({
 				</table>
 			</div>
 			<Pagination data={data} onPage={onPage} />
+			{passwordUser && <WorkspacePasswordDialog staff={passwordUser} close={() => setPasswordUser(null)}
+				save={async newPassword => {
+					try { await resetStaffPassword(passwordUser.id, newPassword); }
+					catch (error) {
+						if (error instanceof AdminAccessError) store.deny(error);
+						throw error;
+					}
+				}} />}
 			{assignmentUser && <AdminStaffAssignment key={assignmentUser.id} user={assignmentUser} denied={store.deny}
 				close={() => setAssignmentUser(null)} saved={() => {
 					setAssignmentUser(null);

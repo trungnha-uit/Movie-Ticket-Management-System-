@@ -118,6 +118,11 @@ export const archiveAdminMovie = (id: string): Promise<AdminMovie> => mutateAdmi
 export const createAdminStaff = (input: { fullName: string; email: string; password: string }): Promise<AdminUser> =>
 	mutateAdmin("/api/v1/admin/users/staff", "POST", input);
 
+export async function resetStaffPassword(id: string, newPassword: string) {
+	const result = await mutateAdmin(`/api/v1/admin/users/staff/${encodeURIComponent(id)}/password-reset`, "POST", { newPassword });
+	if (result?.status !== "STAFF_PASSWORD_RESET") throw new Error("The admin service returned an unexpected response.");
+}
+
 export type StaffAssignment = { staffId: string; cinemaId: string | null; version: number; changedAt: string | null };
 export async function getStaffAssignment(id: string, signal: AbortSignal): Promise<StaffAssignment> {
 	return adminResponse(await fetch("/api/v1/admin/staff/" + encodeURIComponent(id) + "/cinema", { cache: "no-store", signal }));

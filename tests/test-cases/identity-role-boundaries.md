@@ -25,3 +25,11 @@ Use an isolated database, local email/OIDC fixtures and a controlled clock. Prep
 | IAR-12 | Remove Admin/Staff edit actions while exercising pending/error session lookups, menu dismissal, logout, Admin navigation and Customer profile navigation on mobile. | No role/identity regression or unauthorized profile write; Customer editing still works. Existing Staff dashboard availability follows G8, not a new D04 entitlement. | TestCafe |
 
 Migration of existing executable coverage in G2: restrict successful profile writes in `IdentityProfileTests` and `IdentityIntegrationTests` to Customer, add denied Admin/Staff writes, replace Admin/Staff edit-success scenarios in `account.test.js`, and replace Admin reset-success expectations in `IdentityPasswordResetTests`/integration with request/redemption denial. Keep Customer password/Google recovery and session/menu regression coverage. Update traceability/run results for the new baseline rather than reusing earlier Pass evidence.
+
+## Workspace passwords
+
+| Case | Scenario | Expected result |
+|---|---|---|
+| IAR-13 | Admin or Staff opens Change password in the dashboard and tries an incorrect current password, then submits the correct one. | No write on failure. Success changes the BCrypt credential, preserves identity and status, refreshes the initiating session and expires other sessions. The old password stops working. |
+| IAR-14 | Send a self-change without CSRF/as Customer/anonymous. Race two valid changes using the same old password from separate sessions. | Unauthorized calls are denied. Exactly one concurrent change succeeds. |
+| IAR-15 | Admin resets a Staff password from Users. Try the operation as Staff and target a Customer or Admin as Admin. Repeat for a suspended Staff member. | Only a Staff target is eligible for Admin reset. Existing target sessions expire and a suspended account stays suspended. Customer recovery never sends mail for these workspace operations. |

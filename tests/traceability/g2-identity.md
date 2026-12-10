@@ -43,3 +43,22 @@ The browser provider is an OIDC/mail fixture. Live Google consent, actual email
 delivery, deployed proxy/HTTPS cookies and V6/V7 rollout are **Not Run** here.
 ACC-06/07 refund-aware admission/history work stays G7/G9. This report does not
 declare all variants/layers of every IAR/ECH case passed or complete the whole SRS.
+
+## Dashboard password management, 2026-12-04
+
+IAR-13–15 passed four Spring MVC/PostgreSQL checks on the dedicated loopback
+`identity_tests` database. They cover both self-change roles, wrong and missing
+current password, rejection above 72 UTF-8 bytes, CSRF, unauthorized or wrong-role targets,
+concurrent use of the same old password, session expiry, and a suspended
+Staff reset. The focused Maven run passed 41 checks including Customer reset,
+profile and Admin authorization regressions.
+
+Chrome TestCafe exercised mobile Staff self-change with mismatch and wrong
+current-password feedback, plus the Staff-only reset action in Admin Users.
+The Staff, Admin and account suites passed 31 checks with mocked HTTP responses.
+Frontend lint and build passed.
+
+The broader Identity run reported 78 passes and one error in the existing
+Admin suspension case. That case opens the Booking list, which queries
+`buyer_name`, a column absent from the V1/V2 Identity fixture.
+No production account or database was used.

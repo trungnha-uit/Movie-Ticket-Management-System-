@@ -168,6 +168,41 @@ public class IdentityService {
     }
 
     @Transactional
+    public Account changeWorkspacePassword(AccountIdentity principal, String currentPassword, String newPassword) {
+        var account = current(principal.accountId());
+        if (!"ADMIN".equals(account.role()) && !"CINEMA_STAFF".equals(account.role()))
+            throw new IdentityException(403, "ACCESS_DENIED", "This account cannot change a workspace password.");
+        requireCurrentSession(principal, account);
+        validatePassword(newPassword);
+        if (currentPassword == null || currentPassword.getBytes(StandardCharsets.UTF_8).length > 72
+                || account.passwordHash() == null || !passwords.matches(currentPassword, account.passwordHash()))
+            throw new IdentityException(400, "INCORRECT_CURRENT_PASSWORD", "The current password is incorrect.");
+        if (currentPassword.equals(newPassword))
+            throw new IdentityException(400, "PASSWORD_UNCHANGED", "Choose a password different from your current password.");
+        accounts.changePassword(account.id(), passwords.encode(newPassword), accounts.now());
+        return current(account.id());
+    }
+
+    @Transactional
+    public void reissueStaffPassword(AccountIdentity principal, UUID staffId, String newPassword) {
+        validatePassword(newPassword);
+        var staff = accounts.byId(staffId).filter(account -> "CINEMA_STAFF".equals(account.role())).orElseThrow(() ->
+            new IdentityException(404, "STAFF_NOT_FOUND", "This Cinema Staff account does not exist."));
+        var admin = current(principal.accountId());
+        if (!"ADMIN".equals(admin.role()))
+            throw new IdentityException(403, "ACCESS_DENIED", "Only an administrator can reset a Staff password.");
+        requireCurrentSession(principal, admin);
+        if (staff.passwordHash() != null && passwords.matches(newPassword, staff.passwordHash()))
+            throw new IdentityException(400, "PASSWORD_UNCHANGED", "Choose a different password for this Staff account.");
+        accounts.changePassword(staff.id(), passwords.encode(newPassword), accounts.now());
+    }
+
+    private static void requireCurrentSession(AccountIdentity principal, Account account) {
+        if (!account.updatedAt().equals(principal.accountVersion()))
+            throw new IdentityException(401, "SESSION_EXPIRED", "Sign in again.");
+    }
+
+    @Transactional
     public void requestPasswordReset(String email) {
         email = normalizeEmail(email);
         accounts.lockKeys("email:" + email);

@@ -97,6 +97,16 @@ An Admin creates an active Cinema Staff account with an initial password.
 The Staff member receives Cinema-specific access through a separate assignment.
 _Avoid_: public registration, role promotion
 
+**Workspace password change**:
+An authenticated Admin or Cinema Staff member replaces their own password after
+confirming their current password in the dashboard.
+_Avoid_: Forgot password, profile edit
+
+**Staff password reset**:
+An authenticated Admin sets a replacement password for an existing Cinema Staff
+account from Users. The Staff account keeps its role, status and Cinema assignment.
+_Avoid_: Customer recovery, Staff provisioning, account reactivation
+
 **Operating cost input**:
 A documented cost amount recorded for a Cinema and reporting period as an input to the profit report.
 _Avoid_: payroll calculation, inventory management
