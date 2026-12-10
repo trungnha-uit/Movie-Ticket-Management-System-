@@ -231,7 +231,8 @@ class IdentityIntegrationTests {
         var adminLogin = postJson("login", Map.of("email", adminEmail, "password", "Password123", "rememberMe", false), null);
         var adminSession = (MockHttpSession) adminLogin.getRequest().getSession();
 
-        mvc.perform(get("/api/v1/admin/bookings").session(adminSession)).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get("/api/v1/admin/users").param("q", email).session(adminSession))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
         var token = csrf(adminSession);
         mvc.perform(post("/api/v1/admin/users/" + customer.id() + "/status").session(token.session())
             .header("X-CSRF-TOKEN", token.value()).contentType("application/json").content("{\"status\":\"SUSPENSE\"}"))
@@ -297,6 +298,32 @@ class IdentityIntegrationTests {
             .andExpect(status().isForbidden());
         assertEquals(400, postJson("register", Map.of("fullName", "Customer", "email", email, "password", "Password123", "acceptedTerms", false), null).getResponse().getStatus());
         assertEquals(0, jdbc.queryForObject("select count(*) from movie_app.users", Integer.class));
+    }
+
+    @Test
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void g11RegistrationAndResetNeverExposeCredentialMaterial(org.springframework.boot.test.system.CapturedOutput output) throws Exception {
+        String password = "G11FixturePassword2026!";
+        var encoder = new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder();
+        var registration = postJson("register", Map.of("fullName", "Customer", "email", email,
+            "password", password, "acceptedTerms", true), null);
+        assertEquals(200, registration.getResponse().getStatus());
+        var response = body(registration);
+        assertFalse(response.has("code"));
+        assertFalse(response.has("token"));
+        assertTrue(encoder.matches(password, jdbc.queryForObject("select password_hash from movie_app.users", String.class)));
+        String code = sentCode;
+        assertTrue(encoder.matches(code, jdbc.queryForObject("select token_hash from movie_app.email_verifications", String.class)));
+        assertEquals(200, postJson("email-verification/confirm", Map.of("challengeId",
+            response.path("challengeId").asText(), "code", code), null).getResponse().getStatus());
+        var reset = postJson("password-reset", Map.of("email", email), null);
+        assertFalse(reset.getResponse().getContentAsString().contains(sentReset));
+        String digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+            .digest(sentReset.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertEquals(digest, jdbc.queryForObject("select token_hash from movie_app.password_reset_tokens", String.class));
+        assertFalse(output.getAll().contains(password));
+        assertFalse(output.getAll().contains(sentReset));
+        assertFalse(output.getAll().contains(code));
     }
 
     @Test void duplicateEmailAndInvalidLoginAreRejected() throws Exception {

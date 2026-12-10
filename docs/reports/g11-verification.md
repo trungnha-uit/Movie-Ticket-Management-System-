@@ -62,3 +62,11 @@ Evidence: ignored `artifacts/g11-backup/drill.json`. The drill used one archived
 expired Booking, one exported poster, synthetic key material and a new backup
 directory. Operational RPO/RTO, post-cutoff provider and admission reconciliation,
 full weekly/monthly cadence and dependency-safe primary removal remain open.
+
+## NFR-02 credential handling
+
+All 43 Identity tests passed on native test PostgreSQL. The registration/reset
+check confirmed BCrypt verification of the stored password and email challenge,
+SHA-256 storage for the reset token, and absence of the original values from the
+captured application output and applicable API responses. The suite also
+verified that reset tokens are single-use and existing sessions are revoked.
