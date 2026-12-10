@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 /** Each result has its own transaction; restart/replay cannot create a second purchase. */
 @Component
+@org.springframework.context.annotation.Profile("!recovery")
 @ConditionalOnProperty(name="payment.reconciliation.enabled",havingValue="true",matchIfMissing=true)
 public class PaymentReconciliationWorker {
     private final PaymentOperations operations;

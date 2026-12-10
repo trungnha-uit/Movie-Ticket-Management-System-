@@ -7,6 +7,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Component
+@org.springframework.context.annotation.Profile("!recovery")
 @ConditionalOnProperty(name="payment.reconciliation.enabled",havingValue="true",matchIfMissing=true)
 public class CustomerRefundWorker {
     private final CustomerRefundRepository repository;

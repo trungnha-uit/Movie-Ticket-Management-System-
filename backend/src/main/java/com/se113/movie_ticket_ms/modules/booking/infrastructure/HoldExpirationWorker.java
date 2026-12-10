@@ -9,6 +9,7 @@ import org.springframework.scheduling.annotation.*;
 
 @Configuration
 @EnableScheduling
+@org.springframework.context.annotation.Profile("!recovery")
 @ConditionalOnProperty(name="booking.expiration.enabled",havingValue="true",matchIfMissing=true)
 public class HoldExpirationWorker {
     private static final Logger LOG=LoggerFactory.getLogger(HoldExpirationWorker.class);

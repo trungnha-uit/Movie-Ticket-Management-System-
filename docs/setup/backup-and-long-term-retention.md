@@ -44,7 +44,11 @@ the owner's isolated-acceptance decision.
   channel before enabling a real schedule. The audit does not create a backup.
 - Run `node scripts/backup/g11-backup.mjs restore <verified-backup-id>` to
   restore into a separate empty verification target. The command leaves the
-  application stopped. Validate service configuration, key recovery and
+  application stopped. To verify HTTP reads, start only the isolated backend
+  with `test,recovery` and use `node tests/test-data/run-g11-recovery-http.mjs`
+  for the fixture. The recovery profile disables the expiry/payment/refund
+  workers and blocks business mutations and OIDC, while keeping normal
+  authorization on reads. Validate service configuration, key recovery and
   post-cutoff business activity before any later activation.
 
 V5 supplies eligibility, retention, package and retrieval metadata. The

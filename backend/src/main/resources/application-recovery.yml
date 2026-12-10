@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    hikari:
+      read-only: true
+
+payment:
+  fake:
+    enabled: false
+  paypal:
+    enabled: false
+  sepay:
+    enabled: false
