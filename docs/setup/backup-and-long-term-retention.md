@@ -1,4 +1,51 @@
-# Backup, archive and recovery runbook target
+# Backup, archive and recovery
+
+## Run the isolated rehearsal
+
+Start the disposable `movie-ticket-g1-tests` container, package the backend,
+then run `node tests/test-data/run-g11-booking-load.mjs` and
+`node tests/test-data/run-g11-backup-drill.mjs`. The drill clones the load fixture
+into a disposable source, creates empty verification and recovery databases, and
+uses synthetic dependencies with a temporary key outside the repo. It records
+cutoff, elapsed time, database fingerprints and package results in
+`artifacts/g11-backup/drill.json`. The production job remains inactive under
+the owner's isolated-acceptance decision.
+
+## Operator commands
+
+- Provision libpq services `G11_BACKUP_SOURCE_SERVICE` and
+  `G11_BACKUP_VERIFY_SERVICE` with separate credentials. The source needs read
+  access for the native dump. The verification service points to a fresh
+  `g11_*verify` database on a loopback PostgreSQL server. Managed Supabase
+  extensions and roles require compatibility with the chosen isolated restore
+  environment. Test the actual platform profile before activation.
+- Configure absolute mounted storage paths with `G11_BACKUP_ROOT` and
+  `G11_ARCHIVE_ROOT` and give the scheduled operator exclusive write access.
+  Configure `G11_BACKUP_OPERATOR`, `G11_BACKUP_BUILD`,
+  `G11_BACKUP_KEY_VERSION` and an independently protected
+  `G11_BACKUP_KEY_FILE` containing a base64 32-byte key. This version of the job
+  handles a single configured key version per backup directory.
+- Stage the dependency manifest as `G11_BACKUP_DEPENDENCIES`. Include
+  `configurationVersion`, `requiredKeyVersions` and `assetInventory`
+  with relative `path` and SHA-256 for every exported asset in
+  `G11_BACKUP_ASSET_ROOT`. Keep configuration secrets and QR keys in
+  independent recovery storage. The encrypted backup includes the asset bytes
+  and configuration/key references.
+- Run `node scripts/backup/g11-backup.mjs snapshot` weekly. The proposed
+  schedule is Monday 03:00 Vietnam time. Each run authenticates the encrypted
+  object, restores it in the empty verification target and checks archive
+  inventory before publishing a verified manifest or rotating copies. Retention
+  keeps 8 Monday-based weekly slots and 12 Vietnam calendar-month slots. A
+  shared object remains while any weekly or monthly slot needs it.
+- Run `node scripts/backup/g11-backup.mjs audit` independently on the
+  scheduler, for example daily at 08:00 Vietnam time. It checks authenticated
+  backup objects and fails if no recoverable cutoff is within seven days. Route
+  a nonzero exit from either command to the owner-approved operator alert
+  channel before enabling a real schedule. The audit does not create a backup.
+- Run `node scripts/backup/g11-backup.mjs restore <verified-backup-id>` to
+  restore into a separate empty verification target. The command leaves the
+  application stopped. Validate service configuration, key recovery and
+  post-cutoff business activity before any later activation.
 
 Database update 2026-11-17: V5 now supplies retention/access/package/index/retrieval/
 recovery metadata and eligibility guards; see [database guide](../database/README.md).
