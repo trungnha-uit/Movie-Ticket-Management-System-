@@ -31,7 +31,13 @@ const provisionedMutations = ClientFunction(function (accountEmail) {
 
 fixture('Identity backend and Google login').page(`${base}/login`);
 
-async function register(t, email) {
+const pasteVerificationCode = ClientFunction(code => {
+  const clipboardData = new DataTransfer();
+  clipboardData.setData('text/plain', code);
+  document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+});
+
+async function register(t, email, paste = false) {
   await t.navigateTo(`${base}/register`)
     .typeText('#full-name', 'Browser Customer').typeText('#auth-email', email)
     .typeText('#auth-password', 'Password123').typeText('#confirm-password', 'Password123')
@@ -40,9 +46,16 @@ async function register(t, email) {
   const response = await t.request(`http://127.0.0.1:19090/mail?email=${encodeURIComponent(email)}`);
   const code = response.body.code;
   await t.expect(code).match(/^[0-9]{6}$/);
-  for (let i = 0; i < 6; i++) await t.typeText(`#verification-digit-${i + 1}`, code[i], { replace: true });
-  await t.click(Selector('button').withText('VERIFY EMAIL'))
-    .expect(Selector('.auth-completed').exists).ok();
+  if (paste) {
+    await t.click('#verification-digit-1');
+    await pasteVerificationCode(code);
+    await t.expect(Selector('#verification-digit-6').value).eql(code[5])
+      .pressKey('tab').pressKey('enter');
+  } else {
+    for (let i = 0; i < 6; i++) await t.typeText(`#verification-digit-${i + 1}`, code[i], { replace: true });
+    await t.click(Selector('button').withText('VERIFY EMAIL'));
+  }
+  await t.expect(Selector('.auth-completed').exists).ok();
 }
 
 async function approveGoogle(t, email, verified = true) {
@@ -54,7 +67,7 @@ async function approveGoogle(t, email, verified = true) {
 
 test('Email registration verifies code, logs in, survives reload and logs out', async t => {
   const email = uniqueEmail();
-  await register(t, email);
+  await register(t, email, true);
   await t.navigateTo(`${base}/login`).typeText('#auth-email', email).typeText('#auth-password', 'Password123')
     .click(submit).expect(location()).eql(`${base}/`);
   const first = await sessionUser();
@@ -239,7 +252,7 @@ test('Profile recovers Google email mismatch, cancellation and invalid state', a
 for (const [role, email] of [['ADMIN','g2-admin@example.test'], ['CINEMA_STAFF','g2-staff@example.test']]) {
   test(`${role} password workspace works while profile, email change, recovery and Google remain denied`, async t => {
     await t.typeText('#auth-email', email).typeText('#auth-password', 'G2BrowserTests2026!').click(submit);
-    await t.expect(location()).eql(role === 'ADMIN' ? `${base}/admin` : `${base}/`);
+    await t.expect(location()).eql(role === 'ADMIN' ? `${base}/admin` : `${base}/staff`);
     await t.expect((await sessionUser()).body.user.role).eql(role);
     await t.navigateTo(`${base}/account`)
       .expect(Selector('#profile-name').exists).notOk()
