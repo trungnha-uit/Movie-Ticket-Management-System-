@@ -284,6 +284,18 @@ Nghiệm thu: fixture có cash/bank/card, nhiều rạp, capture/refund khác k�
 
 ### G11 — NFR, lưu trữ và nghiệm thu toàn hệ thống — P0/P1
 
+Tiến độ 10/12/2026: chủ dự án chọn nghiệm thu cô lập. Xem
+[kết quả G11](../reports/g11-verification.md) và [runbook](../setup/backup-and-long-term-retention.md).
+NFR-04/05 đạt trên workload 50 Customer sessions độc lập, p95 đọc ghế 181 ms.
+DI-03 đã có backup mã hóa, kiểm tra cutoff, verify/rotate và drill native.
+Metadata đã ghi nhận tải chi tiết Booking theo yêu cầu và in vé, gói archive
+đã qua xác minh/tra cứu và operator đã xuất dữ liệu theo yêu cầu Admin.
+Các bản ghi gốc vẫn được giữ để bảo toàn FK giao dịch và báo cáo. Nghiệm thu
+gỡ chi tiết, toàn bộ tình huống BTR và đối soát sau cutoff trước khi mở
+mutation vẫn còn mở. Profile recovery cho phép kiểm tra API đọc và chặn
+thao tác ghi cùng các worker trên DB phục hồi. Lịch và cảnh báo vận hành thật chỉ bật sau khi chọn
+operator, kho dữ liệu và kênh nhận cảnh báo.
+
 | SRS    | Việc làm / bằng chứng nghiệm thu                                                                                                                                                                             |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | NFR-01 | HTTPS/provider authentication, sai signature/reference/amount/currency/environment/replay đều không tạo xác nhận trái phép; kiểm tra log không có secret/PAN/CVV/QR plaintext. G6/G9 và cấu hình triển khai. |
@@ -299,10 +311,10 @@ Nghiệm thu: fixture có cash/bank/card, nhiều rạp, capture/refund khác k�
 - [ ] Lưu metadata hoạt động cuối/truy xuất chi tiết/export có chủ đích cuối; cả hai phải quá 1 năm lịch, đúng biên chưa chuyển. Automated aggregate/backup/maintenance không tính; thiếu bằng chứng không suy đoán inactive. Loại future/active/payment/refund/reversal chưa kết luận. Giữ truy xuất metadata riêng, không sửa giao dịch/report khi đọc.
 - [ ] Thiết kế cụm archive đầy đủ Booking/ghế/Payment/Ticket/check-in/refund/audit/settings/quote/snapshot và index primary qua public contract. Mã hóa package ngoài DB, giữ ID/master/FK/reference resolution. Kiểm chứng integrity/completeness và restore riêng trước gỡ chi tiết; recheck race/version/access rồi hoàn tất nhất quán, retry không nhân effect. Không tự xóa package dài hạn, không áp retention backup hay 30 ngày lên kho lịch sử.
 - [ ] Admin all-date search hiện index/status archive và yêu cầu chi tiết; người vận hành được chủ dự án chỉ định lấy read-only ≤24 giờ tính từ request, audit actor/time/result. Không cấp storage/restore quyền từ role Admin. Không phát lại vé, khôi phục ghế/quyền vào hoặc sửa snapshot đã chốt khi lấy lại.
-- [ ] Hiện thực [runbook dự kiến](../setup/backup-and-long-term-retention.md), diễn tập DB riêng với đủ DB/index/package/key/config/assets, kiểm tra quan hệ và immutable reports. Đối soát provider từ cutoff trước bật mutation liên quan, không gửi charge/refund mới mù quáng. Đo RPO từ cutoff recoverable và RTO từ khai báo sự cố đến usable đã kiểm chứng; lưu evidence. [BTR-01–20](../../tests/test-cases/backup-and-long-term-retention.md) tất cả Not Run, chưa có backup/restore/archive thực tế trong lần đồng bộ này.
-- [ ] CO-1/CO-2, AS-1/AS-2: không cho browser vào DB; chuẩn bị seed hierarchy/showtime/config; bổ sung quyền Staff tra cứu giao dịch chỉ đọc khi paid nhưng thiếu vé, không cung cấp credential quản trị provider.
+- [ ] Hiện thực [runbook](../setup/backup-and-long-term-retention.md), diễn tập DB riêng với đủ DB/index/package/key/config/assets, kiểm tra quan hệ và immutable reports. Đối soát provider từ cutoff trước bật mutation liên quan, không gửi charge/refund mới mù quáng. Đo RPO từ cutoff recoverable và RTO từ khai báo sự cố đến usable đã kiểm chứng; lưu evidence. Xem [đối chiếu BTR-01–20](../../tests/traceability/g11.md) để biết phạm vi đã chạy và phần còn mở.
+- [x] CO-1/CO-2, AS-1/AS-2: không cho browser vào DB; chuẩn bị seed hierarchy/showtime/config; bổ sung quyền Staff tra cứu giao dịch chỉ đọc khi paid nhưng thiếu vé, không cung cấp credential quản trị provider. Đã kiểm tra role, Cinema, giao dịch trước/sau thu tiền và UI tra cứu.
 - [ ] UI-1/HI-1/HI-2/CI-1–3: lỗi nhập/ghế/timeout/payment/check-in có hướng tiếp tục, verification hỗ trợ dán/phím; QR scan/nhập và in dùng được; mail failure không giả thành công; session cookie/CSRF/OIDC và secure transport đúng cấu hình.
-- [ ] Hồi quy recovery route §5.1: thiếu Movie/Showtime/ghế không tạo hold/Attempt/Ticket; unknown Movie/URL có 404, render failure có 500. D09 giữ /admin/dashboard, /admin/users, /admin/bookings, /admin/movies; thêm /admin/showtimes, /admin/settings, /staff/bookings, /staff/checkin, /staff/create-booking dưới hai layout. Không alias gốc; giữ deep link/proxy và backend authorization.
+- [x] Hồi quy recovery route §5.1: thiếu Movie/Showtime/ghế không tạo hold/Attempt/Ticket; unknown Movie/URL có 404, render failure có 500. D09 giữ /admin/dashboard, /admin/users, /admin/bookings, /admin/movies; thêm /admin/showtimes, /admin/settings, /staff/bookings, /staff/checkin, /staff/create-booking dưới hai layout. Không alias gốc; giữ deep link/proxy và backend authorization. Browser pass 33 ca hồi quy recovery và workspace.
 
 ## 6. Thứ tự thực hiện và điều kiện phụ thuộc
 

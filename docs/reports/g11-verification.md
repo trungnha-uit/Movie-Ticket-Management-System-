@@ -47,7 +47,7 @@ latency or capacity. Evidence is in ignored `artifacts/g11-load/results.json`.
 The native drill restored encrypted data into separate PostgreSQL databases on
 2026-12-10. Booking row fingerprints, 51 Bookings, 101 original seat lines and
 one closed report snapshot matched the isolated source. The saved cutoff was
-3.311 seconds old at the last check in the first recovery and 4.217 seconds
+2.555 seconds old at the last check in the first recovery and 3.329 seconds
 elapsed from drill start through database validation. This measures the fixture's
 database recovery, with the application stopped and provider operations absent.
 
@@ -62,6 +62,12 @@ Evidence: ignored `artifacts/g11-backup/drill.json`. The drill used one archived
 expired Booking, one exported poster, synthetic key material and a new backup
 directory. Operational RPO/RTO, post-cutoff provider and admission reconciliation,
 full weekly/monthly cadence and dependency-safe primary removal remain open.
+
+The later HTTP smoke check started the backend in the recovery profile against
+the restored database. It read Booking settings, denied seven write or OIDC
+requests, and left the Booking/payment/admission/refund fingerprint unchanged.
+Startup and validation took 6.150 seconds. The smoke check establishes read-only
+access on the fixture while financial and admission writes stay paused.
 
 ## NFR-02 credential handling
 
@@ -81,3 +87,28 @@ original QR. Checkout's browser test verifies seat-only pricing without card
 number inputs. The production profile requires PostgreSQL TLS and secure
 cookies. The isolated run used a loopback fake provider for request/settlement
 checks, so deployed HTTPS and real SePay/PayPal acceptance remain separate.
+
+## NFR-03, NFR-06, NFR-07 and NFR-08 regressions
+
+- NFR-03: all 11 G5 native tests passed. G6 also exercised the payment/expiry
+  race and online/counter competition for the same seats. Native assertions
+  checked one winning allocation and no partial seats.
+- NFR-06: 29 G6 Java checks and 5 real-backend Chrome scenarios passed. Evidence
+  covered concurrent Pay/settlement, response loss, failed retry, uncertain
+  reconciliation, cash replay and refund replay across the original identities.
+- NFR-07: G3 verified original Ticket/Booking references after Movie archival.
+  G5 verified the original screening time and price after a permitted schedule
+  edit. G6 verified refund history and the recovery drill compared an immutable
+  closed report fingerprint before and after restore.
+- NFR-08: the G3 suite passed 38 checks, including API rejection after removal
+  of the last draft Showtime and rejection of direct SQL changes to a locked
+  Hall layout. A replay of the same layout kept physical seat IDs intact.
+
+## UI, navigation and integration
+
+TestCafe passed all 13 Identity workflows with a local mail/OIDC fixture. The
+registration case pasted the six verification digits and submitted by keyboard.
+The Identity suite exercised session renewal, CSRF and mail failure on PostgreSQL.
+Browser payments, printed QR and Staff check-in kept their existing retry paths.
+Archive lookup passed the Chrome fixture and a native authorization/idempotency
+test with a verified package and an exact 24-hour retrieval deadline.
