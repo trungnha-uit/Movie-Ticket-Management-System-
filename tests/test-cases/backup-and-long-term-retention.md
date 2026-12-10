@@ -1,6 +1,6 @@
 # Backup and long-term retention acceptance cases
 
-Baseline: owner decision 2026-11-17, [ADR 0017](../../docs/adr/0017-backup-and-long-term-transaction-retention.md), SRS DI-03 and historical consistency NFR-07/08; D08 report immutability and D09 display boundaries remain applicable. All **20 cases are Not Run** specifications for G11. Use isolated storage/database, deterministic server time and synthetic transaction/key fixtures. Never rotate real backups, remove live rows or restore over production for these cases.
+Baseline: owner decision 2026-11-17, [ADR 0017](../../docs/adr/0017-backup-and-long-term-transaction-retention.md), SRS DI-03 and historical consistency NFR-07/08. D08 report immutability and D09 display boundaries remain applicable. The [G11 verification report](../../docs/reports/g11-verification.md) records executed checks and acceptance gaps. Use isolated storage/database and synthetic transaction/key fixtures.
 
 | Case | Scenario | Expected result | Planned verification |
 |---|---|---|---|
@@ -25,4 +25,4 @@ Baseline: owner decision 2026-11-17, [ADR 0017](../../docs/adr/0017-backup-and-l
 | BTR-19 | Restore after archive and closed reports exist; retrieve historical Movie/Hall/seat relationships. | Original immutable snapshots and reference meanings preserved; catalog archive distinct from transaction archive, no deleted master/cascade loss. | Reporting/history integration |
 | BTR-20 | Application Admin tries to rotate/delete backup or restore live DB; designated operator runs isolated drill. | App role grants no infrastructure authority. Isolated drill sends no live payments/mail and overwrites no production target; audit records operation and evidence. | Security + recovery integration |
 
-Trace evidence to [planned runbook](../../docs/setup/backup-and-long-term-retention.md). Existing mocked page or application tests do not prove backup, restore, retention or RPO/RTO compliance. Storage selection, named operators, schedule/alert routing, technical schema/protocol and operational drill cadence are G11 rollout work.
+See the [runbook](../../docs/setup/backup-and-long-term-retention.md). Operational verification requires the approved storage, named operators and schedule/alert routing. Database drill timings cover only the measured fixture.

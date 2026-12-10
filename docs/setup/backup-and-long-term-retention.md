@@ -47,12 +47,11 @@ the owner's isolated-acceptance decision.
   application stopped. Validate service configuration, key recovery and
   post-cutoff business activity before any later activation.
 
-Database update 2026-11-17: V5 now supplies retention/access/package/index/retrieval/
-recovery metadata and eligibility guards; see [database guide](../database/README.md).
-Its isolated SQL checks do not install this runbook, prove physical transfer/removal,
-perform a backup/restore or establish RPO/RTO. The operational steps remain G11 work.
-
-Baseline: [ADR 0017](../adr/0017-backup-and-long-term-transaction-retention.md), owner decision 2026-11-17, SRS DI-03. **Planned G11 runbook, not an installed job or completed drill.** No production commands, credentials, data transfer or deletion are performed by this document. Acceptance [BTR-01–20](../../tests/test-cases/backup-and-long-term-retention.md) is Not Run.
+V5 supplies eligibility, retention, package and retrieval metadata. The
+[archive contract](../design/g11-transaction-archive.md) covers the verified copy,
+operator export and primary-removal gate. ADR 0017 stays the SRS DI-03 baseline.
+The [verification report](../reports/g11-verification.md) records executed checks
+and the remaining acceptance gaps.
 
 ## Before activation
 
@@ -89,6 +88,7 @@ Admin requests by indexed source identity. Record request time/actor and give ar
 1. Declare incident/start the RTO clock; choose a verified recoverable cutoff and record the RPO gap. Restore to an isolated target with external provider calls, email and side-effecting jobs disabled. Keep credentials out of logs and repository.
 2. Restore database and matching archive inventory/configuration/assets; recover keys through the separate secured mechanism. Validate counts, stable IDs, relationships, source deduplication, immutable snapshots, history and archive retrieval against known fixtures/evidence.
 3. Identify external payments/refunds and potentially changed seat/admission/refund rights since the backup cutoff. Reconcile original provider operation identities through Payment contracts and restore safe rights from available evidence before enabling affected mutations; do not replay new charges/refunds/admissions or reuse an old pre-check-in count as proof of unused rights. Missing post-cutoff evidence keeps affected writes blocked and is recorded as a recovery gap.
-4. Record elapsed time through validated usable service (target RTO ≤24 hours), cutoff gap (RPO ≤7 days), versions and validation artifacts. A test restore never replaces the live database. A real cutover requires an incident-specific concrete plan with verified target, evidence and designated operator; this draft authorizes no live overwrite.
+4. Record elapsed time through validated usable service (target RTO ≤24 hours), cutoff gap (RPO ≤7 days), versions and validation artifacts. A test restore uses a separate database. A real cutover requires an incident-specific plan with verified target, evidence and designated operator.
 
-Repeat drills after changes affecting recoverability and retain execution evidence. G11 must establish the operational drill cadence and actual alert routing before rollout; no successful drill is claimed here.
+Repeat the isolated drill after changes affecting recoverability and retain the evidence.
+Set the operational drill cadence and test alert routing before rollout.

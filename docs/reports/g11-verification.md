@@ -41,3 +41,24 @@ Zero requests failed. PostgreSQL verified 50 Bookings, 50 distinct owners, two
 historical seat lines and two matching active allocations per Booking. The
 result applies to this controlled fixture and does not establish production
 latency or capacity. Evidence is in ignored `artifacts/g11-load/results.json`.
+
+## DI-03 backup and archive drill
+
+The native drill restored encrypted data into separate PostgreSQL databases on
+2026-12-10. Booking row fingerprints, 51 Bookings, 101 original seat lines and
+one closed report snapshot matched the isolated source. The saved cutoff was
+3.311 seconds old at the last check in the first recovery and 4.217 seconds
+elapsed from drill start through database validation. This measures the fixture's
+database recovery, with the application stopped and provider operations absent.
+
+The archive copy compared the source and restored group, replayed with the same
+package identity, and stayed indexed as VERIFIED with primary rows present. The
+operator exported read-only data within the request deadline. Recent export
+blocked a repeat transfer. A later backup resolved the archived package and held
+both weekly and monthly references. A missing object failed replacement without
+rotating the last verified backup. Recovery rejected a nonempty target.
+
+Evidence: ignored `artifacts/g11-backup/drill.json`. The drill used one archived
+expired Booking, one exported poster, synthetic key material and a new backup
+directory. Operational RPO/RTO, post-cutoff provider and admission reconciliation,
+full weekly/monthly cadence and dependency-safe primary removal remain open.
