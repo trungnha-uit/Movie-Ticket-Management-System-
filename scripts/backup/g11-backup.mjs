@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { link, mkdir, readFile, readdir, realpath, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { retentionSlots } from './retention-slots.mjs';
 
 const day = 24 * 60 * 60 * 1000;
 const maxBuffer = 512 * 1024 * 1024;
@@ -12,26 +13,6 @@ const utc = value => date(value).toISOString();
 const root = process.env.G11_BACKUP_ROOT;
 const keyFile = process.env.G11_BACKUP_KEY_FILE;
 const operator = process.env.G11_BACKUP_OPERATOR;
-
-function week(value) {
-    const local = date(Date.parse(value) + 7 * 60 * 60 * 1000);
-    local.setUTCDate(local.getUTCDate() - (local.getUTCDay() + 6) % 7);
-    return utc(local).slice(0, 10);
-}
-
-function month(value) {
-    return utc(Date.parse(value) + 7 * 60 * 60 * 1000).slice(0, 7);
-}
-
-function retain(rows, slot, count) {
-    const selected = new Map();
-    for (const row of rows) {
-        const name = slot(row.cutoff);
-        if (!selected.has(name)) selected.set(name, row.id);
-        if (selected.size === count) break;
-    }
-    return selected;
-}
 
 async function publish(path, bytes) {
     const temporary = path + '.' + randomUUID() + '.partial';
@@ -100,10 +81,8 @@ async function readVerified(dir, key) {
 }
 
 async function updateRetention(dir, rows) {
-    const weekly = retain(rows, week, 8);
-    const monthly = retain(rows, month, 12);
-    const keep = new Set([...weekly.values(), ...monthly.values()]);
-    const retention = { weekly: Object.fromEntries(weekly), monthly: Object.fromEntries(monthly) };
+    const retention = retentionSlots(rows);
+    const keep = new Set([...Object.values(retention.weekly), ...Object.values(retention.monthly)]);
     await publish(join(dir, 'retention-' + randomUUID() + '.json'), JSON.stringify(retention, null, 2));
     for (const row of rows) {
         if (keep.has(row.id)) continue;
