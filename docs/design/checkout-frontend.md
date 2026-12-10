@@ -3,6 +3,16 @@
 Status: G6 real checkout uses owned Payment Attempts and server-enabled methods;
 the separate demo interface remains a preview without purchase authority.
 
+The owned Customer checkout follows [Figma ticket-checkout, node 2:565](https://www.figma.com/design/HL8cQZrvg0Sk0MJksdVs16/SE113?node-id=2-565).
+Secure Payment uses selectable cards for server-enabled methods, with the white
+Booking Summary card and gold purchase action on the right on desktop. The summary
+stacks below payment on small screens and displays captured Showtime details,
+physical seat labels and the Booking's original VND total. The concession
+upgrades, service fee and card-detail fields in the visual prototype are excluded
+from the real checkout under G6 and ADR 0014. PayPal collects card details on its
+hosted page. Booking recovery, provider checkout, and attempt-status actions are
+available on the same screen.
+
 Layout correction 2026-11-30: the real Movie Showtime, seat-selection and Booking
 checkout routes share `CustomerBookingPage`. Since the application root has a fixed
 viewport height and hides overflow, this shell owns vertical scrolling and clears

@@ -84,6 +84,14 @@ export default function LiveSeatSelection({ id }: { id: string }) {
 }
 
 export function HoldSummary({ result }: { result: HoldResult }) {
+ return <section aria-label="Booking hold"><h2>Booking {result.hold.id}</h2>
+  <p>{result.hold.status} · {result.hold.seatIds.length} seats · {result.hold.total} {result.hold.currency}</p>
+  {result.hold.status === "HELD" ? <HoldTimer result={result} /> : <p>Hold ended.</p>}
+  <p>Deadline: <time>{result.hold.deadline}</time>. Policy version {result.hold.settingsVersion}.</p>
+ </section>;
+}
+
+export function HoldTimer({ result }: { result: HoldResult }) {
  const [seconds,setSeconds] = useState(() => Math.max(0,Math.ceil((Date.parse(result.hold.deadline)-Date.parse(result.serverTime))/1000)));
  useEffect(() => {
   const started = performance.now();
@@ -91,9 +99,5 @@ export function HoldSummary({ result }: { result: HoldResult }) {
   const timer = window.setInterval(() => setSeconds(Math.max(0,Math.ceil((initial-(performance.now()-started))/1000))),1000);
   return () => clearInterval(timer);
  },[result]);
- return <section aria-label="Booking hold"><h2>Booking {result.hold.id}</h2>
-  <p>{result.hold.status} · {result.hold.seatIds.length} seats · {result.hold.total} {result.hold.currency}</p>
-  {result.hold.status === "HELD" ? <p role="timer">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")} remaining</p> : <p>Hold ended.</p>}
-  <p>Deadline: <time>{result.hold.deadline}</time>. Policy version {result.hold.settingsVersion}.</p>
- </section>;
+ return <p role="timer">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")} remaining</p>;
 }

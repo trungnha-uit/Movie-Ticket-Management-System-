@@ -18,7 +18,7 @@ real frontend; authenticated session behavior is tested in the Identity suite.
 | UI-NAV-01 | Open booking recovery at 375px width | Content fits; required-step action remains accessible |
 | BKG-UI-01 | Open a real Movie's showtimes at 1440px and 375px with several results; choose another date | Figma 2:125 banner, poster/details columns and five date shortcuts; date/query update together, real-ID actions, title below header, results and pagination reachable by scrolling |
 | BKG-UI-02 | Open real seat selection with a wide Hall at both widths; select/deselect the last column on mobile | Title clears header, legend/actions styled, map scrolls horizontally, selection still works and page end remains reachable |
-| BKG-UI-03 | Open owned Booking checkout with server-enabled methods at both widths | Title clears header, hold/payment cards and controls styled, end/refresh/navigation reachable; no browser payment confirmation |
+| BKG-UI-03 | Open owned Booking checkout with server-enabled methods at both widths | Figma 2:565 payment and Booking Summary columns align on desktop and stack on mobile. Summary shows the captured screening, seat labels and VND price. The enabled method and purchase action are accessible. End, refresh and navigation remain reachable. No card fields, service fee or browser payment confirmation. |
 
 Automation: `tests/e2e/testcafe/page-recovery.test.js`.
 Layout cases BKG-UI-01–03 use `tests/e2e/testcafe/booking-layout.test.js` with

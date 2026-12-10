@@ -28,7 +28,9 @@ No expired seat is stolen; expiry is a separate safe operation.
 Confirmation returns `{hold,serverTime}`. Hold includes Booking ID, physical seat
 IDs, original total/currency, deadline, settings version and captured max/hold/refund
 values. Owned GET `/api/v1/bookings/{id}` restores the same record (404 for another
-owner). Browser countdown uses a server-time observation plus elapsed monotonic
+owner) and includes a checkout summary with the Movie, Cinema, Hall, start time
+from the captured screening revision, and ordered physical seat labels. Browser
+countdown uses a server-time observation plus elapsed monotonic
 time; reaching zero grants no client authority over allocations or payment.
 
 `HoldExpirationWorker` is enabled by default, polling every 5s after a 10s initial

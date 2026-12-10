@@ -52,6 +52,8 @@ const schemas = {
   HoldInput: object({showtimeId:uuid,seatIds:ids}),
   HeldBooking: object({id:uuid,showtimeId:uuid,status:{type:'string',enum:['HELD','CONFIRMED','EXPIRED','CANCELLED','REVERSAL_PENDING','REVERSED']},seatIds:ids,total:money,currency:{type:'string',enum:['VND']},deadline:instant,settingsVersion,maxSeats:positive,holdMinutes:positive,refundMinutes:positive}),
   HoldResult:object({hold:ref('HeldBooking'),serverTime:instant}),
+  CheckoutSummary:object({movieId:uuid,movieTitle:str,cinema:str,hall:str,startsAt:instant,seatLabels:{type:'array',items:str}}),
+  CheckoutResult:object({hold:ref('HeldBooking'),serverTime:instant,summary:ref('CheckoutSummary')}),
   SeatMap:object({customerId:uuid,screening:ref('PublicScreening'),seats:{type:'array',items:object({id:uuid,code:str,row:str,column:positive,state:{type:'string',enum:['AVAILABLE','HELD','BOOKED','SELECTED']}})},holds:{type:'array',items:ref('HeldBooking')},maxSeats:positive,serverTime:instant}),
   Buyer: object({name:text,contact:text}),
   CounterInput: object({showtimeId:uuid,seatIds:ids,buyer:ref('Buyer'),method:{type:'string',enum:['CASH','BANK_TRANSFER']}}),
@@ -201,7 +203,7 @@ op('/api/v1/admin/showtimes/{showtimeId}/remove','post','removeShowtime','Showti
 for(const item of Object.values(paths))for(const entry of Object.values(item))if(entry['x-owner']==='ShowtimeContext')entry['x-implementation-status']='implemented-g4';
 op('/api/v1/showtimes/{showtimeId}/seats','get','seatAvailability','BookingPurchases','CUSTOMER',null,'SeatMap','Real physical inventory, only principal-owned live holds restored as SELECTED. No disclosure of other owners; observation does not acquire seats.');
 op('/api/v1/bookings/holds','post','createHold','BookingPurchases','CUSTOMER','HoldInput','HoldResult','Verified active Customer; server priced atomic all-seat hold with coherent settings/version/deadline. Identical request replays the same Booking before fresh eligibility; changed selection conflicts.',{key:true});
-op('/api/v1/bookings/{bookingId}','get','ownedBooking','BookingPurchases','CUSTOMER',null,'HoldResult','Principal-owned Booking; snapshots/deadline retained on reload, inaccessible owner returns 404.');
+op('/api/v1/bookings/{bookingId}','get','ownedBooking','BookingPurchases','CUSTOMER',null,'CheckoutResult','Principal-owned Booking with captured screening and assigned-seat display details; snapshots/deadline retained on reload, inaccessible owner returns 404.');
 op('/api/v1/bookings/{bookingId}/end','post','releaseHold','BookingPurchases','CUSTOMER',null,'HoldResult','Naturally idempotent by owned Booking ID. Unpaid hold termination, CSRF required. CREATED/PENDING/UNKNOWN/SUCCESS prevents release; G6 provider reconciliation remains required. Cannot cancel a confirmed purchase.');
 for(const path of ['/api/v1/showtimes/{showtimeId}/seats','/api/v1/bookings/holds','/api/v1/bookings/{bookingId}','/api/v1/bookings/{bookingId}/end'])for(const entry of Object.values(paths[path]))entry['x-implementation-status']='implemented-g5';
 op('/api/v1/payment-methods','get','paymentMethods','PaymentOperations','CUSTOMER',null,'PaymentMethods','Server-enabled methods only. FAKE is unavailable in prod; no client provider/environment or conversion input.');

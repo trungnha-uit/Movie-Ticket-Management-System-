@@ -3159,7 +3159,7 @@
           "BookingPurchases"
         ],
         "summary": "ownedBooking",
-        "description": "Principal-owned Booking; snapshots/deadline retained on reload, inaccessible owner returns 404.",
+        "description": "Principal-owned Booking with captured screening and assigned-seat display details; snapshots/deadline retained on reload, inaccessible owner returns 404.",
         "security": [
           {
             "sessionCookie": []
@@ -3199,7 +3199,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HoldResult"
+                  "$ref": "#/components/schemas/CheckoutResult"
                 }
               }
             }
@@ -7965,6 +7965,64 @@
           "serverTime": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "CheckoutSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "movieId",
+          "movieTitle",
+          "cinema",
+          "hall",
+          "startsAt",
+          "seatLabels"
+        ],
+        "properties": {
+          "movieId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "movieTitle": {
+            "type": "string"
+          },
+          "cinema": {
+            "type": "string"
+          },
+          "hall": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "seatLabels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CheckoutResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hold",
+          "serverTime",
+          "summary"
+        ],
+        "properties": {
+          "hold": {
+            "$ref": "#/components/schemas/HeldBooking"
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CheckoutSummary"
           }
         }
       },

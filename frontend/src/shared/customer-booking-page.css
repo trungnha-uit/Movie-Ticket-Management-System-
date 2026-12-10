@@ -16,7 +16,6 @@
  line-height: 1.6;
 }
 .customer-booking-page.seat-selection-page main { max-width: 960px; }
-.customer-booking-page.ticket-checkout-page main { max-width: 840px; }
 .customer-booking-page h1 { margin: 0 0 16px; font-size: clamp(28px, 4vw, 44px); font-weight: 400; line-height: 1.2; letter-spacing: -1px; }
 .customer-booking-page h2 { font-size: 22px; font-weight: 500; line-height: 1.4; }
 .customer-booking-page h3 { margin-top: 0; font-size: 18px; font-weight: 500; }
@@ -58,9 +57,7 @@
 }
 .customer-booking-page select:focus-visible, .customer-booking-page input:focus-visible { outline: 2px solid #a46a34; outline-offset: 3px; }
 .customer-booking-page [role="alert"] { padding: 16px; border: 1px solid #dba39a; border-radius: 6px; background: #fff0ec; color: #7a2c20; }
-.customer-booking-page [aria-label="Booking hold"],
-.customer-booking-page [aria-label="Payment status"],
-.customer-booking-page [aria-label="Choose payment"] {
+.customer-booking-page [aria-label="Booking hold"] {
  margin: 24px 0;
  padding: 24px;
  border: 1px solid #ded7cd;
@@ -69,7 +66,6 @@
 }
 .customer-booking-page [aria-label="Booking hold"] h2 { margin-top: 0; font-size: 18px; }
 .customer-booking-page [role="timer"] { font-size: 28px; color: #805b23; font-variant-numeric: tabular-nums; }
-.customer-booking-page [aria-label="Choose payment"] label { margin-bottom: 16px; }
 .customer-booking-page [aria-label="Seat map"] { max-width: 100%; padding: 16px 0; }
 .customer-booking-page .seat-selection-seat { min-height: 48px; font-size: 14px; border-color: #aaa08f; }
 .customer-booking-page .seat-selection-seat:hover:not(:disabled) { outline: 2px solid #805b23; outline-offset: 1px; }
@@ -85,6 +81,6 @@
 .customer-booking-page dd { margin: 0; }
 @media (max-width: 600px) {
  .customer-booking-page main { padding: 104px 20px 40px; }
- .customer-booking-page [aria-label="Booking hold"], .customer-booking-page [aria-label="Payment status"], .customer-booking-page [aria-label="Choose payment"] { padding: 18px; }
+ .customer-booking-page [aria-label="Booking hold"] { padding: 18px; }
  .customer-booking-page .showtime-filters label { flex-basis: 100%; }
 }

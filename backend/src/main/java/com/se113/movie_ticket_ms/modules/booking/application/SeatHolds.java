@@ -3,8 +3,10 @@ package com.se113.movie_ticket_ms.modules.booking.application;
 import com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository;
 import com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository.Hold;
 import com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository.CounterBuyer;
+import com.se113.movie_ticket_ms.modules.catalog.application.AdminCatalog;
 import com.se113.movie_ticket_ms.modules.identity.application.StaffCinema;
 import com.se113.movie_ticket_ms.modules.venue.application.TicketVenues;
+import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import org.springframework.security.access.AccessDeniedException;
 import com.se113.movie_ticket_ms.modules.scheduling.application.PublicShowtimes;
@@ -14,6 +16,7 @@ import java.time.Instant;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class SeatHolds {
@@ -22,6 +25,9 @@ public class SeatHolds {
     public static class Missing extends RuntimeException {}
     public record Selection(UUID showtimeId,List<UUID> seatIds) {}
     public record Result(Hold hold,Instant serverTime) {}
+    public record CheckoutSummary(UUID movieId, String movieTitle, String cinema, String hall, Instant startsAt,
+                                  List<String> seatLabels) {}
+    public record CheckoutResult(Hold hold, Instant serverTime, CheckoutSummary summary) {}
     public record Seat(UUID id,String code,String row,int column,String state) {}
     public record MapResult(UUID customerId,PublicShowtimes.Screening screening,List<Seat> seats,List<Hold> holds,int maxSeats,Instant serverTime) {}
     private final SeatHoldRepository repository;
@@ -31,14 +37,28 @@ public class SeatHolds {
     private final PurchaseScreenings purchases;
     private final StaffCinema assignments;
     private final TicketVenues ticketVenues;
+    private final AdminCatalog catalog;
+    private final JsonMapper json = JsonMapper.builder().build();
     public Instant serverTime(){return repository.now();}
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
-    public Result read(UUID actor,UUID id){
-        if(!repository.owns(actor,id))throw new Missing();
-        return new Result(repository.find("id=:id",Map.of("id",id)).getFirst(),repository.now());
+    public CheckoutResult read(UUID actor, UUID id) {
+        var hold = repository.owned(actor, id);
+        var screening = json.readTree(purchases.definition(hold.showtimeId(), repository.screeningVersion(id)));
+        var movieId = UUID.fromString(screening.path("movie_id").asText());
+        var hallId = UUID.fromString(screening.path("hall_id").asText());
+        var movie = catalog.movies(Set.of(movieId)).get(movieId);
+        var place = ticketVenues.place(hallId);
+        var labels = venues.seatLabels(hallId);
+        var seats = hold.seatIds().stream().map(labels::get)
+            .sorted(Comparator.comparing(ScreeningVenues.SeatLabel::row).thenComparingInt(ScreeningVenues.SeatLabel::column))
+            .map(ScreeningVenues.SeatLabel::code).toList();
+        var startsAt = OffsetDateTime.parse(screening.path("starts_at").asText()).toInstant();
+        return new CheckoutResult(hold, repository.now(),
+            new CheckoutSummary(movieId, movie.title(), place.cinema(), place.hall(), startsAt, seats));
     }
-    public SeatHolds(SeatHoldRepository repository,PublicShowtimes showtimes,ScreeningVenues venues,BookingSettings settings,PurchaseScreenings purchases,StaffCinema assignments,TicketVenues ticketVenues){
+    public SeatHolds(SeatHoldRepository repository,PublicShowtimes showtimes,ScreeningVenues venues,BookingSettings settings,PurchaseScreenings purchases,StaffCinema assignments,TicketVenues ticketVenues,AdminCatalog catalog){
         this.repository=repository;this.showtimes=showtimes;this.venues=venues;this.settings=settings;this.purchases=purchases;this.assignments=assignments;this.ticketVenues=ticketVenues;
+        this.catalog = catalog;
     }
     @Transactional
     public Hold confirm(UUID actor,UUID key,Selection input){

@@ -5,6 +5,7 @@ const movieId='11111111-1111-4111-8111-111111111111',showtimeId='22222222-2222-4
 const screening={id:showtimeId,movieId,movieTitle:'Layout fixture film',locationId:'location',locationName:'District',cinemaId:'cinema',cinemaName:'Cinema',hallId:'hall',hallName:'Hall A',startsAt:'2037-08-01T12:00:00Z',endsAt:'2037-08-01T14:00:00Z',basePrice:'100000.00',currency:'VND',availability:{total:36,available:36,held:0,booked:0,status:'AVAILABLE'}};
 const hold={id:bookingId,showtimeId,status:'HELD',deadline:'2037-08-01T11:10:00Z',total:'200000.00',currency:'VND',settingsVersion:1,maxSeats:10,holdMinutes:10,refundMinutes:180,seatIds:['seat-1','seat-2']};
 const serverTime='2037-08-01T11:00:00Z';
+const summary={movieId,movieTitle:screening.movieTitle,cinema:screening.cinemaName,hall:screening.hallName,startsAt:screening.startsAt,seatLabels:['A1','A2']};
 const fixtureApi=RequestMock()
  .onRequestTo(/\/api\/v1\/movies\?/).respond({items:[],total:0,page:0,size:20},200,headers)
  .onRequestTo(/\/api\/v1\/genres$/).respond([],200,headers)
@@ -14,8 +15,8 @@ const fixtureApi=RequestMock()
  .onRequestTo(new RegExp('/api/v1/movies/'+movieId+'$')).respond({id:movieId,title:screening.movieTitle,slug:'layout-fixture',description:'A synthetic screening used to inspect the actual booking layout.',posterUrl:'/images/chronicles-of-dust.png',durationMinutes:120,genres:['Drama'],ageRating:'P'},200,headers)
  .onRequestTo(/\/api\/v1\/showtimes\?/).respond({items:Array.from({length:6},(_,n)=>({...screening,id:showtimeId.slice(0,-1)+n})),total:6,page:0,size:20,serverTime},200,headers)
  .onRequestTo(new RegExp('/api/v1/showtimes/'+showtimeId+'/seats$')).respond({customerId:'customer',screening,seats:Array.from({length:36},(_,n)=>({id:'seat-'+n,code:String.fromCharCode(65+Math.floor(n/6))+(n%6+1),row:String.fromCharCode(65+Math.floor(n/6)),column:n%6+1,state:'AVAILABLE'})),holds:[],maxSeats:10,serverTime},200,headers)
- .onRequestTo(new RegExp('/api/v1/bookings/'+bookingId+'$')).respond({hold,serverTime},200,headers)
- .onRequestTo(/\/api\/v1\/payment-methods$/).respond({methods:['BANK_TRANSFER']},200,headers)
+ .onRequestTo(new RegExp('/api/v1/bookings/'+bookingId+'$')).respond({hold,serverTime,summary},200,headers)
+ .onRequestTo(/\/api\/v1\/payment-methods$/).respond({methods:['BANK_TRANSFER','CARD']},200,headers)
  .onRequestTo(new RegExp('/api/v1/bookings/'+bookingId+'/payment-attempts/latest$')).respond({attempt:null},200,headers);
 
 const layout=ClientFunction(()=>{
@@ -36,7 +37,27 @@ const bottomVisible=ClientFunction(()=>{
 fixture('Real customer booking styles and scroll layout').page(base).requestHooks(fixtureApi);
 for(const [name,path] of [['showtimes',`/movie-showtime?movie=${movieId}&on=2037-08-01`],['seats',`/seat-selection?showtime=${showtimeId}`],['checkout',`/ticket-checkout?booking=${bookingId}`]]){
  test(name+' loads its styles, clears the fixed header and scrolls on mobile',async t=>{
-  await t.resizeWindow(1440,1000).navigateTo(base+path).expect(Selector('h1').innerText).contains(name==='checkout'?'Booking checkout':screening.movieTitle);
+  await t.resizeWindow(1440,1000).navigateTo(base+path).expect(Selector('h1').innerText).contains(name==='checkout'?'Secure Payment':screening.movieTitle);
+  if(name==='checkout'){
+   const summaryCard=Selector('aside').withText('Booking Summary');
+   await t.expect(summaryCard.innerText).contains(screening.movieTitle.toUpperCase())
+    .expect(summaryCard.innerText).contains('A1, A2')
+    .expect(summaryCard.innerText).contains('200.000')
+    .expect(summaryCard.find('button').withText(/Purchase Tickets/i).hasAttribute('disabled')).notOk()
+    .expect(Selector('input[type="radio"][value="BANK_TRANSFER"]').checked).ok()
+    .expect(Selector('input[autocomplete^="cc-"]').exists).notOk()
+    .expect(Selector('main').innerText).notContains('Service Booking Fee');
+   const card=Selector('input[type="radio"][value="CARD"]');
+   await t.click(card).expect(card.checked).ok()
+    .expect(Selector('input[autocomplete^="cc-"]').exists).notOk()
+    .pressKey('up').expect(Selector('input[type="radio"][value="BANK_TRANSFER"]').checked).ok();
+   const aligned=await ClientFunction(()=>{
+    const payment=document.querySelector('.live-checkout-payment').getBoundingClientRect();
+    const summary=document.querySelector('.live-checkout-summary').getBoundingClientRect();
+    return Math.abs(summary.top-payment.top)<1&&summary.left>payment.right;
+   })();
+   await t.expect(aligned).ok('Checkout summary sits to the right of payment');
+  }
   await t.takeScreenshot('booking-layout-'+name+'-desktop.png');
   const desktop=await layout();await t.expect(desktop.headerPosition).eql('fixed').expect(desktop.contentTop>=desktop.headerBottom+16).ok('Content is covered by the fixed site header')
    .expect(desktop.scrollHost).ok('Booking content has no scrollable page container');
@@ -59,8 +80,13 @@ for(const [name,path] of [['showtimes',`/movie-showtime?movie=${movieId}&on=2037
   await t.resizeWindow(375,667);const mobile=await layout();
   await t.expect(mobile.fits).ok('Booking page overflows the viewport').expect(mobile.scrollHost&&mobile.overflows).ok('Long booking page is clipped instead of scrollable');
   if(name==='showtimes')await t.expect(await ClientFunction(()=>document.querySelector('.showtime-hero').getBoundingClientRect().top>=document.querySelector('.site-header').getBoundingClientRect().bottom)()).ok('Mobile header covers the banner');
+  if(name==='checkout')await t.expect(await ClientFunction(()=>{
+   const payment=document.querySelector('.live-checkout-payment').getBoundingClientRect();
+   const summary=document.querySelector('.live-checkout-summary').getBoundingClientRect();
+   return summary.top>=payment.bottom&&summary.width===payment.width;
+  })()).ok('Checkout summary stacks below payment on mobile');
   const action=Selector(name==='showtimes'?'.booking-action':'.booking-primary');
-  await t.expect(action.getStyleProperty('min-height')).eql('44px');
+  await t.expect(parseFloat(await action.getStyleProperty('min-height'))).gte(44);
   await t.takeScreenshot('booking-layout-'+name+'-mobile.png');
   if(name==='seats'){
    const seat=Selector('[data-seat-id="seat-5"]');

@@ -1,6 +1,7 @@
 import {ClientFunction,Selector} from 'testcafe';
 const base=process.env.FRONTEND_URL,ids=process.env.G6_SHOWTIMES.split(',');
 const button=text=>Selector('button').withExactText(text);
+const purchase=Selector('.live-checkout-summary .booking-primary');
 const read=ClientFunction(id=>fetch('/api/v1/bookings/'+id).then(r=>r.json()));
 const getTicketQr=ClientFunction(bookingId=>fetch('/api/v1/tickets/mine').then(r=>r.json())
  .then(result=>result.tickets.find(ticket=>ticket.bookingId===bookingId).qrToken));
@@ -14,7 +15,7 @@ async function checkout(t,index,firstSeat="E1",secondSeat="E2"){
   .typeText(Selector('input[type="email"]'),process.env.G6_CUSTOMER_EMAIL).typeText(Selector('input[type="password"]'),'G5BrowserTests2026!')
   .click(Selector('button[type="submit"]')).expect(Selector('h1').innerText).eql('G5 film');
  await t.click(Selector('.seat-selection-seat').withExactText(firstSeat)).click(Selector('.seat-selection-seat').withExactText(secondSeat)).click(button('Confirm seats'))
-  .click(Selector('a').withExactText('Resume Booking')).expect(button('Pay captured seat total').hasAttribute('disabled')).notOk();
+  .click(Selector('a').withExactText('Resume Booking')).expect(purchase.exists).ok().expect(purchase.hasAttribute('disabled')).notOk();
  const id=await ClientFunction(()=>new URLSearchParams(location.search).get('booking'))();
  return {id,hold:(await read(id)).hold};
 }
@@ -23,7 +24,7 @@ test('Seat-only payment QR and success survive reload with one Ticket',async t=>
  const {id,hold}=await checkout(t,0);
  await t.expect(hold.total).eql('200000.00').expect(Selector('input[autocomplete="cc-number"]').exists).notOk()
   .expect(button('End Booking').hasAttribute('disabled')).notOk()
-  .expect(Selector('select[aria-label="Payment method"]').innerText).contains('Fake payment').click(button('Pay captured seat total'))
+  .expect(Selector('input[type="radio"][value="FAKE"]').checked).ok().click(purchase)
   .expect(Selector('svg title').withText('Fake Payment Attempt QR').exists).ok()
   .expect(button('End Booking').exists).notOk()
   .expect(Selector('[role="status"]').withText('Booking stays protected').exists).ok();
@@ -68,9 +69,9 @@ test('Seat-only payment QR and success survive reload with one Ticket',async t=>
 });
 test('FAILED retries a new Attempt on the same hold; UNKNOWN protects and later recovers',async t=>{
  const {id,hold}=await checkout(t,1);await fixtureCall('/fixture/next',{status:'FAILED'});
- await t.click(button('Pay captured seat total')).click(button('Check payment status')).expect(button('Retry payment').exists).ok();
+ await t.click(purchase).click(button('Check payment status')).expect(purchase.innerText).match(/retry payment/i);
  const failed=await Selector('[data-testid="attempt-id"]').innerText;
- await fixtureCall('/fixture/next',{status:'UNKNOWN'});await t.click(button('Retry payment')).click(button('Check payment status'));
+ await fixtureCall('/fixture/next',{status:'UNKNOWN'});await t.click(purchase).click(button('Check payment status'));
  const retry=await Selector('[data-testid="attempt-id"]').innerText;
  await t.expect(retry).notEql(failed).expect(Selector('h2').withText('Payment UNKNOWN').exists).ok();
  await reload();await t.expect(Selector('[data-testid="attempt-id"]').innerText).eql(retry).expect((await read(id)).hold.deadline).eql(hold.deadline);
@@ -81,7 +82,7 @@ test('Lost Pay response and reload recover the single persisted Attempt',async t
  const {id}=await checkout(t,2);
  await ClientFunction(()=>{const original=window.fetch.bind(window);let lose=true;window.fetch=(...args)=>original(...args).then(response=>{
   if(lose&&String(args[0]).endsWith('/payment-attempts')&&args[1]?.method==='POST'){lose=false;throw new TypeError('Lost after commit');}return response;});})();
- await t.click(button('Pay captured seat total')).expect(Selector('[role="alert"]').exists).ok();
+ await t.click(purchase).expect(Selector('[role="alert"]').exists).ok();
  const before=await fixtureCall('/fixture/stats');const order=before.orders.find(o=>o.bookingId===id);
  await reload();await t.expect(Selector('[data-testid="attempt-id"]').innerText).eql(order.attemptId);
  const after=await fixtureCall('/fixture/stats');await t.expect(after.orders.filter(o=>o.bookingId===id).length).eql(1).expect(after.creates).eql(before.creates);
@@ -129,7 +130,7 @@ test('Staff cash sale prints the same paid Ticket and separately admits the whol
 
 test('Customer submits a refund and Admin verifies completion through the original provider operation',async t=>{
  const {id}=await checkout(t,3,"E3","E4");
- await t.click(button('Pay captured seat total'));
+ await t.click(purchase);
  const attempt=await Selector('[data-testid="attempt-id"]').innerText;
  await fixtureCall('/orders/'+attempt+'/outcome',{status:'SUCCESS'});
  await t.click(button('Check payment status')).click(Selector('a').withText('View Ticket and QR'));

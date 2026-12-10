@@ -39,6 +39,10 @@ public class SeatHoldRepository {
         return jdbc.queryForObject("select b.customer_id,r.version,b.buyer_name,b.buyer_contact,b.counter_cinema_id from movie_app.bookings b join movie_app.booking_screening_revisions r on r.booking_id=b.id where b.id=:id",Map.of("id",id),
             (r,n)->new com.se113.movie_ticket_ms.modules.booking.application.BookingPurchases.Purchase(r.getObject(1,UUID.class),r.getLong(2),r.getString(3),r.getString(4),r.getObject(5,UUID.class)));
     }
+    public long screeningVersion(UUID id) {
+        return jdbc.queryForObject("select version from movie_app.booking_screening_revisions where booking_id=:id",
+            Map.of("id", id), Long.class);
+    }
     public void confirm(Hold hold){
         jdbc.update("update movie_app.bookings set status='CONFIRMED',confirmed_at=clock_timestamp() where id=:id",Map.of("id",hold.id()));
         jdbc.update("update movie_app.showtime_seats set state='BOOKED',booking_id=:id,hold_expires_at=null where showtime_id=:showtime and seat_id in (:seats)",Map.of("id",hold.id(),"showtime",hold.showtimeId(),"seats",hold.seatIds()));

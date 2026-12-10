@@ -122,10 +122,24 @@ class G5IntegrationTests {
         var first=body(mvc.perform(post("/api/v1/bookings/holds").with(principal(actor)).with(csrf()).header("Idempotency-Key",key).contentType("application/json").content(body))
             .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store")).andReturn());
         String booking=first.get("hold").get("id").asText();
+        mvc.perform(get("/api/v1/bookings/"+booking).with(principal(actor)))
+            .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
+            .andExpect(jsonPath("$.summary.movieId").value(movie.toString()))
+            .andExpect(jsonPath("$.summary.movieTitle").value("G4 film"))
+            .andExpect(jsonPath("$.summary.cinema").value("G4 Cinema"))
+            .andExpect(jsonPath("$.summary.hall").value("Hall A"))
+            .andExpect(jsonPath("$.summary.startsAt").value("2035-03-01T12:00:00Z"))
+            .andExpect(jsonPath("$.summary.seatLabels[0]").value(jdbc.queryForObject(
+                "select seat_code from movie_app.seats where id=?",String.class,ids.getFirst())));
         mvc.perform(get("/api/v1/bookings/"+booking).with(principal(other))).andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/bookings/"+booking+"/end").with(principal(other)).with(csrf())).andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/bookings/holds").with(principal(other)).with(csrf()).header("Idempotency-Key",key).contentType("application/json").content(body)).andExpect(status().isConflict());
         mvc.perform(post("/api/v1/bookings/"+booking+"/end").with(principal(actor)).with(csrf())).andExpect(status().isOk());
+        showtimes.edit(id,new com.se113.movie_ticket_ms.modules.scheduling.application.Showtimes.Input(movie,location,cinema,hall,
+            java.time.OffsetDateTime.parse("2035-03-01T20:00:00+07:00"),new java.math.BigDecimal("150000"),"PUBLISHED",java.math.BigDecimal.ONE));
+        mvc.perform(get("/api/v1/bookings/"+booking).with(principal(actor)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.summary.startsAt").value("2035-03-01T12:00:00Z"))
+            .andExpect(jsonPath("$.hold.total").value("100000.00"));
         mvc.perform(post("/api/v1/bookings/holds").with(principal(actor)).with(csrf()).header("Idempotency-Key",key).contentType("application/json").content(body))
             .andExpect(status().isOk()).andExpect(jsonPath("$.hold.id").value(booking)).andExpect(jsonPath("$.hold.status").value("CANCELLED"));
         assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.bookings",Integer.class));

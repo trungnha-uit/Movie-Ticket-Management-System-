@@ -1,11 +1,47 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { BookingError, endHold, readHold, type HoldResult } from "../../api/seat-holds-api";
-import { HoldSummary } from "./live-seat-selection";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, CreditCard, FlaskConical, Landmark, ShieldCheck } from "lucide-react";
+import { BookingError, endHold, readHold, type CheckoutResult } from "../../api/seat-holds-api";
+import { screeningTime } from "../../api/public-showtimes-api";
+import { HoldTimer } from "./live-seat-selection";
 import CustomerBookingPage from "../../shared/customer-booking-page";
 import { QRCodeSVG } from "qrcode.react";
 import { latestPayment, paymentMethods, refreshPayment, startPayment, type PaymentAttempt } from "../../api/payments-api";
+import "./live-checkout.css";
 
-const labels: Record<string,string> = { BANK_TRANSFER: "Bank transfer · SePay Test", CARD: "Card · PayPal Sandbox", FAKE: "Fake payment · Test only" };
+const paymentOptions = new Map([
+ ["BANK_TRANSFER", { label: "Bank transfer", detail: "SePay Test · Scan the transfer QR", icon: Landmark }],
+ ["CARD", { label: "Credit or debit card", detail: "PayPal Sandbox · Hosted checkout", icon: CreditCard }],
+ ["FAKE", { label: "Fake payment", detail: "Test only", icon: FlaskConical }],
+]);
+
+function CheckoutSummaryCard({ result, total, children }: { result: CheckoutResult; total: string; children: ReactNode }) {
+ const { hold, summary } = result;
+ const count = hold.seatIds.length;
+
+ return <aside className="live-checkout-summary" aria-labelledby="checkout-summary-title">
+  <h2 id="checkout-summary-title">Booking Summary</h2>
+  <div className="live-checkout-screening">
+   {summary && <>
+    <h3>{summary.movieTitle}</h3>
+    <p>{summary.cinema} · {summary.hall}</p>
+    <dl>
+     <dt>Showtime</dt><dd><time dateTime={summary.startsAt}>{screeningTime(summary.startsAt)}</time></dd>
+     <dt>Seats</dt><dd>{summary.seatLabels.join(", ")}</dd>
+    </dl>
+   </>}
+   <section className="live-checkout-hold" aria-label="Booking hold">
+    <p><strong>{hold.status}</strong> · Booking reference</p>
+    <p className="live-checkout-reference">{hold.id}</p>
+    {hold.status === "HELD" && <HoldTimer result={result} />}
+   </section>
+  </div>
+  <dl className="live-checkout-totals">
+   <div><dt>{count} × {count === 1 ? "Ticket" : "Tickets"}</dt><dd>{total}</dd></div>
+   <div className="live-checkout-total"><dt>Total Bill</dt><dd>{total}</dd></div>
+  </dl>
+  {children}
+ </aside>;
+}
 type PaymentRequest = { key: string; method: string };
 function savedRequest(name: string): PaymentRequest | null {
  try {
@@ -16,7 +52,7 @@ function savedRequest(name: string): PaymentRequest | null {
 }
 
 export default function LiveCheckout({ id }: { id: string }) {
- const [result,setResult] = useState<HoldResult>();
+ const [result,setResult] = useState<CheckoutResult>();
  const [error,setError] = useState("");
  const [unauthorized,setUnauthorized] = useState(false);
  const [busy,setBusy] = useState(false);
@@ -47,7 +83,11 @@ export default function LiveCheckout({ id }: { id: string }) {
  }
  async function end() {
   setBusy(true);
-  try {setResult(await endHold(id));setError("");}catch(e){handleError(e);}finally{setBusy(false);}
+  try {
+   const ended = await endHold(id);
+   setResult(current => ({ ...ended, summary: current?.summary }));
+   setError("");
+  }catch(e){handleError(e);}finally{setBusy(false);}
  }
  const observe = useCallback(async () => {
   const payment=await refreshPayment(id).catch(async failure => {
@@ -98,40 +138,69 @@ export default function LiveCheckout({ id }: { id: string }) {
   },5000);
   return()=>window.clearInterval(timer);
  },[attempt,observe]);
- return <CustomerBookingPage step={4} className="ticket-checkout-page"><h1>Booking checkout</h1>
-  {error&&<p role="alert">{error}</p>}
-  {unauthorized&&<a href={`/login?returnTo=${encodeURIComponent(window.location.pathname+window.location.search)}`}>Sign in to recover Booking</a>}
-  {result&&<><HoldSummary result={result}/>
-   <a href={`/seat-selection?showtime=${encodeURIComponent(result.hold.showtimeId)}`}>Back to seats</a>
-   <p>Only the captured seat total is payable. No service fee or concessions are charged.</p>
-   {result.hold.status==="CONFIRMED"?<p role="status">Purchase confirmed. <a href="/account?tab=tickets">View Ticket and QR in My Tickets</a></p>:
-    result.hold.status==="REVERSAL_PENDING"?<p role="status">Payment received; seats could not be fulfilled. Reversal is being reconciled. Keep this Booking ID.</p>:
-    result.hold.status==="REVERSED"?<p role="status">Payment reversal verified. No Ticket was issued.</p>:null}
-   {attempt&&<section aria-label="Payment status" className="my-5 rounded border p-4">
-    <h2>Payment {attempt.status}</h2><p>Attempt <span data-testid="attempt-id">{attempt.id}</span> · {attempt.provider} {attempt.environment}</p>
-    <p>Provider amount: {attempt.providerAmount} {attempt.providerCurrency}</p>
-    {attempt.provider==="FAKE"&&attempt.environment==="TEST"&&attempt.checkout?.qrPayload&&["CREATED","PENDING","UNKNOWN"].includes(attempt.status)&&
-     <div><p>Test QR · no money transfer</p><QRCodeSVG value={attempt.checkout.qrPayload} title="Fake Payment Attempt QR" size={180}/></div>}
-    {attempt.status==="FAILED"&&<p>Payment failed. Retry while the original hold is active.</p>}
-    {attempt.status==="UNKNOWN"&&<p>The outcome is uncertain. Check payment status; your original payment is being reconciled.</p>}
-    {attempt.checkout?.qrUrl&&["CREATED","PENDING","UNKNOWN"].includes(attempt.status)&&<img className="max-w-64" src={attempt.checkout.qrUrl} alt="Payment Attempt bank transfer QR"/>}
-    {attempt.checkout?.redirectUrl?.startsWith("https://www.sandbox.paypal.com/")&&["CREATED","PENDING","UNKNOWN"].includes(attempt.status)&&
-     <a href={attempt.checkout.redirectUrl} target="_blank" rel="noreferrer">Open secure PayPal Sandbox checkout</a>}
-    <button disabled={busy||unauthorized} onClick={checkPayment}>Check payment status</button>
-   </section>}
-   {result.hold.status==="HELD"&&(!attempt||attempt.status==="FAILED")&&<section aria-label="Choose payment" className="my-5">
-    <label>Payment method <select aria-label="Payment method" value={method} onChange={e=>setMethod(e.target.value)} disabled={busy||!paymentReady||pendingRequest}>
-     {methods.map(value=><option key={value} value={value}>{labels[value]||value}</option>)}
-    </select></label>
-    {paymentReady&&!methods.length&&<p>No payment methods are enabled. Refresh after the service is configured.</p>}
-    {pendingRequest&&<p>The previous request may still be processing. Retry the same payment request or refresh this Booking.</p>}
-    <button className="booking-primary" disabled={busy||unauthorized||!method||!paymentReady} onClick={pay}>{pendingRequest?"Retry payment request":attempt?.status==="FAILED"?"Retry payment":"Pay captured seat total"}</button>
-   </section>}
-   {result.hold.status==="HELD" && (paymentInProgress
-    ? <p role="status">This Booking stays protected while payment is being reconciled.</p>
-    : <button disabled={busy||unauthorized||!paymentReady||pendingRequest} onClick={end}>End Booking</button>)}
-  </>}
-  <button disabled={busy} onClick={refresh}>Refresh Booking</button>
-  <p><a href="/movie-list">Browse movies</a></p>
+ const held = result?.hold.status === "HELD";
+ const canChoose = held && (!attempt || attempt.status === "FAILED");
+ const showProviderCheckout = attempt && ["CREATED", "PENDING", "UNKNOWN"].includes(attempt.status);
+ const total = result ? new Intl.NumberFormat("vi-VN", { style: "currency", currency: result.hold.currency })
+  .format(Number(result.hold.total)) : "";
+ const seatSelectionHref = result && `/seat-selection?showtime=${encodeURIComponent(result.hold.showtimeId)}`;
+ const showtimeHref = result?.summary && `/movie-showtime?movie=${encodeURIComponent(result.summary.movieId)}`;
+
+ return <CustomerBookingPage step={4} className="live-checkout-page" showtimeHref={showtimeHref} seatSelectionHref={seatSelectionHref}>
+  <div className="live-checkout-layout">
+   <div className="live-checkout-payment">
+    <h1>Secure Payment</h1>
+    {error && <p role="alert">{error}</p>}
+    {unauthorized && <a href={`/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`}>Sign in to recover Booking</a>}
+    {!result && !error && <p role="status">Loading Booking…</p>}
+    {result?.hold.status === "CONFIRMED" && <p role="status">Purchase confirmed. <a href="/account?tab=tickets">View Ticket and QR in My Tickets</a></p>}
+    {result?.hold.status === "REVERSAL_PENDING" && <p role="status">Payment received. Your seats could not be fulfilled and the reversal is being reconciled. Keep your Booking reference.</p>}
+    {result?.hold.status === "REVERSED" && <p role="status">Payment reversal verified. No Ticket was issued.</p>}
+    {result?.hold.status === "EXPIRED" && <p role="status">Your seat hold expired.</p>}
+    {result?.hold.status === "CANCELLED" && <p role="status">Your Booking was cancelled.</p>}
+    {result && attempt && <section className="live-checkout-attempt" aria-label="Payment status">
+     <h2>Payment {attempt.status}</h2>
+     <p>Attempt <span data-testid="attempt-id">{attempt.id}</span> · {attempt.provider} {attempt.environment}</p>
+     <p>Provider amount: {attempt.providerAmount} {attempt.providerCurrency}</p>
+     {showProviderCheckout && attempt.provider === "FAKE" && attempt.environment === "TEST" && attempt.checkout?.qrPayload &&
+      <div><p>Test QR · no money transfer</p><QRCodeSVG value={attempt.checkout.qrPayload} title="Fake Payment Attempt QR" size={180} /></div>}
+     {attempt.status === "FAILED" && <p>Payment failed. Retry while the original hold is active.</p>}
+     {attempt.status === "UNKNOWN" && <p>The outcome is uncertain. Check payment status while your original payment is being reconciled.</p>}
+     {showProviderCheckout && attempt.checkout?.qrUrl && <img src={attempt.checkout.qrUrl} alt="Payment Attempt bank transfer QR" />}
+     {showProviderCheckout && attempt.checkout?.redirectUrl?.startsWith("https://www.sandbox.paypal.com/") &&
+      <p><a href={attempt.checkout.redirectUrl} target="_blank" rel="noreferrer">Open secure PayPal Sandbox checkout</a></p>}
+     <button type="button" disabled={busy || unauthorized} onClick={checkPayment}>Check payment status</button>
+    </section>}
+    {canChoose && <>
+     {methods.length > 0 && <fieldset className="live-checkout-methods" disabled={busy || unauthorized || !paymentReady || pendingRequest}>
+      <legend>Payment method</legend>
+      {methods.map(value => {
+       const option = paymentOptions.get(value);
+       const Icon = option?.icon ?? ShieldCheck;
+       return <label key={value} className="live-checkout-method">
+        <input type="radio" name="paymentMethod" value={value} checked={method === value} onChange={() => setMethod(value)} />
+        <Icon size={24} aria-hidden="true" />
+        <span><strong>{option?.label ?? value}</strong>{option && <small>{option.detail}</small>}</span>
+       </label>;
+      })}
+     </fieldset>}
+     {paymentReady && methods.length === 0 && <p role="status">No payment methods are enabled. Refresh Booking to check again.</p>}
+     {pendingRequest && <p role="status">The previous request may still be processing. Retry the same payment request or refresh this Booking.</p>}
+     {methods.length > 0 && <p className="live-checkout-provider-note"><ShieldCheck size={20} aria-hidden="true" /> Payment details are handled by the payment provider.</p>}
+    </>}
+    {held && paymentInProgress && <p role="status">This Booking stays protected while payment is being reconciled.</p>}
+   </div>
+   {result && <CheckoutSummaryCard result={result} total={total}>
+    {canChoose && <button type="button" className="booking-primary" disabled={busy || unauthorized || !method || !paymentReady} onClick={pay}>
+     {pendingRequest ? "Retry payment request" : attempt?.status === "FAILED" ? "Retry payment" : `Purchase Tickets · ${total}`}
+    </button>}
+   </CheckoutSummaryCard>}
+  </div>
+  <div className="live-checkout-actions">
+   {seatSelectionHref && <a href={seatSelectionHref}><ArrowLeft size={16} aria-hidden="true" /> Back to seat selection</a>}
+   <button type="button" disabled={busy} onClick={refresh}>Refresh Booking</button>
+   {held && !paymentInProgress && <button type="button" disabled={busy || unauthorized || !paymentReady || pendingRequest} onClick={end}>End Booking</button>}
+   {!seatSelectionHref && <a href="/movie-list">Browse movies</a>}
+  </div>
  </CustomerBookingPage>;
 }
