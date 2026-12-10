@@ -599,6 +599,13 @@ class G6IntegrationTests {
         var ticket = body(mvc.perform(get(path + "/ticket").with(staffPrincipal)).andExpect(status().isOk()).andReturn());
         var reprint = body(mvc.perform(get(path + "/ticket").with(staffPrincipal)).andExpect(status().isOk()).andReturn());
         assertEquals(ticket,reprint);
+        assertEquals(0,jdbc.queryForObject("select count(*) from movie_app.transaction_access_audit where booking_id=?",Integer.class,id));
+        mvc.perform(post(path + "/ticket").with(staffPrincipal)).andExpect(status().isForbidden());
+        var exported = body(mvc.perform(post(path + "/ticket").with(staffPrincipal).with(csrf())).andExpect(status().isOk()).andReturn());
+        assertEquals(ticket, exported);
+        assertEquals(1,jdbc.queryForObject("""
+            select count(*) from movie_app.transaction_access_audit where booking_id=? and actor_id=? and purpose='DETAIL_EXPORT'
+            """,Integer.class,id,staff));
         assertEquals(43,ticket.path("qrToken").asText().length());
         assertEquals("counter@example.test",ticket.path("details").path("buyer_contact").asText());
         assertEquals(0,ticket.path("admittedCount").asInt());

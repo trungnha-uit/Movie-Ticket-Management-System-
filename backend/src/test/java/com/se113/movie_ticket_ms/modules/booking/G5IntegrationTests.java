@@ -132,6 +132,20 @@ class G5IntegrationTests {
             .andExpect(jsonPath("$.summary.seatLabels[0]").value(jdbc.queryForObject(
                 "select seat_code from movie_app.seats where id=?",String.class,ids.getFirst())));
         mvc.perform(get("/api/v1/bookings/"+booking).with(principal(other))).andExpect(status().isNotFound());
+        UUID bookingId = UUID.fromString(booking);
+        long beforeAccess = jdbc.queryForObject(
+            "select source_version from movie_app.transaction_retention where booking_id=?", Long.class, bookingId);
+        mvc.perform(post("/api/v1/bookings/"+booking+"/detail").with(principal(other)).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/bookings/"+booking+"/detail").with(principal(actor))).andExpect(status().isForbidden());
+        assertEquals(0, jdbc.queryForObject("select count(*) from movie_app.transaction_access_audit where booking_id=?", Integer.class, bookingId));
+        mvc.perform(post("/api/v1/bookings/"+booking+"/detail").with(principal(actor)).with(csrf())).andExpect(status().isOk());
+        assertEquals(1, jdbc.queryForObject("""
+            select count(*) from movie_app.transaction_access_audit where booking_id=? and actor_id=? and purpose='DETAIL'
+            """, Integer.class, bookingId, actor));
+        assertEquals(beforeAccess + 1, jdbc.queryForObject(
+            "select source_version from movie_app.transaction_retention where booking_id=?", Long.class, bookingId));
+        assertEquals(first.path("hold"), body(mvc.perform(get("/api/v1/bookings/"+booking).with(principal(actor)))
+            .andExpect(status().isOk()).andReturn()).path("hold"));
         mvc.perform(post("/api/v1/bookings/"+booking+"/end").with(principal(other)).with(csrf())).andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/bookings/holds").with(principal(other)).with(csrf()).header("Idempotency-Key",key).contentType("application/json").content(body)).andExpect(status().isConflict());
         mvc.perform(post("/api/v1/bookings/"+booking+"/end").with(principal(actor)).with(csrf())).andExpect(status().isOk());

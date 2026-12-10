@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import {
-	collectCash, counterAdmission, counterSale, counterSales, counterTicket,
+	collectCash, counterAdmission, counterSale, counterSales, counterTicket, exportCounterTicket,
 	latestTransfer, refreshTransfer, releaseCounterHold, startTransfer,
 	type CounterSale, type CounterTicket,
 } from "../../api/counter-sales-api";
@@ -138,7 +138,7 @@ function SaleDetails({ id }: { id: string }) {
 		setBusy(true);
 		setError("");
 		try {
-			const current = await counterTicket(id);
+			const current = await exportCounterTicket(id);
 			if (!current.qrToken) throw new Error("QR unavailable. Reload the Ticket before printing.");
 			window.print();
 		} catch (failure) {

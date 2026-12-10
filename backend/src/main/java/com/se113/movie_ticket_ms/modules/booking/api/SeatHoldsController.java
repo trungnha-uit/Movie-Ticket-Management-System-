@@ -30,6 +30,11 @@ public class SeatHoldsController {
     public ResponseEntity<?> read(@PathVariable UUID id,Authentication auth){
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(holds.read(((AccountIdentity)auth.getPrincipal()).accountId(),id));
     }
+    @PostMapping("/api/v1/bookings/{id}/detail")
+    public ResponseEntity<?> detail(@PathVariable UUID id, Authentication auth) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(holds.readIntentionally(((AccountIdentity) auth.getPrincipal()).accountId(), id));
+    }
     @ExceptionHandler(SeatHolds.Invalid.class) ResponseEntity<?> invalid(SeatHolds.Invalid ex,HttpServletRequest request){return ApiErrors.response(400,"INVALID_SELECTION",ex.getMessage(),request);}
     @ExceptionHandler(SeatHolds.Conflict.class) ResponseEntity<?> conflict(SeatHolds.Conflict ex,HttpServletRequest request){return ApiErrors.response(409,"BOOKING_CONFLICT",ex.getMessage(),request);}
     @ExceptionHandler(SeatHolds.Missing.class) ResponseEntity<?> missingBooking(HttpServletRequest request){return ApiErrors.response(404,"BOOKING_NOT_FOUND","Booking not found.",request);}

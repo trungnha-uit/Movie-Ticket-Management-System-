@@ -4681,6 +4681,94 @@
         "x-implementation-status": "implemented-g8",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      },
+      "post": {
+        "operationId": "exportCounterTicket",
+        "tags": [
+          "CounterSales"
+        ],
+        "summary": "exportCounterTicket",
+        "description": "Read the original Counter Ticket for printing and record intentional export.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterTicket"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "CounterSales",
+        "x-srs-ids": [
+          "ID-20",
+          "ID-17",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "CTR-01–16"
+        ],
+        "x-role": "CINEMA_STAFF",
+        "x-implementation-status": "implemented-g11",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
     },
     "/api/v1/staff/bookings/{bookingId}/payment-attempts": {
@@ -5133,6 +5221,99 @@
           "CTR-01–16"
         ],
         "x-role": "CINEMA_STAFF",
+        "x-implementation-status": "implemented-g11",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
+    "/api/v1/bookings/{bookingId}/detail": {
+      "post": {
+        "operationId": "openOwnedBookingDetail",
+        "tags": [
+          "BookingPurchases"
+        ],
+        "summary": "openOwnedBookingDetail",
+        "description": "Read owned Booking details and record intentional access; passive checkout polling uses GET.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "BookingPurchases",
+        "x-srs-ids": [
+          "ID-12",
+          "ID-13",
+          "ID-14",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "CFG-05–10/14",
+          "CTR-06",
+          "BTR-01–20 for archive retrieval"
+        ],
+        "x-role": "CUSTOMER",
         "x-implementation-status": "implemented-g11",
         "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."

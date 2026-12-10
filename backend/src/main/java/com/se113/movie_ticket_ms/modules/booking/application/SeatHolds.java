@@ -38,10 +38,22 @@ public class SeatHolds {
     private final StaffCinema assignments;
     private final TicketVenues ticketVenues;
     private final AdminCatalog catalog;
+    private final TransactionAccess access;
     private final JsonMapper json = JsonMapper.builder().build();
     public Instant serverTime(){return repository.now();}
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public CheckoutResult read(UUID actor, UUID id) {
+        return checkout(actor, id);
+    }
+
+    @Transactional
+    public CheckoutResult readIntentionally(UUID actor, UUID id) {
+        var checkout = checkout(actor, id);
+        access.record(actor, id, TransactionAccess.Purpose.DETAIL);
+        return checkout;
+    }
+
+    private CheckoutResult checkout(UUID actor, UUID id) {
         var hold = repository.owned(actor, id);
         var screening = json.readTree(purchases.definition(hold.showtimeId(), repository.screeningVersion(id)));
         var movieId = UUID.fromString(screening.path("movie_id").asText());
@@ -56,9 +68,10 @@ public class SeatHolds {
         return new CheckoutResult(hold, repository.now(),
             new CheckoutSummary(movieId, movie.title(), place.cinema(), place.hall(), startsAt, seats));
     }
-    public SeatHolds(SeatHoldRepository repository,PublicShowtimes showtimes,ScreeningVenues venues,BookingSettings settings,PurchaseScreenings purchases,StaffCinema assignments,TicketVenues ticketVenues,AdminCatalog catalog){
+    public SeatHolds(SeatHoldRepository repository,PublicShowtimes showtimes,ScreeningVenues venues,BookingSettings settings,PurchaseScreenings purchases,StaffCinema assignments,TicketVenues ticketVenues,AdminCatalog catalog,TransactionAccess access){
         this.repository=repository;this.showtimes=showtimes;this.venues=venues;this.settings=settings;this.purchases=purchases;this.assignments=assignments;this.ticketVenues=ticketVenues;
         this.catalog = catalog;
+        this.access = access;
     }
     @Transactional
     public Hold confirm(UUID actor,UUID key,Selection input){

@@ -79,6 +79,11 @@ public class CounterSalesController {
         return ok(sales.printable(staff(auth),id));
     }
 
+    @PostMapping("/bookings/{id}/ticket")
+    public ResponseEntity<?> exportTicket(Authentication auth, @PathVariable UUID id) {
+        return ok(sales.exportTicket(staff(auth), id));
+    }
+
     @PostMapping("/bookings/{id}/payment-attempts")
     public ResponseEntity<?> start(Authentication auth, @PathVariable UUID id, @RequestHeader("Idempotency-Key") UUID key) {
         return ok(payments.counterStart(staff(auth),id,key));

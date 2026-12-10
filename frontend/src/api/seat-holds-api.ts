@@ -30,3 +30,4 @@ export async function bookingMutation<T>(path: string, payload: object, key?: st
 }
 export const confirmHold = (showtimeId: string, seatIds: string[], key: string) => bookingMutation<HoldResult>("bookings/holds", {showtimeId, seatIds}, key);
 export const endHold = (id: string) => bookingMutation<HoldResult>(`bookings/${encodeURIComponent(id)}/end`, {});
+export const openBookingDetail = (id: string) => bookingMutation<CheckoutResult>(`bookings/${encodeURIComponent(id)}/detail`, {});

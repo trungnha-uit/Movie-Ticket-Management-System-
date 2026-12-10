@@ -23,6 +23,7 @@ export const counterSale = (id: string) => bookingRequest<CounterSale>(sale(id))
 export const releaseCounterHold = (id: string) => bookingMutation(sale(id) + "/end", {});
 export const collectCash = (id: string, key: string) => bookingMutation(sale(id) + "/cash-receipt", {}, key);
 export const counterTicket = (id: string) => bookingRequest<CounterTicket>(sale(id) + "/ticket");
+export const exportCounterTicket = (id: string) => bookingMutation<CounterTicket>(sale(id) + "/ticket", {});
 export const counterAdmission = (id: string, key: string) => bookingMutation<CheckIn>(sale(id) + "/admission", {}, key);
 export const latestTransfer = (id: string) => bookingRequest<{ attempt: PaymentAttempt | null }>(sale(id) + "/payment-attempts/latest");
 export const startTransfer = (id: string, key: string) => bookingMutation<PaymentAttempt>(sale(id) + "/payment-attempts", {}, key);

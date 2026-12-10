@@ -21,6 +21,13 @@ Inventory database schema/data, archive indexes and manifests/packages, referenc
 
 ## Long-term transfer
 
+Customer checkout's explicit **Refresh Booking** action records `DETAIL`.
+Staff's **Print Ticket** action records `DETAIL_EXPORT` when the original Ticket
+is retrieved for printing. The corresponding automated GETs and aggregate reports
+leave access timestamps unchanged. Both actions use CSRF and server authorization
+and write the V5 append-only audit plus source version without changing purchase
+rights or reports.
+
 1. Select completed transaction groups only when last business activity and last intentional detail/export access are each strictly beyond their one-calendar-year anniversary in Vietnam time. Exclude future/active/unresolved data. Do not renew access on scheduled aggregate/backup reads.
 2. Capture a coherent group/source version and all dependent facts/snapshots. Write an encrypted versioned package and manifest outside the primary database. Record stable IDs and integrity evidence in the proposed searchable index without publishing an incomplete group as transferred.
 3. Validate completeness and restore the package to an isolated target, checking relationships, audit, historical prices/quotes/settings and immutable reports. Failure stops removal; original records remain intact.

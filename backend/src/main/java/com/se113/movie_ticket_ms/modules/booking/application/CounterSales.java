@@ -30,10 +30,11 @@ public class CounterSales {
     private final BookingSettings settings;
     private final CashReceipts cash;
     private final IssuedTickets tickets;
+    private final TransactionAccess access;
 
     public CounterSales(SeatHoldRepository repository, SeatHolds holds, BookingPurchases purchases,
             BookingPayments payments, HoldExpiration expiration, StaffCinema assignments, PurchaseScreenings screenings,
-            ScreeningVenues venues, BookingSettings settings, CashReceipts cash, IssuedTickets tickets) {
+            ScreeningVenues venues, BookingSettings settings, CashReceipts cash, IssuedTickets tickets, TransactionAccess access) {
         this.repository = repository;
         this.holds = holds;
         this.purchases = purchases;
@@ -45,6 +46,7 @@ public class CounterSales {
         this.settings = settings;
         this.cash = cash;
         this.tickets = tickets;
+        this.access = access;
     }
 
     public record SeatMap(UUID showtimeId, List<SeatHolds.Seat> seats, int maxSeats,
@@ -123,6 +125,17 @@ public class CounterSales {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public IssuedTickets.Printable printable(UUID staff, UUID booking) {
         UUID cinema = assignments.requireCinema(staff, false);
+        return printableAtCinema(cinema, booking);
+    }
+
+    @Transactional
+    public IssuedTickets.Printable exportTicket(UUID staff, UUID booking) {
+        var ticket = printableAtCinema(assignments.requireCinema(staff, true), booking);
+        access.record(staff, booking, TransactionAccess.Purpose.DETAIL_EXPORT);
+        return ticket;
+    }
+
+    private IssuedTickets.Printable printableAtCinema(UUID cinema, UUID booking) {
         purchases.counterDetails(cinema, booking);
         var hold = repository.find("id=:id", Map.of("id",booking)).getFirst();
         if (!"CONFIRMED".equals(hold.status())) throw new SeatHolds.Missing();

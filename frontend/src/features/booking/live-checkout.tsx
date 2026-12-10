@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, CreditCard, FlaskConical, Landmark, ShieldCheck } from "lucide-react";
-import { BookingError, endHold, readHold, type CheckoutResult } from "../../api/seat-holds-api";
+import { BookingError, endHold, openBookingDetail, readHold, type CheckoutResult } from "../../api/seat-holds-api";
 import { screeningTime } from "../../api/public-showtimes-api";
 import { HoldTimer } from "./live-seat-selection";
 import CustomerBookingPage from "../../shared/customer-booking-page";
@@ -69,7 +69,7 @@ export default function LiveCheckout({ id }: { id: string }) {
   setBusy(true);
   try {
    const reads = await Promise.allSettled([
-    readHold(id).then(setResult),
+    openBookingDetail(id).then(setResult),
     Promise.all([paymentMethods(),latestPayment(id)]).then(([available, payment]) => {
      setMethods(available.methods);setAttempt(payment.attempt);setPaymentReady(true);
      if(payment.attempt){request.current=null;setPendingRequest(false);try{sessionStorage.removeItem(storageKey);}catch{/* Recovered from the server. */}}

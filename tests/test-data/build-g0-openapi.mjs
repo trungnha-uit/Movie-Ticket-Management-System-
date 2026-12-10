@@ -232,6 +232,10 @@ for(const [path,entries] of Object.entries(paths))
   for(const entry of Object.values(entries)) entry['x-implementation-status']='implemented-g8';
 op('/api/v1/staff/bookings/{bookingId}/purchase-status','get','staffPurchaseStatus','CounterSales','CINEMA_STAFF',null,'StaffPurchaseStatus','Exact Booking lookup in the Staff Cinema. Reads recorded collection and Ticket existence without exposing buyer data, provider credentials or Ticket QR.');
 paths['/api/v1/staff/bookings/{bookingId}/purchase-status'].get['x-implementation-status']='implemented-g11';
+op('/api/v1/bookings/{bookingId}/detail','post','openOwnedBookingDetail','BookingPurchases','CUSTOMER',null,'CheckoutResult','Read owned Booking details and record intentional access; passive checkout polling uses GET.');
+paths['/api/v1/bookings/{bookingId}/detail'].post['x-implementation-status']='implemented-g11';
+op('/api/v1/staff/bookings/{bookingId}/ticket','post','exportCounterTicket','CounterSales','CINEMA_STAFF',null,'CounterTicket','Read the original Counter Ticket for printing and record intentional export.');
+paths['/api/v1/staff/bookings/{bookingId}/ticket'].post['x-implementation-status']='implemented-g11';
 op('/api/v1/staff/showtimes','get','staffCheckInShowtimes','TicketValidation','CINEMA_STAFF',null,'StaffDashboard','Published Showtimes for the current Staff Cinema assignment.');
 op('/api/v1/staff/check-ins/preview','post','previewTicket','TicketValidation','CINEMA_STAFF','PreviewInput','Preview','Sensitive QR stays in the body. Preview is read-only; confirmation rechecks rights and the Cinema window.');
 op('/api/v1/staff/check-ins','post','confirmCheckIn','TicketValidation','CINEMA_STAFF','CheckInInput','CheckIn','Atomic online admission using E=N-A-R-B. Both Cinema window boundaries are inclusive. Identical replay returns the original audit receipt.',{key:true});
