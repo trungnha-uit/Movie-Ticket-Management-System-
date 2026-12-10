@@ -7,8 +7,9 @@ contains the Booking and seat lines, captured screening and settings, physical
 seat records and master references, original customer or buyer snapshots,
 Payment Attempts and their quotes/events, cash receipt, Ticket ciphertext,
 admissions, refund/reversal evidence, financial allocations and access audit.
-Closed reports remain canonical in the database and the package retains their
-stable IDs. Live database and archive permissions remain separate from App Admin.
+Closed reports remain canonical in the database. The package retains the
+allocation identities used by closed report manifests. Live database and archive
+permissions remain separate from App Admin.
 
 The copy command checks both V5 eligibility and the captured Showtime's
 admission window. It compares the entire group with the independently restored

@@ -33,7 +33,8 @@ SELECT jsonb_build_object(
         WHERE x.id=(sc.definition->>'settings_version_id')::bigint),
     'bookingSeats',(SELECT coalesce(jsonb_agg(x ORDER BY x.seat_id),'[]') FROM seats x),
     'physicalSeats',(SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]') FROM movie_app.seats x JOIN seats s ON s.seat_id=x.id),
-    'hall',(SELECT to_jsonb(x) FROM movie_app.halls x WHERE x.id=(sc.definition->>'hall_id')::uuid),
+    'hall',(SELECT jsonb_build_object('id',x.id,'cinemaId',x.cinema_id,'layoutId',x.seat_layout_id)
+        FROM movie_app.halls x WHERE x.id=(sc.definition->>'hall_id')::uuid),
     'movieReference',(sc.definition->>'movie_id'),
     'paymentAttempts',(SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]') FROM attempts x),
     'paymentEvents',(SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]') FROM movie_app.payment_events x JOIN attempts p ON p.id=x.payment_attempt_id),
@@ -48,8 +49,6 @@ SELECT jsonb_build_object(
     'refundAudit',(SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]') FROM movie_app.refund_decision_audit x JOIN refunds q ON q.id=x.refund_request_id),
     'financialEvents',(SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]') FROM facts x),
     'reportAllocations',(SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]') FROM allocations x),
-    'closedReportReferences',(SELECT coalesce(jsonb_agg(x.id ORDER BY x.id),'[]') FROM movie_app.report_snapshots x
-        WHERE EXISTS(SELECT 1 FROM allocations a WHERE (a.report_kind,a.cinema_id,a.recognition_month)=(x.report_kind,x.cinema_id,x.month))),
     'accessAudit',(SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]') FROM movie_app.transaction_access_audit x WHERE x.booking_id=b.id)
 )
 FROM purchase b JOIN retained r ON r.booking_id=b.id
