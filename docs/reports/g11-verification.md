@@ -70,3 +70,14 @@ check confirmed BCrypt verification of the stored password and email challenge,
 SHA-256 storage for the reset token, and absence of the original values from the
 captured application output and applicable API responses. The suite also
 verified that reset tokens are single-use and existing sessions are revoked.
+
+## NFR-01 electronic payment protection
+
+The native G6 suite rejected unauthenticated callbacks and provider evidence with
+the wrong amount, currency, environment, Booking, Attempt, order reference, or
+missing occurrence time. Repeated verified callbacks recorded one successful
+event. Captured logs contained neither the synthetic provider secret nor the
+original QR. Checkout's browser test verifies seat-only pricing without card
+number inputs. The production profile requires PostgreSQL TLS and secure
+cookies. The isolated run used a loopback fake provider for request/settlement
+checks, so deployed HTTPS and real SePay/PayPal acceptance remain separate.

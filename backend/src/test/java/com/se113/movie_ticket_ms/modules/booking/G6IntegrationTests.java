@@ -279,7 +279,9 @@ class G6IntegrationTests {
         }
     }
 
-    @Test void authenticProviderStatusMustMatchEveryImmutableField()throws Exception{
+    @Test
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void authenticProviderStatusMustMatchEveryImmutableField(org.springframework.boot.test.system.CapturedOutput output)throws Exception{
         UUID booking=hold();var a=payments.start(actor,booking,UUID.randomUUID(),"FAKE");var valid=evidence(a,"SUCCESS");
         var bad=List.of(
             new PaymentProvider.Evidence("bad-amount",a.id(),booking,a.id().toString(),"capture",java.math.BigDecimal.ONE,"VND","TEST","SUCCESS",java.time.Instant.now()),
@@ -299,6 +301,11 @@ class G6IntegrationTests {
         for(int n=0;n<2;n++)mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path).header("Authorization","Bearer fixture-secret").contentType("application/json").content(body))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
         assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.payment_events where verification_status='VERIFIED'",Integer.class));
+        var ticket = jdbc.queryForMap("select qr_token_ciphertext, qr_key_version, qr_token_hash from movie_app.tickets where booking_id=?", booking);
+        String token = qr.recover((byte[]) ticket.get("qr_token_ciphertext"), (String) ticket.get("qr_key_version"), (String) ticket.get("qr_token_hash"));
+        assertNotNull(token);
+        assertFalse(output.getAll().contains(token));
+        assertFalse(output.getAll().contains("fixture-secret"));
     }
     @Test void concurrentSuccessCommitsOneTicketAndRecoverableEncryptedQr()throws Exception{
         UUID booking=hold();var a=payments.start(actor,booking,UUID.randomUUID(),"FAKE");outcomes.put(a.id(),evidence(a,"SUCCESS"));
