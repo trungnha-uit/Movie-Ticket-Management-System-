@@ -15,6 +15,7 @@ import { AdminOverviewPanel } from "../features/admin/admin-dashboard";
 import { AdminUsersPanel, AdminBookingsPanel } from "../features/admin/admin-workspace";
 import AdminMoviesPanel from "../features/admin/admin-movies";
 import AdminSettings from "../features/admin/admin-settings";
+import ArchiveLookup from "../features/admin/archive-lookup";
 import ErrorPage from "../shared/error-page";
 import PageErrorBoundary from "../shared/page-error-boundary";
 
@@ -46,7 +47,7 @@ export default function AppRoutes() {
 				<Route index element={<AdminOverviewPanel />} />
 				<Route path="dashboard" element={<AdminOverviewPanel />} />
 				<Route path="users" element={<AdminUsersPanel />} />
-				<Route path="bookings" element={<AdminBookingsPanel />} />
+				<Route path="bookings" element={<><ArchiveLookup /><AdminBookingsPanel /></>} />
 				<Route path="reports" element={<Suspense fallback={<p role="status">Loading reports...</p>}><AdminReports /></Suspense>} />
                 <Route path="refunds" element={<Suspense fallback={<p role="status">Loading refund requests...</p>}><AdminRefunds /></Suspense>} />
 				<Route path="movies" element={<AdminMoviesPanel />} />

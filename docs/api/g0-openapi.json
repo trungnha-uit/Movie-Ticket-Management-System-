@@ -6860,6 +6860,98 @@
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
     },
+    "/api/v1/admin/bookings/{bookingId}/archive-index": {
+      "get": {
+        "operationId": "lookupArchiveIndex",
+        "tags": [
+          "BookingPurchases"
+        ],
+        "summary": "lookupArchiveIndex",
+        "description": "Find archive status by exact Booking reference across all dates.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveIndex"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-owner": "BookingPurchases",
+        "x-srs-ids": [
+          "ID-12",
+          "ID-13",
+          "ID-14",
+          "ID-04"
+        ],
+        "x-acceptance-cases": [
+          "CFG-05–10/14",
+          "CTR-06",
+          "BTR-01–20 for archive retrieval"
+        ],
+        "x-role": "ADMIN",
+        "x-implementation-status": "implemented-g11",
+        "x-policy-gate": null,
+        "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
+      }
+    },
     "/api/v1/admin/bookings/{bookingId}/archive-retrieval": {
       "post": {
         "operationId": "requestArchiveRetrieval",
@@ -6867,7 +6959,7 @@
           "BookingPurchases"
         ],
         "summary": "requestArchiveRetrieval",
-        "description": "Read-only historical detail request with 24h deadline/actor audit. App role grants no storage/restore access or revived Ticket rights.",
+        "description": "Idempotent read-only detail request with a 24-hour deadline and actor audit. The operator exports the verified package separately.",
         "security": [
           {
             "sessionCookie": [],
@@ -6951,8 +7043,8 @@
           "BTR-01–20 for archive retrieval"
         ],
         "x-role": "ADMIN",
-        "x-implementation-status": "not-implemented",
-        "x-policy-gate": "G11 operator/storage/key configuration and verified archive transfer/retrieval required.",
+        "x-implementation-status": "implemented-g11",
+        "x-policy-gate": null,
         "x-clock": "Server/database authoritative time after locks; injectable clock in isolated tests only."
       }
     }
@@ -10043,6 +10135,29 @@
           }
         }
       },
+      "ArchiveIndex": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bookingId",
+          "state"
+        ],
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PRIMARY",
+              "COPIED",
+              "VERIFIED",
+              "ARCHIVED"
+            ]
+          }
+        }
+      },
       "ArchiveRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -10050,8 +10165,8 @@
           "id",
           "bookingId",
           "requestedAt",
-          "retrievalDueAt",
-          "status"
+          "dueAt",
+          "fulfilledAt"
         ],
         "properties": {
           "id": {
@@ -10066,12 +10181,14 @@
             "type": "string",
             "format": "date-time"
           },
-          "retrievalDueAt": {
+          "dueAt": {
             "type": "string",
             "format": "date-time"
           },
-          "status": {
-            "type": "string"
+          "fulfilledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       },
