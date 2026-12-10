@@ -1,0 +1,31 @@
+server:
+  address: 127.0.0.1
+
+spring:
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:15434/movie_ticket_dev?sslmode=disable
+    username: movie_ticket_dev
+    password: movie_ticket_dev_local_only
+  jpa:
+    hibernate:
+      ddl-auto: none
+
+identity:
+  frontend-url: ${LOCAL_FRONTEND_URL:http://localhost:5173}
+  mail-provider: resend
+
+payment:
+  sepay:
+    enabled: ${PAYMENT_SEPAY_ENABLED:false}
+    account: ${PAYMENT_SEPAY_ACCOUNT:}
+    bank: ${PAYMENT_SEPAY_BANK:}
+    token: ${PAYMENT_SEPAY_TOKEN:}
+    webhook-secret: ${PAYMENT_SEPAY_WEBHOOK_SECRET:}
+  paypal:
+    enabled: false
+  fake:
+    enabled: false
+
+catalog:
+  poster-storage:
+    url: ""

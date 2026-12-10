@@ -23,6 +23,7 @@ import GoogleLink from "./google-link";
 import SiteHeader from "../../site-header";
 import {
 	getProfile,
+	googleAuthEnabled,
 	signOut,
 	updateProfile,
 	type CustomerProfile,
@@ -481,7 +482,7 @@ export default function AccountPage() {
 								</form>
 							)}
 							{customer && <EmailChange onChanged={email => setProfile(value => value ? { ...value, email } : value)} />}
-							{customer && <GoogleLink />}
+							{customer && googleAuthEnabled && <GoogleLink />}
 						</section>
 						{customer && (
 							<section aria-labelledby="tickets-title" className="min-w-0">

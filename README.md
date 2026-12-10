@@ -6,7 +6,47 @@
 
 Schema đã triển khai theo SRS/D01–D10; các luồng API/UI, thanh toán và vận hành vẫn cần tích hợp đầy đủ. Xem [kế hoạch hiện tại](docs/planning/srs-alignment-plan.md).
 
-## Chạy local
+## Chạy với PostgreSQL local
+
+Cần Docker Desktop, Node.js/npm và JDK 21. Từ thư mục gốc, chạy PowerShell:
+
+```powershell
+npm.cmd install
+npm.cmd run db:build
+```
+
+`db:build` nạp schema và seed vào volume mới. Các lần chạy sau dùng lại volume.
+
+Terminal backend, từ thư mục gốc:
+
+```powershell
+npm.cmd run dev:backend
+```
+
+Terminal frontend, từ thư mục gốc:
+
+```powershell
+npm.cmd run dev:frontend:local
+```
+
+### Tài khoản dev local
+
+Đăng nhập tại `http://localhost:5173/login`. Cả ba tài khoản mẫu dùng mật khẩu
+`MovieDev2026!`.
+
+| Vai trò | Email |
+| --- | --- |
+| Admin | `admin@movie-ticket.test` |
+| Cinema Staff (Dev Cinema Sài Gòn) | `staff@movie-ticket.test` |
+| Customer | `customer@movie-ticket.test` |
+
+### Biến môi trường local
+
+Để đăng nhập bằng tài khoản mẫu và thử các chức năng dùng PostgreSQL local,
+có thể chạy ngay với cấu hình sẵn. Để thử Resend hoặc SePay Test Mode, dùng
+[`.env.example`](.env.example) làm mẫu cho `.env`. Xem [hướng dẫn biến môi trường và bổ sung suất chiếu](docs/setup/local-development.md).
+
+## Chạy dev với PostgreSQL đã cấu hình
 
 Cần Node.js/npm, JDK 21 và database theo [hướng dẫn DB](docs/database/README.md). Chạy PowerShell từ thư mục gốc:
 

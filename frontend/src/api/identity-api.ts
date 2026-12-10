@@ -12,6 +12,7 @@ function configuredUrl(value: unknown) {
 }
 
 const apiBase = configuredUrl(import.meta.env.VITE_IDENTITY_API_URL || "/api/v1/identity");
+export const googleAuthEnabled = import.meta.env.MODE !== "local-db";
 // Allow the Render free-plan backend to start after an idle period.
 const requestTimeoutMs = 180_000;
 
@@ -127,6 +128,7 @@ export const confirmPasswordReset = (token: string, password: string) =>
 	postIdentity("password-reset/confirm", { token, password }, "PASSWORD_RESET");
 
 export function startSocialAuth(provider: AuthProvider, intent: "login" | "register" | "link", returnTo: string) {
+	if (provider === "google" && !googleAuthEnabled) throw new Error("Google sign-in is disabled in local development.");
 	const url = configuredUrl(provider === "google" ? import.meta.env.VITE_GOOGLE_AUTH_URL || "/oauth2/authorization/google" : import.meta.env.VITE_APPLE_AUTH_URL);
 	if (!url) throw new Error(`${provider === "google" ? "Google" : "Apple ID"} sign-in is not available yet. Please use email or try again later.`);
 	url.searchParams.set("intent", intent);

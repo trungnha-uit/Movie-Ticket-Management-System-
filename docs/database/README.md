@@ -81,6 +81,9 @@ Updated 2026-11-17. The supplied [original export](current_db.before-alignment.s
 
 ## Installation
 
+For a dedicated PostgreSQL developer database with sample data, use the
+[local development setup](../setup/local-development.md).
+
 | Database state | Path |
 |---|---|
 | New empty application database | current_db.sql once, OR V1 → V2 → V3 → V4 → V5 → V6. Choose one. |

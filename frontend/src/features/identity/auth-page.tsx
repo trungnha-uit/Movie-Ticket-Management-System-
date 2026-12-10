@@ -17,6 +17,7 @@ import {
 	confirmPasswordReset,
 	signIn,
 	startSocialAuth,
+	googleAuthEnabled,
 	type AuthProvider,
 } from "../../api/identity-api";
 import VerificationCodeInput from "./verification-code-input";
@@ -155,16 +156,15 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
 	const navigate = useNavigate();
 	const { openInfo } = useOutletContext<AuthLayoutContext>();
 	const returnTo = safeReturnTo(searchParams.get("returnTo"));
+	const oauthError = googleAuthEnabled ? searchParams.get("oauthError") : null;
+	const linkGoogleAfterLogin = oauthError === "ACCOUNT_LINK_REQUIRED";
 	const [fullName, setFullName] = useState("");
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
 	const [confirmation, setConfirmation] = useState("");
 	const [rememberMe, setRememberMe] = useState(false);
 	const [acceptedTerms, setAcceptedTerms] = useState(false);
-	const [error, setError] = useState(() => {
-		const code = searchParams.get("oauthError");
-		return code ? googleErrors[code] ?? googleErrors.GOOGLE_LOGIN_FAILED : "";
-	});
+	const [error, setError] = useState(() => oauthError ? googleErrors[oauthError] ?? googleErrors.GOOGLE_LOGIN_FAILED : "");
 	const [formCompleted, setCompleted] = useState(false);
 	const completed = formCompleted || (confirmingReset && !resetToken && location.state?.passwordReset === true);
 	const [challengeId, setChallengeId] = useState<string | null>(null);
@@ -235,7 +235,7 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
 				const result = await signIn(email.trim(), password, rememberMe);
 				if (!active.current) return;
 				setPassword("");
-				if (searchParams.get("oauthError") === "ACCOUNT_LINK_REQUIRED") {
+				if (linkGoogleAfterLogin) {
 					startSocialAuth("google", "link", returnTo);
 					return;
 				}
@@ -468,7 +468,7 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
 								? "Enter your verified email and we’ll help you get back to the movies."
 								: "Sign in to book your next screening and keep all your cinema moments in one place."}
 					</p>
-					{!resetting && !confirmingReset && (
+					{googleAuthEnabled && !resetting && !confirmingReset && (
 						<>
 							<div
 								className="auth-providers grid grid-cols-1 gap-3 [&_button]:flex [&_button]:items-center
@@ -657,7 +657,7 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
 											? "RESET PASSWORD"
 										: resetting
 											? "SEND RESET LINK"
-											: searchParams.get("oauthError") === "ACCOUNT_LINK_REQUIRED"
+											: linkGoogleAfterLogin
 												? "SIGN IN AND LINK GOOGLE"
 												: "SIGN IN"}
 								<ArrowRight size={16} aria-hidden="true" />
