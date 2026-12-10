@@ -11,10 +11,12 @@ real frontend; authenticated session behavior is tested in the Identity suite.
 |---|---|---|
 | UI-ERR-01 | Open an unknown page URL; click Explore movies | 404 uses cinema_stage.jpg; catalog opens |
 | UI-ERR-02 | Open /error/403 and /error/503; use Try again and Back to home | Status-specific copy; cinema background for 4xx, maintenance background for 5xx; actions work |
+| UI-ERR-03 | Open a Movie with a fixture response that causes a React render failure; return home | The error boundary displays 500 and resets on navigation. The flow sends no purchase mutation. |
 | BKG-NAV-01 | Open showtimes, seats or checkout without query parameters | Styled recovery card directs to movie selection; no booking, hold or payment is created |
 | BKG-NAV-02 | Open seats with a valid movie but no valid screening; follow recovery link | Movie is retained and its showtimes open |
 | PAY-NAV-01 | Open checkout with a valid screening and invalid seats; follow recovery link | Same screening opens for seat selection; invalid seats are removed |
 | CAT-NAV-01 | Open showtimes with an unknown movie | 404 screen appears |
+| SRH-15/16 | Load canonical Admin and Staff URLs anonymously, then load standalone workspace paths | Canonical URLs require sign-in with the original return path. Standalone paths return the application's 404 view. |
 | UI-NAV-01 | Open booking recovery at 375px width | Content fits; required-step action remains accessible |
 | BKG-UI-01 | Open a real Movie's showtimes at 1440px and 375px with several results; choose another date | Figma 2:125 banner, poster/details columns and five date shortcuts; date/query update together, real-ID actions, title below header, results and pagination reachable by scrolling |
 | BKG-UI-02 | Open real seat selection with a wide Hall at both widths; select/deselect the last column on mobile | Title clears header, legend/actions styled, map scrolls horizontally, selection still works and page end remains reachable |
