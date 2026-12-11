@@ -17,6 +17,18 @@ concurrency. V5 allocates only the difference between revisions. Profit remains
 incomplete until each required component has documented evidence, including
 explicit zero where applicable.
 
+From Reports, choose **Record profit inputs** and enter a Cinema, occurrence
+date in an ended month, amount and source evidence. Save opens the report for
+that Cinema and month. Record B for external
+concession activity only. Online concessions post from verified payment and
+refund evidence to BM23 B on the Showtime basis, while ticket money posts to A.
+BM22 includes the entire verified collection or refund on its occurrence basis.
+
+Local development includes verified Test and Sandbox payments and completed
+refunds in the Overview revenue chart, the Revenue view and its Excel export.
+Test evidence uses the provider
+occurrence date and leaves accounting allocations and profit snapshots intact.
+
 Closing is per Cinema, kind and ended month. Revenue closes the whole month
 across all payment methods. BM23 requires documented input for every component.
 Draft profit can be viewed across all Cinemas; each must have its own inputs.

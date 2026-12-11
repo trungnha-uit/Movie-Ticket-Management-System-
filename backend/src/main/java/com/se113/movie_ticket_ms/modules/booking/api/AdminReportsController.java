@@ -48,7 +48,7 @@ public class AdminReportsController {
             @AuthenticationPrincipal AccountIdentity actor, @RequestParam LocalDate from,
             @RequestParam LocalDate through, @RequestParam(required = false) UUID cinemaId,
             @RequestParam(defaultValue = "ALL") ReportCalendar.Method method) {
-        return noStore(views.revenue(actorId(actor), new ReportCalendar.Filters(from, through, cinemaId, method)));
+        return noStore(views.revenue(actorId(actor), new ReportCalendar.Filters(from, through, cinemaId, method, calendar.allowsTestPayments())));
     }
 
     @GetMapping("/profit")

@@ -49,8 +49,9 @@ public class ReportWorkbook {
         row(summary, "Net revenue", report.net());
         row(summary, "Paid bookings", report.paidOrders());
         row(summary, "Average collection", report.average());
+        if (filters.includeTestPayments()) row(summary, "Environment", "Local development, includes test payments");
         var sources = sourceSheet(book);
-        report.lines().forEach(line -> source(sources, names, line.allocation(), line.source(), null));
+        report.lines().forEach(line -> source(sources, names, line.allocation(), line.source(), null, line.environment()));
         snapshots(book, report.snapshots(), names);
     }
 
@@ -70,7 +71,7 @@ public class ReportWorkbook {
         var inputs = report.history().stream().collect(java.util.stream.Collectors.toMap(ProfitReports.Input::id, input -> input));
         report.allocations().forEach(line -> source(sources, names, line,
             line.financialId() == null ? null : report.financialSources().get(line.financialId()),
-            line.inputId() == null ? null : inputs.get(line.inputId())));
+            line.inputId() == null ? null : inputs.get(line.inputId()), line.financialId() == null ? null : "LIVE"));
         snapshots(book, report.snapshots(), names);
     }
 
@@ -79,18 +80,18 @@ public class ReportWorkbook {
         sheet.createFreezePane(0, 1);
         row(sheet, "Allocation ID", "Cinema", "Component", "Amount VND", "Method", "Booking",
             "Source ID", "Evidence or reference", "Occurrence", "Verified", "Recorded",
-            "Original month", "Recognition month", "Posting date", "Adjustment reason", "Recorded by");
+            "Original month", "Recognition month", "Posting date", "Adjustment reason", "Recorded by", "Environment");
         return sheet;
     }
 
     private static void source(Sheet sheet, Map<UUID, String> names, BookingReports.Allocation line,
-            com.se113.movie_ticket_ms.modules.payment.application.ReportingPayments.Fact fact, ProfitReports.Input input) {
+            com.se113.movie_ticket_ms.modules.payment.application.ReportingPayments.Fact fact, ProfitReports.Input input, String environment) {
         row(sheet, line.id(), cinema(names, line.cinemaId()), line.component(), line.amountVnd(),
             fact == null ? null : fact.method(), fact == null ? null : fact.bookingId(),
             fact == null ? line.inputId() : fact.id(), fact != null ? fact.evidenceId() : input == null ? null : input.reference(),
             fact != null ? fact.occurredAt() : input == null ? null : input.occurredOn(),
             fact == null ? null : fact.verifiedAt(), line.recordedAt(), line.originalMonth(),
-            line.recognitionMonth(), line.effectiveOn(), line.adjustmentReason(), input == null ? "System" : input.recordedBy());
+            line.recognitionMonth(), line.effectiveOn(), line.adjustmentReason(), input == null ? "System" : input.recordedBy(), environment);
     }
 
     private static void snapshots(XSSFWorkbook book, java.util.List<BookingReports.Snapshot> snapshots, Map<UUID, String> names) {

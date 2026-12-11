@@ -18,7 +18,7 @@ public class BookingReports {
                              LocalDate originalMonth, LocalDate recognitionMonth, LocalDate effectiveOn,
                              BigDecimal amountVnd, String adjustmentReason, OffsetDateTime recordedAt) {}
     public record Snapshot(UUID id, UUID cinemaId, LocalDate month, int version, OffsetDateTime cutoff, UUID closedBy, OffsetDateTime closedAt, Map<String, BigDecimal> results) {}
-    public record RevenueLine(Allocation allocation, ReportingPayments.Fact source) {}
+    public record RevenueLine(Allocation allocation, ReportingPayments.Fact source, String environment) {}
     public record Revenue(ReportCalendar.Filters filters, BigDecimal gross, BigDecimal refunds,
                           BigDecimal net, long paidOrders, BigDecimal average, List<RevenueLine> lines, List<Snapshot> snapshots) {}
 
@@ -36,28 +36,37 @@ public class BookingReports {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Revenue revenue(ReportCalendar.Filters filters) {
-        calendar.requireDates(filters.from(), filters.through());
+        if (filters.includeTestPayments()) calendar.requireTestDates(filters.from(), filters.through());
+        else calendar.requireDates(filters.from(), filters.through());
         calendar.requireCinema(filters.cinemaId());
         var allocations = allocations("BM22", filters.cinemaId(), filters.from(), filters.through());
         var facts = payments.actualFacts(allocations.stream().map(Allocation::financialId).toList());
-        var lines = new ArrayList<RevenueLine>();
+        var lines = new ArrayList<>(allocations.stream().map(allocation -> new RevenueLine(allocation,
+            Objects.requireNonNull(facts.get(allocation.financialId()), "Missing published financial source"), "LIVE")).toList());
+        if (filters.includeTestPayments()) {
+            var from = filters.from().atStartOfDay(ReportCalendar.ZONE).toOffsetDateTime();
+            var end = filters.through().plusDays(1).atStartOfDay(ReportCalendar.ZONE).toOffsetDateTime();
+            payments.testFacts(from, end, filters.cinemaId()).stream().map(BookingReports::testLine).forEach(lines::add);
+            lines.sort(Comparator.comparing((RevenueLine line) -> line.allocation().effectiveOn())
+                .thenComparing(line -> line.source().occurredAt()));
+        }
+        if (filters.method() != ReportCalendar.Method.ALL) lines.removeIf(line -> !line.source().method().equals(filters.method().name()));
         var bookings = new HashSet<UUID>();
         var gross = BigDecimal.ZERO;
         var refunds = BigDecimal.ZERO;
-        for (var allocation : allocations) {
-            var fact = Objects.requireNonNull(facts.get(allocation.financialId()), "Missing published financial source");
-            if (filters.method() != ReportCalendar.Method.ALL && !fact.method().equals(filters.method().name())) continue;
-            lines.add(new RevenueLine(allocation, fact));
+        for (var line : lines) {
+            var allocation = line.allocation();
             if (allocation.component().equals("COLLECTION")) {
                 gross = gross.add(allocation.amountVnd());
-                bookings.add(fact.bookingId());
+                bookings.add(line.source().bookingId());
             } else {
                 refunds = refunds.subtract(allocation.amountVnd());
             }
         }
         var average = bookings.isEmpty() ? BigDecimal.ZERO
             : gross.divide(BigDecimal.valueOf(bookings.size()), 2, RoundingMode.HALF_UP);
-        var snapshots = snapshots("BM22", filters.cinemaId(), YearMonth.from(filters.from()).atDay(1), filters.through());
+        var snapshots = filters.includeTestPayments() ? List.<Snapshot>of()
+            : snapshots("BM22", filters.cinemaId(), YearMonth.from(filters.from()).atDay(1), filters.through());
         if (filters.cinemaId() != null && filters.method() == ReportCalendar.Method.ALL && snapshots.size() == 1
                 && filters.from().equals(snapshots.getFirst().month())
                 && filters.through().equals(YearMonth.from(filters.from()).atEndOfMonth())) {
@@ -67,6 +76,20 @@ public class BookingReports {
                 lines, snapshots);
         }
         return new Revenue(filters, gross, refunds, gross.subtract(refunds), bookings.size(), average, lines, snapshots);
+    }
+
+    private static RevenueLine testLine(ReportingPayments.TestFact fact) {
+        var date = fact.source().occurredAt().atZoneSameInstant(ReportCalendar.ZONE).toLocalDate();
+        var month = date.withDayOfMonth(1);
+        var amount = "REFUND".equals(fact.kind()) ? fact.amount().negate() : fact.amount();
+        var allocation = new Allocation(fact.source().id(), fact.cinemaId(), fact.source().id(), null,
+            fact.kind(), month, month, date, amount, null, fact.recordedAt());
+        return new RevenueLine(allocation, fact.source(), fact.environment());
+    }
+
+    Optional<Revenue> localRevenue(LocalDate from, LocalDate through) {
+        if (!calendar.allowsTestPayments()) return Optional.empty();
+        return Optional.of(revenue(new ReportCalendar.Filters(from, through, null, ReportCalendar.Method.ALL, true)));
     }
 
     @Transactional

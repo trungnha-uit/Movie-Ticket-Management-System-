@@ -23,6 +23,7 @@ export default function ProfitReport({ options }: { options: ReportOptions }) {
 	const [report, setReport] = useState<Profit & ReportVersion>();
 	const [editable, setEditable] = useState<Input[]>([]);
 	const [edit, setEdit] = useState<Input>();
+	const [inputCinema, setInputCinema] = useState(options.cinemas.length === 1 ? options.cinemas[0].id : "");
 	const [editorVersion, setEditorVersion] = useState(0);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
@@ -59,7 +60,7 @@ export default function ProfitReport({ options }: { options: ReportOptions }) {
 
 	async function save(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		if (!report?.cinemaId || busy) return;
+		if (!inputCinema || busy) return;
 		const values = new FormData(event.currentTarget);
 		const input = {
 			sourceKey: edit?.sourceKey ?? String(values.get("sourceKey")), expectedRevision: edit?.revision ?? 0,
@@ -68,19 +69,24 @@ export default function ProfitReport({ options }: { options: ReportOptions }) {
 		};
 		setBusy(true); setError(""); setNotice("");
 		try {
-			await mutateAdmin(reportsPath + "/profit/inputs?cinemaId=" + report.cinemaId, "PUT", input);
+			await mutateAdmin(reportsPath + "/profit/inputs?cinemaId=" + encodeURIComponent(inputCinema), "PUT", input);
 			setNotice("Input saved.");
-			await load(new URLSearchParams({ cinemaId: report.cinemaId, month: report.month }));
 			setEdit(undefined); setEditorVersion(value => value + 1);
+			await load(new URLSearchParams({ cinemaId: inputCinema, month: input.occurredOn.slice(0, 7) }));
 		} catch (failure) { fail(failure); }
 		finally { setBusy(false); }
 	}
 
 	function selectInput(item?: Input) {
+		if (item) setInputCinema(item.cinemaId);
 		setEdit(item); setEditorVersion(value => value + 1);
+		if (item) requestAnimationFrame(() => document.getElementById("profit-input-heading")?.focus());
 	}
 
-	if (!options.firstOpening || options.firstOpening.slice(0, 7) > maxMonth) {
+	if (!options.firstOpening) {
+		return <p role="status" className={reportPanel}>Configure the first Cinema opening date and its source before entering profit inputs.</p>;
+	}
+	if (options.firstOpening.slice(0, 7) > maxMonth) {
 		return <p role="status" className={reportPanel}>No ended reporting month is available.</p>;
 	}
 	return <section aria-labelledby="profit-title" className="space-y-4">
@@ -97,6 +103,29 @@ export default function ProfitReport({ options }: { options: ReportOptions }) {
 		{busy && <p role="status">Updating profit report…</p>}
 		{notice && <p role="status" className="text-sm">{notice}</p>}
 		{error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+		<article className={reportPanel}>
+			<h3 id="profit-input-heading" tabIndex={-1} className="mt-0">{edit ? "Revise external input" : "Record external input"}</h3>
+			<form onSubmit={save} key={editorVersion} className="grid gap-3 sm:grid-cols-2">
+				<label className="grid gap-1 text-sm">Input Cinema<select name="inputCinema" required className={reportField}
+					value={inputCinema} disabled={busy || !!edit} onChange={event => setInputCinema(event.target.value)}>
+					<option value="">Select a Cinema</option>
+					{options.cinemas.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+				</select></label>
+				<label className="grid gap-1 text-sm">Input<select name="component" className={reportField} disabled={!!edit} defaultValue={edit?.component}>
+					{inputs.map(code => <option key={code} value={code}>{code} · {components[code]}</option>)}</select></label>
+				<label className="grid gap-1 text-sm">Source key<input name="sourceKey" required maxLength={120} defaultValue={edit?.sourceKey} readOnly={!!edit} className={reportField} /></label>
+				<label className="grid gap-1 text-sm">Occurrence date<input name="occurredOn" type="date" required min={options.firstOpening}
+					max={latestMonth.toISOString().slice(0, 10)}
+					defaultValue={edit?.occurredOn} readOnly={!!edit} className={reportField} /></label>
+				<label className="grid gap-1 text-sm">Amount in VND<input name="amountVnd" type="number" step="0.01" required defaultValue={edit?.amountVnd} className={reportField} /></label>
+				<label className="grid gap-1 text-sm sm:col-span-2">Source reference<input name="reference" required maxLength={500}
+					defaultValue={edit?.reference} className={reportField} /></label>
+				<div className="flex flex-wrap gap-2 sm:col-span-2">
+					<button className={reportAction} disabled={busy || !inputCinema}>Save input</button>
+					{edit && <button className={reportAction + " !bg-[#e8edf1] !text-[#243243]"} type="button" onClick={() => selectInput()}>Cancel edit</button>}
+				</div>
+			</form>
+		</article>
 		{report && <>
 			<article className={reportPanel}>
 				<h3 className="mt-0">{options.cinemas.find(item => item.id === report.cinemaId)?.name ?? "All Cinemas"} · {report.month}</h3>
@@ -123,24 +152,6 @@ export default function ProfitReport({ options }: { options: ReportOptions }) {
 					})}</ul>
 				</details>
 			</article>
-			{report.cinemaId && <article className={reportPanel}>
-				<h3 className="mt-0">{edit ? "Revise external input" : "Record external input"}</h3>
-				<form onSubmit={save} key={editorVersion} className="grid gap-3 sm:grid-cols-2">
-					<label className="grid gap-1 text-sm">Input<select name="component" className={reportField} disabled={!!edit} defaultValue={edit?.component}>
-						{inputs.map(code => <option key={code} value={code}>{code} · {components[code]}</option>)}</select></label>
-					<label className="grid gap-1 text-sm">Source key<input name="sourceKey" required maxLength={120} defaultValue={edit?.sourceKey} readOnly={!!edit} className={reportField} /></label>
-					<label className="grid gap-1 text-sm">Occurrence date<input name="occurredOn" type="date" required min={report.month + "-01"}
-						max={new Date(Date.UTC(Number(report.month.slice(0, 4)), Number(report.month.slice(5)), 0)).toISOString().slice(0, 10)}
-						defaultValue={edit?.occurredOn} readOnly={!!edit} className={reportField} /></label>
-					<label className="grid gap-1 text-sm">Amount in VND<input name="amountVnd" type="number" step="0.01" required defaultValue={edit?.amountVnd} className={reportField} /></label>
-					<label className="grid gap-1 text-sm sm:col-span-2">Source reference<input name="reference" required maxLength={500}
-						defaultValue={edit?.reference} className={reportField} /></label>
-					<div className="flex flex-wrap gap-2 sm:col-span-2">
-						<button className={reportAction} disabled={busy}>Save input</button>
-						{edit && <button className={reportAction + " !bg-[#e8edf1] !text-[#243243]"} type="button" onClick={() => selectInput()}>Cancel edit</button>}
-					</div>
-				</form>
-			</article>}
 			<article className={reportPanel}>
 				<h3 className="mt-0">Input history</h3>
 				{report.snapshots.length > 0 && report.cinemaId && <p className="text-sm">Corrections to this source month post to the next open period.</p>}

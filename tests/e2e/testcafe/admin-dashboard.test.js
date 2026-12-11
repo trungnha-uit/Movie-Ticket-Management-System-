@@ -30,8 +30,12 @@ const sidebarLinks = Selector('nav[aria-label="Workspace sections"]');
 
 const resetTarget = { ...first, role: 'CINEMA_STAFF', email: 'reset-staff@example.test' };
 const staffResetUrl = new RegExp('/api/v1/admin/users/staff/' + resetTarget.id + '/password-reset$');
+const assignedCinema = { id: 'cafe0000-0000-0000-0000-000000000000', name: 'Lumière District Cinema' };
 test.requestHooks(session(), RequestMock()
   .onRequestTo(userUrl).respond({ ...users, items: [users.items[0], resetTarget, pending] }, 200, headers)
+  .onRequestTo(/\/api\/v1\/admin\/venues$/).respond({ cinemas: [assignedCinema] }, 200, headers)
+  .onRequestTo(new RegExp('/api/v1/admin/staff/' + resetTarget.id + '/cinema$'))
+  .respond({ staffId: resetTarget.id, cinemaId: assignedCinema.id, version: 1, changedAt: resetTarget.createdAt }, 200, headers)
   .onRequestTo(bookingsUrl).respond({ items: [booking], total: 1, page: 0, size: 25 }, 200, headers)
   .onRequestTo(reportUrl).respond(reportData, 200, headers)
   .onRequestTo(/\/api\/v1\/identity\/csrf$/).respond({ token: 'test-csrf' }, 200, headers)
@@ -47,6 +51,8 @@ test.requestHooks(session(), RequestMock()
     const dialog = Selector('dialog');
     await t.navigateTo(base + '/admin/users')
       .expect(Selector('aside button').withExactText('Change password').visible).ok()
+      .expect(Selector('#users-panel th').withExactText('Assigned Cinema').exists).ok()
+      .expect(Selector('#users-panel tbody tr').withText(resetTarget.email).innerText).contains(assignedCinema.name)
       .expect(Selector('#users-panel button[aria-label^="Reset password for"]').count).eql(1)
       .click(Selector('button[aria-label="Reset password for reset-staff@example.test"]'))
       .expect(dialog.innerText).contains(resetTarget.email)
@@ -75,7 +81,10 @@ for (const viewport of [{ width: 1024, height: 420, mobile: false }, { width: 64
     await t.expect(sidebarLogout.exists).ok()
       .expect(sidebarCanClick('aside button[aria-label="Sign out"]')).ok()
       .scroll(sidebarLinks.parent(), 'bottom')
-      .expect(sidebarCanClick('aside a[href="/admin/showtimes"]')).ok()
+      .expect(sidebarCanClick('aside a[href="/"]')).ok()
+      .expect(Selector('aside button').withExactText('Change password').visible).ok();
+    await ClientFunction(() => document.querySelector('aside a[href="/admin/showtimes"]').scrollIntoView({ block: 'nearest' }))();
+    await t.expect(sidebarCanClick('aside a[href="/admin/showtimes"]')).ok()
       .expect(sidebarCanClick('aside button[aria-label="Sign out"]')).ok()
       .click(sidebarLogout)
       .expect(url()).eql('/login')

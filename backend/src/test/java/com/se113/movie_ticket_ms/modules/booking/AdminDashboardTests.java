@@ -1,6 +1,7 @@
 package com.se113.movie_ticket_ms.modules.booking;
 
 import com.se113.movie_ticket_ms.modules.booking.application.AdminDashboard;
+import com.se113.movie_ticket_ms.modules.booking.application.BookingReports;
 import com.se113.movie_ticket_ms.modules.booking.infrastructure.AdminBookingRepository;
 import com.se113.movie_ticket_ms.modules.booking.infrastructure.AdminBookingRepository.*;
 import com.se113.movie_ticket_ms.modules.catalog.application.AdminCatalog;
@@ -25,7 +26,8 @@ class AdminDashboardTests {
     final AdminCatalog catalog = mock(AdminCatalog.class);
     final AdminScreenings screenings = mock(AdminScreenings.class);
     final ReportingAdmissions admissions = mock(ReportingAdmissions.class);
-    final AdminDashboard dashboard = new AdminDashboard(bookings, accounts, catalog, screenings, admissions);
+    final BookingReports reports = mock(BookingReports.class);
+    final AdminDashboard dashboard = new AdminDashboard(bookings, accounts, catalog, screenings, admissions, reports);
     final Instant now = Instant.parse("2026-10-31T18:00:00Z"); // Nov 1 in Vietnam.
     @BeforeEach void setup() {
         when(bookings.now()).thenReturn(now);
@@ -61,6 +63,6 @@ class AdminDashboardTests {
     }
     @Test void invalidPeriodDoesNotReadData() {
         assertThrows(IllegalArgumentException.class, () -> dashboard.overview(365));
-        verifyNoInteractions(bookings, accounts, catalog, screenings, admissions);
+        verifyNoInteractions(bookings, accounts, catalog, screenings, admissions, reports);
     }
 }

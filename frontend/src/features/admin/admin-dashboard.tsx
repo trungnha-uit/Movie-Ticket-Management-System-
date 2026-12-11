@@ -8,7 +8,6 @@ import {
 } from "react-router-dom";
 import {
 	ArrowDownRight,
-	ArrowLeft,
 	ArrowUpRight,
 	CalendarDays,
 	ChevronDown,
@@ -17,7 +16,6 @@ import {
 	LayoutDashboard,
 	Search,
 	Settings,
-	ShieldCheck,
 	Ticket,
 	TrendingUp,
 	Users,
@@ -759,33 +757,6 @@ export default function AdminDashboard({ user }: { user: SessionUser }) {
 			signOutError={logoutError}
 			accountActions={<WorkspacePasswordAction />}
 			className="admin-dashboard bg-[#f5f6fa] text-[#252c3b] [&_h1]:m-0 [&_h2]:m-0 [&_p]:mb-0 [&_p]:mt-0 [&_svg]:shrink-0"
-			sidebarExtra={
-				<>
-					<p className="px-6 pb-3 pt-9 text-[9px] tracking-[.12em] text-[#8a94a5]">
-						PLATFORM
-					</p>
-					<Link
-						to="/"
-						className="mx-3 flex items-center gap-3 rounded-md px-3 py-3 text-xs text-[#8a94a5] no-underline hover:bg-[#1a2431] hover:text-white"
-					>
-						<ArrowLeft size={17} />
-						Back to cinema
-					</Link>
-					<div className="mt-auto p-3">
-						<div className="rounded-lg border border-solid border-[#263241] bg-[#1b2430] p-3">
-							<div className="flex items-center gap-2 text-[10px] text-[#dce7e4]">
-								<ShieldCheck size={14} className="text-[#8cd1bb]" />
-								Admin access
-							</div>
-							<p className="pt-2 text-[10px] leading-4 text-[#8491a3]">
-								Your workspace is protected
-								<br />
-								by your account permissions.
-							</p>
-						</div>
-					</div>
-				</>
-			}
 			headerActions={active === "overview" && (
 				<label className="flex w-44 items-center gap-2 rounded-md border border-solid border-[#e6e9ef] bg-[#fafbfd] px-3 py-2 text-[#939bad] sm:w-60">
 					<Search size={13} />

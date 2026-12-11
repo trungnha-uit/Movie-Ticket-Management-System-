@@ -1,5 +1,8 @@
 # Include profit reports with documented external concession revenue
 
+ADR 0024 updates the online concession pricing, refund and reporting rules.
+[Sell concessions during online checkout](0024-online-concession-purchases.md)
+
 Status: accepted by the project owner on 2026-11-17, resolving D07 in the [SRS alignment plan](../planning/srs-alignment-plan.md). Admin revenue/profit reports under SRS ID-23/BM22–23/QD60–68 and UC-24/25 are in scope despite the broader enterprise-operation exclusion in SRS §2.1. Inventory, payroll calculation and a full accounting system remain outside this scope. Documentation is updated first; G6/G8/G9/G10 application/UI/database work remains pending.
 
 Ticket revenue comes from authoritative application payment/cash-receipt and completed-refund records through module contracts, not browser demo prices or manual rewriting of Bookings. Admin records external concession-revenue totals for each Cinema/reporting period with supporting source documents/references, occurrence dates and recorder identity. This explicitly replaces the assumption that BM23's concession revenue B can already be obtained from integrated in-app concession sales: the two demo extras do not supply real transaction data. The application may compute report totals from the recorded external inputs; it does not implement concession checkout, stock or fulfilment by doing so.
