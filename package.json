@@ -7,8 +7,11 @@
 	],
 	"scripts": {
 		"postinstall": "node scripts/install-backend.mjs",
-		"db:build": "docker compose -f compose.dev-db.yaml up -d --wait",
+		"db:build": "docker compose -f compose.dev-db.yaml up -d --wait postgres",
 		"dev:backend": "node scripts/dev-backend.mjs",
+		"dev:demo-data": "node scripts/dev-db/demo-data.mjs",
+		"sepay:webhook": "sepay webhook listen --env sandbox --forward http://127.0.0.1:8080/api/v1/payments/webhooks/sepay",
+		"sepay:simulate": "node scripts/sepay-simulate.mjs",
 		"build:frontend": "npm run build --workspace frontend",
 		"lint:frontend": "npm run lint --workspace frontend",
 		"dev:frontend": "npm run dev --workspace frontend",
