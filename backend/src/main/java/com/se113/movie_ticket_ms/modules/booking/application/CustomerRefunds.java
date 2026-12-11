@@ -36,7 +36,8 @@ public class CustomerRefunds {
     }
 
     public record Seat(UUID id, String label, BigDecimal amount) {}
-    public record Options(Instant cutoff, Instant serverTime, boolean eligible, List<Seat> seats) {}
+    public record Options(Instant cutoff, Instant serverTime, boolean eligible, List<Seat> seats,
+        BigDecimal concessionRefund, int unrefundedSeats) {}
     public record Page(List<Request> items, boolean hasMore) {}
 
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
@@ -45,14 +46,17 @@ public class CustomerRefunds {
         var show=screenings.get(hold.showtimeId());
         var cutoff=show.startsAt().minus(hold.refundMinutes(),ChronoUnit.MINUTES);
         var now=bookings.now();
+        var rights = tickets.forBooking(booking).orElse(null);
         boolean eligible="CONFIRMED".equals(hold.status()) && now.isBefore(cutoff)
-            && tickets.forBooking(booking).filter(rights->rights.admittedCount()==0).isPresent()
+            && rights != null && rights.admittedCount() == 0
             && payments.captured(booking).isPresent();
-        if (!eligible) return new Options(cutoff,now,false,List.of());
+        if (!eligible) return new Options(cutoff,now,false,List.of(), BigDecimal.ZERO, 0);
         var labels=venues.seatLabels(show.hallId());
         var seats=requests.candidates(booking).stream().map(seat->
             new Seat(seat.id(),labels.get(seat.id()).code(),seat.unitPrice())).toList();
-        return new Options(cutoff,now,!seats.isEmpty(),seats);
+        var concessions = hold.concessions().stream().map(item -> item.price().multiply(BigDecimal.valueOf(item.quantity())))
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new Options(cutoff,now,!seats.isEmpty(),seats, concessions, rights.purchasedCount() - rights.refundedCount());
     }
 
     @Transactional

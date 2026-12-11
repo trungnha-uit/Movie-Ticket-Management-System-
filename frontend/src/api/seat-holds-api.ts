@@ -1,6 +1,9 @@
 import type { PublicScreening } from "./public-showtimes-api";
 
+export type ConcessionItem = { id: string; name: string; price: number };
+export type ConcessionLine = ConcessionItem & { quantity: number };
 export type Hold = { id: string; showtimeId: string; status: string; deadline: string; total: string; currency: string;
+ concessions?: ConcessionLine[]; concessionsRevision?: number;
  settingsVersion: number; maxSeats: number; holdMinutes: number; refundMinutes: number; seatIds: string[] };
 export type SeatMap = { customerId: string; screening: PublicScreening; seats: { id: string; code: string; row: string; column: number; state: string }[];
  holds: Hold[]; maxSeats: number; serverTime: string };
@@ -19,7 +22,7 @@ export async function bookingRequest<T>(path: string, init?: RequestInit): Promi
 export const seatMap = (id: string) => bookingRequest<SeatMap>(`showtimes/${encodeURIComponent(id)}/seats`);
 export type HoldResult = { hold: Hold; serverTime: string };
 export type CheckoutSummary = {
- movieId: string; movieTitle: string; cinema: string; hall: string; startsAt: string; seatLabels: string[];
+ movieId: string; movieTitle: string; cinema: string; hall: string; startsAt: string; seatLabels: string[]; concessionMenu?: ConcessionItem[];
 };
 export type CheckoutResult = HoldResult & { summary?: CheckoutSummary };
 export const readHold = (id: string) => bookingRequest<CheckoutResult>(`bookings/${encodeURIComponent(id)}`);
@@ -30,4 +33,6 @@ export async function bookingMutation<T>(path: string, payload: object, key?: st
 }
 export const confirmHold = (showtimeId: string, seatIds: string[], key: string) => bookingMutation<HoldResult>("bookings/holds", {showtimeId, seatIds}, key);
 export const endHold = (id: string) => bookingMutation<HoldResult>(`bookings/${encodeURIComponent(id)}/end`, {});
+export const updateConcessions = (id: string, revision: number, items: Pick<ConcessionLine, "id" | "quantity">[]) =>
+ bookingMutation<CheckoutResult>(`bookings/${encodeURIComponent(id)}/concessions`, { revision, items });
 export const openBookingDetail = (id: string) => bookingMutation<CheckoutResult>(`bookings/${encodeURIComponent(id)}/detail`, {});

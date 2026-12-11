@@ -4,6 +4,7 @@ import { BookingError } from "../../api/seat-holds-api";
 import { counterHold, counterSeats, type Buyer, type CounterSeatMap, type CounterSelection } from "../../api/counter-sales-api";
 import { getStaffDashboard, type StaffDashboard } from "../../api/staff-check-in";
 import { counterMoney, counterTime, field, panel, primary, secondary } from "./counter-styles";
+import CinemaSeatMap from "../../shared/cinema-seat-map";
 
 function SaleForm({ showtime }: { showtime: string }) {
 	const navigate = useNavigate();
@@ -67,15 +68,8 @@ function SaleForm({ showtime }: { showtime: string }) {
 				<button type="button" className={secondary} disabled={!!pending} onClick={refresh}>Reload seats</button>
 			</div>
 			<p className="text-sm text-[#4c576a]">Select seats for the people present. Use a separate Booking above {map.maxSeats} seats.</p>
-			<div className="flex flex-wrap gap-2" aria-label="Physical seats">
-				{[...map.seats].sort((a, b) => a.row.localeCompare(b.row) || a.column - b.column).map(seat => {
-					const chosen = selected.includes(seat.id);
-					return <button type="button" key={seat.id} aria-pressed={chosen} title={seat.state}
-						disabled={!!pending || seat.state !== "AVAILABLE" || (!chosen && selected.length >= map.maxSeats)}
-						onClick={() => setSelected(previous => chosen ? previous.filter(id => id !== seat.id) : [...previous, seat.id])}
-						className={(chosen ? primary : secondary) + " min-w-11 px-2"}>{seat.code}</button>;
-				})}
-			</div>
+			<CinemaSeatMap seats={map.seats} selected={selected} limit={map.maxSeats} locked={busy || !!pending}
+				onSelect={id => setSelected(previous => previous.includes(id) ? previous.filter(value => value !== id) : [...previous, id])} />
 			<p role="status" className="mb-0 text-sm">{selected.length} selected · {counterMoney(Number(map.price) * selected.length, map.currency)}</p>
 		</section>
 		<section className={panel}>

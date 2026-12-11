@@ -66,7 +66,8 @@ result without another payment/admission. Changed payload conflicts (409).
 An Attempt keeps its provider key/quote across dispatch/reconciliation, independently
 of request correlation. Provider events deduplicate by provider/environment/event
 identity, not browser headers. Persist enough result to recover lost responses.
-G6/G9 must choose durable dispatch/reconciliation implementation and native race tests.
+G6 uses durable dispatch/reconciliation for payment outcomes. G9 confirms a
+manual Customer refund with an idempotent Admin operation.
 
 Errors use `{code,message,requestId,fieldErrors?}` and defined HTTP statuses.
 Operation response lists are a shared catalog of possible errors; implementations
@@ -100,8 +101,8 @@ must not silently close only part of an all-Cinema selection.
   [ECH-01–12](../../tests/test-cases/email-change.md) remain Not Run.
 - G6 provider webhooks require actual adapter raw-body/authentication/acknowledgement
   contracts. The generic security scheme is a placeholder, not proof of signature
-  verification. Provider query/cancel/refund capability evidence remains G6/G9.
-  No public endpoint accepts “verified refund success”; completion is internal.
+  verification. Provider query/cancel/refund capability evidence for payment
+  reconciliation belongs to G6. G9 manual confirmation requires an Admin session.
 - G11 archive retrieval depends on selected operator/storage/key recovery and
   verified full-group archive/restore. No public backup/restore/purge endpoint.
 - G3 retains validated Movie create metadata and adds concrete venue editing fields.

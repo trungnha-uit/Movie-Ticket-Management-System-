@@ -10,7 +10,7 @@ const {PGlite}=await import(pathToFileURL(resolve(engineRoot,'dist/index.js')));
 const {btree_gist}=await import(pathToFileURL(resolve(engineRoot,'dist/contrib/btree_gist.js')));
 const migrationNames=['V1__movie_ticket_schema.sql','V2__account_suspense_status.sql',
   'V3__versioned_settings_and_counter_sales.sql','V4__refunds_and_admission_rights.sql','V5__reporting_and_retention_evidence.sql',
-  'V6__finite_settings_timestamps.sql','V7__email_change_operations.sql','V8__catalog_time_and_archived_screening_guards.sql','V9__showtime_versions_and_unused_inventory.sql','V10__showtime_purchase_serialization.sql','V11__screening_revision_references.sql','V12__payment_dispatch_evidence.sql','V13__original_vnd_system_reversal.sql','V14__check_in_receipt_remaining_admissions.sql','V15__counter_cinema_and_whole_group.sql','V16__customer_refund_dispatch_and_quotes.sql','V17__report_closing_and_captured_basis.sql'];
+  'V6__finite_settings_timestamps.sql','V7__email_change_operations.sql','V8__catalog_time_and_archived_screening_guards.sql','V9__showtime_versions_and_unused_inventory.sql','V10__showtime_purchase_serialization.sql','V11__screening_revision_references.sql','V12__payment_dispatch_evidence.sql','V13__original_vnd_system_reversal.sql','V14__check_in_receipt_remaining_admissions.sql','V15__counter_cinema_and_whole_group.sql','V16__customer_refund_dispatch_and_quotes.sql','V17__report_closing_and_captured_basis.sql','V18__online_checkout_concessions.sql','V19__concession_refund_provider_quote.sql','V20__manual_customer_refunds.sql'];
 let db=new PGlite({extensions:{btree_gist}});
 const results=[];
 const one=async(sql,args=[]) => (await db.query(sql,args)).rows[0];
@@ -343,6 +343,47 @@ try {
     const profit=await one(`select count(distinct original_month)::int periods, sum(amount_vnd)::int a
       from movie_app.report_allocations where cinema_id=$1 and report_kind='BM23' and component='A'`,[scope.cinema]);
     assert.deepEqual(profit,{periods:1,a:100});
+  });
+  await check('concessions lock at payment and refund only with the last seats', async () => {
+    const scope = await fixture({ seatCount: 2 });
+    const order = await hold(scope, scope.seats);
+    const priced = await one(`update movie_app.bookings set concessions='[{"id":"popcorn","name":"Truffle Popcorn","price":60000,"quantity":1}]',
+      concessions_revision=1,total_amount=60200 where id=$1 returning *`, [order.id]);
+    const paid = await confirm(scope, priced, { live: true });
+    await rejects("update movie_app.bookings set concessions='[]',concessions_revision=2,total_amount=200 where id=$1",
+      [order.id], /Concessions cannot change/);
+    await recognize(paid.payment.id, order.id);
+    const amounts = (await db.query(`select report_kind,component,a.amount_vnd::int amount from movie_app.report_allocations a
+      join movie_app.financial_events f on f.id=a.financial_event_id where f.booking_id=$1 order by 1,2`, [order.id])).rows;
+    assert.deepEqual(amounts.map(r => [r.report_kind, r.component, r.amount]), [['BM22','COLLECTION',60200],['BM23','A',200],['BM23','B',60000]]);
+    const partial = await refund(scope, order, [scope.seats[0]], crypto.randomUUID());
+    assert.equal(Number((await one('select amount from movie_app.refund_requests where id=$1',[partial])).amount),100);
+    await assert.rejects(() => refund(scope, order, [scope.seats[1]], crypto.randomUUID()), /Wait for ongoing refunds/);
+    await db.query("update movie_app.refund_requests set status='APPROVED',decided_by=$2,decision_reason='Approved fixture' where id=$1",[partial,scope.admin]);
+    await transaction(async()=>{
+      await db.query(`insert into movie_app.payment_reversals(payment_attempt_id,refund_request_id,operation_type,reason,amount,currency,
+        status,verified_at,provider_occurred_at,provider_reference,verification_evidence)
+        values($1,$2,'REFUND','Fixture',100,'VND','SUCCESS',clock_timestamp(),clock_timestamp(),'concession-partial','{"authenticated":true}')`, [paid.payment.id,partial]);
+      await db.query("update movie_app.refund_requests set status='COMPLETED' where id=$1",[partial]);
+    });
+    const final = await refund(scope, order, [scope.seats[1]], crypto.randomUUID());
+    const finalRequest = await one('select amount::int,concessions_amount::int from movie_app.refund_requests where id=$1',[final]);
+    assert.deepEqual(finalRequest,{amount:60100,concessions_amount:60000});
+    await db.query("update movie_app.refund_requests set status='APPROVED',decided_by=$2,decision_reason='Approved fixture' where id=$1",[final,scope.admin]);
+    await transaction(async()=>{
+      const evidence = await one(`insert into movie_app.payment_reversals(payment_attempt_id,refund_request_id,operation_type,reason,amount,currency,
+        status,verified_at,provider_occurred_at,provider_reference,verification_evidence)
+        values($1,$2,'REFUND','Fixture',60100,'VND','SUCCESS',clock_timestamp(),clock_timestamp(),'concession-final','{"authenticated":true}') returning id`,
+        [paid.payment.id,final]);
+      await db.query("update movie_app.refund_requests set status='COMPLETED' where id=$1",[final]);
+      await db.query(`insert into movie_app.financial_events(booking_id,cinema_id,kind,payment_attempt_id,reversal_id,
+        amount_vnd,payment_method,environment,occurred_at,verified_at)
+        select $1,$2,'REFUND',payment_attempt_id,id,60100,'BANK_TRANSFER','LIVE',provider_occurred_at,verified_at
+        from movie_app.payment_reversals where id=$3`,[order.id,scope.cinema,evidence.id]);
+    });
+    const concessionNet = await one(`select sum(a.amount_vnd)::int amount from movie_app.report_allocations a
+      join movie_app.financial_events f on f.id=a.financial_event_id where f.booking_id=$1 and component='B'`,[order.id]);
+    assert.equal(concessionNet.amount,0);
   });
   await check('retention migration baseline does not invent inactivity',async()=>assert.equal((await one('SELECT count(*)::int n FROM movie_app.eligible_transaction_archives')).n,0));
   await check('intentional access increments retention version',async()=>{

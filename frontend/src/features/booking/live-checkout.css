@@ -48,6 +48,32 @@
  letter-spacing: -.02em;
 }
 
+.live-checkout-concessions { margin-bottom: 32px; }
+.live-checkout-concessions > h2 { margin: 0; font-size: 26px; }
+.live-checkout-concessions > p { margin: 6px 0 14px; color: var(--checkout-muted); }
+.live-concession-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.live-concession-card {
+ display: flex;
+ align-items: center;
+ flex-wrap: wrap;
+ gap: 10px;
+ padding: 12px;
+ border: 1px solid var(--checkout-border);
+ border-radius: 10px;
+ background: white;
+}
+.live-concession-card img { width: 64px; height: 72px; border-radius: 6px; object-fit: cover; }
+.live-concession-card > div:first-of-type { flex: 1 1 108px; }
+.live-concession-card h3 { margin: 0; font-size: 13px; text-transform: uppercase; }
+.live-concession-card p { margin: 4px 0; color: var(--checkout-muted); font-size: 12px; }
+.live-concession-card strong { color: var(--checkout-accent); font-size: 13px; }
+.live-checkout-page main .live-concession-card button { margin: 0; background: #fcf1d5; color: #714e18; }
+.live-concession-quantity { display: inline-flex; align-items: center; gap: 8px; }
+
+@media (max-width: 550px) {
+ .live-concession-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 .live-checkout-methods {
  display: grid;
  gap: 12px;

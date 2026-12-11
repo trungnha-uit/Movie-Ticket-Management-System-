@@ -15,7 +15,18 @@
  overflow-wrap: anywhere;
  line-height: 1.6;
 }
-.customer-booking-page.seat-selection-page main { max-width: 960px; }
+.customer-booking-page.live-seat-page main { max-width: 1320px; }
+.live-seat-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 24px; align-items: start; }
+.live-seat-panel, .live-seat-guest { background: #fffdf9; border: 1px solid #ded7cd; border-radius: 12px; padding: clamp(16px, 2.4vw, 32px); min-width: 0; }
+.live-seat-summary h2 { margin-top: 0; }
+.live-seat-guest { max-width: 550px; margin: 16px auto 0; text-align: center; }
+.live-seat-guest-icon { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 16px; border-radius: 50%; background: #f4e6c9; color: #704d19; }
+.live-seat-screening { padding: 14px; border-radius: 8px; background: #f7f1e5; }
+.live-seat-screening p { margin: 4px 0 0; }
+.live-seat-page main button svg { margin-right: 7px; }
+@media (max-width: 800px) {
+ .live-seat-layout { grid-template-columns: minmax(0, 1fr); }
+}
 .customer-booking-page h1 { margin: 0 0 16px; font-size: clamp(28px, 4vw, 44px); font-weight: 400; line-height: 1.2; letter-spacing: -1px; }
 .customer-booking-page h2 { font-size: 22px; font-weight: 500; line-height: 1.4; }
 .customer-booking-page h3 { margin-top: 0; font-size: 18px; font-weight: 500; }
@@ -66,11 +77,6 @@
 }
 .customer-booking-page [aria-label="Booking hold"] h2 { margin-top: 0; font-size: 18px; }
 .customer-booking-page [role="timer"] { font-size: 28px; color: #805b23; font-variant-numeric: tabular-nums; }
-.customer-booking-page [aria-label="Seat map"] { max-width: 100%; padding: 16px 0; }
-.customer-booking-page .seat-selection-seat { min-height: 48px; font-size: 14px; border-color: #aaa08f; }
-.customer-booking-page .seat-selection-seat:hover:not(:disabled) { outline: 2px solid #805b23; outline-offset: 1px; }
-.customer-booking-page .booking-screen { margin: 32px 0 8px; padding: 12px; border-top: 3px solid #b8a580; border-radius: 50% 50% 0 0; text-align: center; color: #746958; font-size: 12px; letter-spacing: 4px; text-transform: uppercase; }
-.customer-booking-page .booking-legend { flex-wrap: wrap; font-size: 12px; }
 .customer-booking-page .showtime-filters { align-items: end; padding: 20px; background: #eee8dd; border-radius: 8px; }
 .customer-booking-page .showtime-filters label { flex: 1 1 140px; }
 .customer-booking-page [data-public-showtime-id] { border: 1px solid #ded7cd; border-radius: 10px; background: #fffcf7; }

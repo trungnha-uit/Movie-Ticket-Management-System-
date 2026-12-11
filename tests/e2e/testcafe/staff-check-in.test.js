@@ -1,5 +1,10 @@
 import { ClientFunction, RequestLogger, RequestMock, Selector } from 'testcafe';
 import { publicCatalogFixture } from './public-catalog-fixture';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { QRCodeSVG } from 'qrcode.react';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 const base = process.env.FRONTEND_URL || 'http://127.0.0.1:5173';
 const headers = { 'content-type': 'application/json' };
@@ -25,6 +30,7 @@ const loseNextConfirmResponse = ClientFunction(() => {
   });
 });
 const calls = RequestLogger(api('staff/check-ins'), { logRequestHeaders: true, logRequestBody: true });
+const previews = RequestLogger(api('staff/check-ins/preview'), { logRequestBody: true });
 let admitted = 0;
 const results = new Map();
 const staff = identity('CINEMA_STAFF')
@@ -47,6 +53,37 @@ const staff = identity('CINEMA_STAFF')
   }, 200, headers);
 
 fixture('Staff check-in interface').page(base).requestHooks(publicCatalogFixture);
+
+test.requestHooks(staff, previews, calls)('A QR image previews the ticket without confirming admission', async t => {
+  admitted = 0;
+  previews.clear();
+  calls.clear();
+  const code = 'staff-demo-image-code';
+  const svg = renderToStaticMarkup(createElement(QRCodeSVG, { value: code, size: 200, marginSize: 4 }));
+  await t.navigateTo(base + '/staff/checkin?showtime=' + showtime.id)
+    .expect(Selector('#staff-qr-image').exists).ok();
+  const png = await ClientFunction(source => {
+    const vector = new DOMParser().parseFromString(source, 'image/svg+xml');
+    const width = Number(vector.documentElement.getAttribute('viewBox').split(' ')[2]);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = width * 8;
+    const context = canvas.getContext('2d');
+    context.scale(8, 8);
+    Array.from(vector.querySelectorAll('path')).forEach(path => {
+      context.fillStyle = path.getAttribute('fill');
+      context.fill(new Path2D(path.getAttribute('d')));
+    });
+    return canvas.toDataURL('image/png').split(',')[1];
+  })(svg);
+  const folder = join(process.cwd(), 'artifacts', 'page-recovery-e2e');
+  await mkdir(folder, { recursive: true });
+  const path = join(folder, 'staff-demo-ticket.png');
+  await writeFile(path, Buffer.from(png, 'base64'));
+  await t.setFilesToUpload('#staff-qr-image', path).expect(Selector('#staff-qr').value).eql(code)
+    .expect(Selector('[role=status]').withExactText('Ticket valid').exists).ok()
+    .expect(previews.contains(entry => JSON.parse(entry.request.body).qrToken === code)).ok()
+    .expect(calls.count(() => true)).eql(0);
+});
 
 test.requestHooks(staff, RequestMock().onRequestTo(api('identity/password-change')).respond((request, response) => {
   const { currentPassword, newPassword } = JSON.parse(request.body.toString());

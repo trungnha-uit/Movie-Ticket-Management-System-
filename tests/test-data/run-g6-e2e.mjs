@@ -36,6 +36,14 @@ try{
   await install('g6_browser_tests','backend/src/main/resources/db/migration/V15__counter_cinema_and_whole_group.sql');
  if(!command('g6_browser_tests',"select 1 from information_schema.columns where table_schema='movie_app' and table_name='refund_requests' and column_name='decision_request_id'"))
   await install('g6_browser_tests','backend/src/main/resources/db/migration/V16__customer_refund_dispatch_and_quotes.sql');
+ if(!command('g6_browser_tests',"select to_regclass('movie_app.report_booking_context')"))
+  await install('g6_browser_tests','backend/src/main/resources/db/migration/V17__report_closing_and_captured_basis.sql');
+ if(!command('g6_browser_tests',"select 1 from information_schema.columns where table_schema='movie_app' and table_name='bookings' and column_name='concessions'"))
+  await install('g6_browser_tests','backend/src/main/resources/db/migration/V18__online_checkout_concessions.sql');
+ if(!command('g6_browser_tests',"select 1 where pg_get_functiondef('movie_app.customer_refund_quote(uuid,uuid)'::regprocedure) like '%concessions_amount%'"))
+  await install('g6_browser_tests','backend/src/main/resources/db/migration/V19__concession_refund_provider_quote.sql');
+ if(!command('g6_browser_tests',"select to_regprocedure('movie_app.guard_manual_customer_refund()')"))
+  await install('g6_browser_tests','backend/src/main/resources/db/migration/V20__manual_customer_refunds.sql');
  command('g6_browser_tests','create extension if not exists pgcrypto with schema extensions');
  const run=randomUUID();
  const seed=(await readFile(join(root,'tests/test-data/g5-browser-seed.sql'),'utf8')).replaceAll("current_database()<>'g5_browser_tests'","current_database()<>'g6_browser_tests'").replaceAll('__RUN__',run);
@@ -80,7 +88,7 @@ try{
  if(!failures){
   const state=JSON.parse(command('g6_browser_tests',`select json_build_object('bookings',count(*),'confirmed',count(*) filter(where b.status='CONFIRMED'),'attempts',(select count(*) from movie_app.payment_attempts p where p.booking_id in (select id from movie_app.bookings where customer_id=b.customer_id)),'tickets',(select count(*) from movie_app.tickets t where t.booking_id in(select id from movie_app.bookings where customer_id=b.customer_id))) from movie_app.bookings b where b.customer_id=(select id from movie_app.users where email='g5-customer-${run}@example.test') group by b.customer_id`));
   await writeFile(join(output,'database-final-state.json'),JSON.stringify({run,...state,providerCreates:provider.stats.creates},null,2));
-  if(state.bookings!==4||state.confirmed!==3||state.attempts!==5||state.tickets!==3||provider.stats.creates!==5||provider.stats.refunds!==1)throw new Error('Unexpected browser/native DB state');
+  if(state.bookings!==4||state.confirmed!==3||state.attempts!==5||state.tickets!==3||provider.stats.creates!==5||provider.stats.refunds!==0)throw new Error('Unexpected browser/native DB state');
   const counter = JSON.parse(command('g6_browser_tests',`
     select json_build_object('receipts', count(distinct c.id), 'tickets', count(distinct t.id),
         'admissions', max(t.admitted_count), 'audit', count(distinct a.id), 'collections', count(distinct f.id))

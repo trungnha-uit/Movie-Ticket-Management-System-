@@ -8,5 +8,6 @@ export type PaymentAttempt = {
 };
 export const paymentMethods = () => bookingRequest<{ methods: string[] }>("payment-methods");
 export const latestPayment = (id: string) => bookingRequest<{ attempt: PaymentAttempt | null }>(`bookings/${encodeURIComponent(id)}/payment-attempts/latest`);
-export const startPayment = (id: string, method: string, key: string) => bookingMutation<PaymentAttempt>(`bookings/${encodeURIComponent(id)}/payment-attempts`, { method }, key);
+export const startPayment = (id: string, method: string, key: string, concessionsRevision = 0) =>
+ bookingMutation<PaymentAttempt>(`bookings/${encodeURIComponent(id)}/payment-attempts`, { method, concessionsRevision }, key);
 export const refreshPayment = (id: string) => bookingMutation<{ attempt: PaymentAttempt | null }>(`bookings/${encodeURIComponent(id)}/payment-attempts/refresh`, {});

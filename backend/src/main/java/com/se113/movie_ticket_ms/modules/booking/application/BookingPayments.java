@@ -110,6 +110,7 @@ public class BookingPayments {
         snapshot.put("cinema",place.cinema());snapshot.put("cinema_id",place.cinemaId());snapshot.put("hall",place.hall());
         snapshot.put("showtime",screening);snapshot.put("seats",hold.seatIds().stream().map(id->labels.get(id).code()).toList());
         snapshot.put("booking_id",hold.id());snapshot.put("price",new BigDecimal(hold.total()));snapshot.put("currency",hold.currency());
+        if (!hold.concessions().isEmpty()) snapshot.put("concessions", hold.concessions());
         var reference = purchases.reference(hold.id());
         if (reference.customerId() == null) {
             snapshot.put("channel","COUNTER");
@@ -120,7 +121,11 @@ public class BookingPayments {
         return tickets.issue(hold.id(),name,json.writeValueAsString(snapshot));
     }
     public PaymentOperations.Attempt start(UUID actor,UUID booking,UUID key,String method){
-        return start(booking, key, method, () -> purchases.owned(actor,booking));
+        return start(actor, booking, key, method, 0);
+    }
+
+    public PaymentOperations.Attempt start(UUID actor, UUID booking, UUID key, String method, int concessionsRevision) {
+        return start(booking, key, method, concessionsRevision, () -> purchases.owned(actor,booking));
     }
 
     public boolean counterTransferAvailable() {
@@ -141,7 +146,7 @@ public class BookingPayments {
     }
 
     public PaymentOperations.Attempt counterStart(UUID staff, UUID booking, UUID key) {
-        return start(booking, key, counterTransferMethod(), () -> authorizeTransfer(staff, booking));
+        return start(booking, key, counterTransferMethod(), 0, () -> authorizeTransfer(staff, booking));
     }
 
     public PaymentOperations.Attempt counterLatest(UUID staff, UUID booking) {
@@ -157,7 +162,7 @@ public class BookingPayments {
         return counterLatest(staff, booking);
     }
 
-    private PaymentOperations.Attempt start(UUID booking, UUID key, String method,
+    private PaymentOperations.Attempt start(UUID booking, UUID key, String method, int concessionsRevision,
             java.util.function.Supplier<com.se113.movie_ticket_ms.modules.booking.infrastructure.SeatHoldRepository.Hold> authorized) {
         if(key==null||method==null)throw new SeatHolds.Invalid("Choose a payment method and request ID.");
         var attempt=tx.execute(s->{
@@ -168,6 +173,7 @@ public class BookingPayments {
                 if(!replay.get().bookingId().equals(booking)||!replay.get().method().equals(method))throw new SeatHolds.Conflict("Request ID identifies another payment.");
                 return replay.get();
             }
+            if (hold.concessionsRevision() != concessionsRevision) throw new SeatHolds.Conflict("The Booking total changed. Refresh before paying.");
             var active=payments.active(booking);if(active.isPresent())return active.get();
             if(!hold.status().equals("HELD")||!hold.deadline().isAfter(purchases.now()))throw new SeatHolds.Conflict("Original hold is no longer payable.");
             var quote=providers.quote(method,new BigDecimal(hold.total()),purchases.now());

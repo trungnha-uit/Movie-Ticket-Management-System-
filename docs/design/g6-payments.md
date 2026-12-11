@@ -140,7 +140,8 @@ for this configuration failure. Booking reads remain available. Ending an
 unresolved payment's hold returns a conflict even after its deadline.
 Recovery uses the existing authenticated My Tickets contract and never regenerates
 the QR. Stored snapshots include captured screening, Movie, Cinema, Hall, seat
-labels, Customer name, Booking ID and original seat-only VND price. No admission
+labels, Customer name, Booking ID, the original VND total and any purchased
+concession lines. No admission
 is consumed. A failure after capture evidence is obtained rolls back all local
 writes; the next query commits that same external capture, without another charge.
 

@@ -37,7 +37,7 @@ public class StaffCheckInController {
     }
 
     @PostMapping("/check-ins")
-    public ResponseEntity<CheckIn> confirm(Authentication auth, @RequestBody Confirm confirm,
+    public ResponseEntity<StaffCheckIn.OnlineReceipt> confirm(Authentication auth, @RequestBody Confirm confirm,
             @RequestHeader("Idempotency-Key") UUID requestId) {
         var count = confirm.count();
         if (count == null || !count.isIntegralNumber() || !count.canConvertToInt() || count.intValue() < 1)

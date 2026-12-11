@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, CreditCard, FlaskConical, Landmark, ShieldCheck } from "lucide-react";
-import { BookingError, endHold, openBookingDetail, readHold, type CheckoutResult } from "../../api/seat-holds-api";
+import { BookingError, endHold, openBookingDetail, readHold, updateConcessions, type CheckoutResult } from "../../api/seat-holds-api";
+import { Link, useNavigate } from "react-router-dom";
+import { demoConcessions } from "../../demo-movie-data";
 import { screeningTime } from "../../api/public-showtimes-api";
 import { HoldTimer } from "./live-seat-selection";
 import CustomerBookingPage from "../../shared/customer-booking-page";
@@ -14,9 +16,13 @@ const paymentOptions = new Map([
  ["FAKE", { label: "Fake payment", detail: "Test only", icon: FlaskConical }],
 ]);
 
+const money = (value: number, currency: string) => new Intl.NumberFormat("vi-VN", { style: "currency", currency }).format(value);
+
 function CheckoutSummaryCard({ result, total, children }: { result: CheckoutResult; total: string; children: ReactNode }) {
  const { hold, summary } = result;
  const count = hold.seatIds.length;
+ const concessions = hold.concessions ?? [];
+ const seatTotal = Number(hold.total) - concessions.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
  return <aside className="live-checkout-summary" aria-labelledby="checkout-summary-title">
   <h2 id="checkout-summary-title">Booking Summary</h2>
@@ -36,13 +42,14 @@ function CheckoutSummaryCard({ result, total, children }: { result: CheckoutResu
    </section>
   </div>
   <dl className="live-checkout-totals">
-   <div><dt>{count} × {count === 1 ? "Ticket" : "Tickets"}</dt><dd>{total}</dd></div>
+   <div><dt>{count} × {count === 1 ? "Ticket" : "Tickets"}</dt><dd>{money(seatTotal, hold.currency)}</dd></div>
+   {concessions.map(item => <div key={item.id}><dt>{item.quantity} × {item.name}</dt><dd>{money(item.price * item.quantity, hold.currency)}</dd></div>)}
    <div className="live-checkout-total"><dt>Total Bill</dt><dd>{total}</dd></div>
   </dl>
   {children}
  </aside>;
 }
-type PaymentRequest = { key: string; method: string };
+type PaymentRequest = { key: string; method: string; concessionsRevision?: number };
 function savedRequest(name: string): PaymentRequest | null {
  try {
   const raw=sessionStorage.getItem(name);if(!raw)return null;
@@ -52,6 +59,7 @@ function savedRequest(name: string): PaymentRequest | null {
 }
 
 export default function LiveCheckout({ id }: { id: string }) {
+ const navigate = useNavigate();
  const [result,setResult] = useState<CheckoutResult>();
  const [error,setError] = useState("");
  const [unauthorized,setUnauthorized] = useState(false);
@@ -62,6 +70,7 @@ export default function LiveCheckout({ id }: { id: string }) {
  const [paymentReady,setPaymentReady] = useState(false);
  const request = useRef<PaymentRequest | null>(null);
  const [pendingRequest,setPendingRequest] = useState(false);
+ const [quoteUncertain, setQuoteUncertain] = useState(false);
  const storageKey = `payment-request:${id}`;
  const paymentInProgress = attempt && ["CREATED", "PENDING", "UNKNOWN", "SUCCESS"].includes(attempt.status);
  const handleError = (e: unknown) => {setError(e instanceof BookingError ? e.message : "Connection lost or timed out. Refresh this Booking to recover its status.");setUnauthorized(e instanceof BookingError && e.status === 401);};
@@ -69,7 +78,7 @@ export default function LiveCheckout({ id }: { id: string }) {
   setBusy(true);
   try {
    const reads = await Promise.allSettled([
-    openBookingDetail(id).then(setResult),
+    openBookingDetail(id).then(value => { setResult(value); setQuoteUncertain(false); }),
     Promise.all([paymentMethods(),latestPayment(id)]).then(([available, payment]) => {
      setMethods(available.methods);setAttempt(payment.attempt);setPaymentReady(true);
      if(payment.attempt){request.current=null;setPendingRequest(false);try{sessionStorage.removeItem(storageKey);}catch{/* Recovered from the server. */}}
@@ -100,13 +109,28 @@ export default function LiveCheckout({ id }: { id: string }) {
  async function pay() {
   setBusy(true);setError("");
   try {
-   request.current ||= savedRequest(storageKey) || {key:crypto.randomUUID(),method};
+   request.current ||= savedRequest(storageKey) || {key:crypto.randomUUID(),method,concessionsRevision:result?.hold.concessionsRevision ?? 0};
    setPendingRequest(true);
    try {sessionStorage.setItem(storageKey,JSON.stringify(request.current));}catch { /* Retain the command in memory. */ }
-   const current=await startPayment(id,request.current.method,request.current.key);setAttempt(current);
+   const current=await startPayment(id,request.current.method,request.current.key,request.current.concessionsRevision);setAttempt(current);
    request.current=null;setPendingRequest(false);try {sessionStorage.removeItem(storageKey);}catch { /* No authority lives in storage. */ }
    setResult(await readHold(id));
-  }catch(e){handleError(e);}finally{setBusy(false);}
+  }catch(e){
+   if (e instanceof BookingError && e.status === 409) {
+    request.current=null;setPendingRequest(false);setQuoteUncertain(true);
+    try { sessionStorage.removeItem(storageKey); } catch { /* Refresh the server quote before trying again. */ }
+   }
+   handleError(e);
+  }finally{setBusy(false);}
+ }
+ async function changeConcession(itemId: string, quantity: number) {
+  if (!result || busy || attempt || pendingRequest || quoteUncertain) return;
+  const items = (result.hold.concessions ?? []).filter(item => item.id !== itemId).map(({ id, quantity }) => ({ id, quantity }));
+  if (quantity) items.push({ id: itemId, quantity });
+  setBusy(true); setError("");
+  try { setResult(await updateConcessions(id, result.hold.concessionsRevision ?? 0, items)); }
+  catch (failure) { setQuoteUncertain(true); handleError(failure); }
+  finally { setBusy(false); }
  }
  async function checkPayment(){
   setBusy(true);
@@ -141,19 +165,38 @@ export default function LiveCheckout({ id }: { id: string }) {
  const held = result?.hold.status === "HELD";
  const canChoose = held && (!attempt || attempt.status === "FAILED");
  const showProviderCheckout = attempt && ["CREATED", "PENDING", "UNKNOWN"].includes(attempt.status);
- const total = result ? new Intl.NumberFormat("vi-VN", { style: "currency", currency: result.hold.currency })
-  .format(Number(result.hold.total)) : "";
+ const total = result ? money(Number(result.hold.total), result.hold.currency) : "";
  const seatSelectionHref = result && `/seat-selection?showtime=${encodeURIComponent(result.hold.showtimeId)}`;
  const showtimeHref = result?.summary && `/movie-showtime?movie=${encodeURIComponent(result.summary.movieId)}`;
 
  return <CustomerBookingPage step={4} className="live-checkout-page" showtimeHref={showtimeHref} seatSelectionHref={seatSelectionHref}>
   <div className="live-checkout-layout">
    <div className="live-checkout-payment">
+    {held && result.summary?.concessionMenu?.length ? <section className="live-checkout-concessions" aria-labelledby="live-concessions-title">
+     <h2 id="live-concessions-title">Concession Upgrades</h2>
+     <p>Pick up your order when you check in at the cinema.</p>
+     <div className="live-concession-grid">
+      {result.summary.concessionMenu.map(item => {
+       const visual = demoConcessions.find(entry => entry.id === item.id);
+       const quantity = result.hold.concessions?.find(line => line.id === item.id)?.quantity ?? 0;
+       const locked = busy || unauthorized || !!attempt || pendingRequest || quoteUncertain;
+       return <article key={item.id} className="live-concession-card">
+        {visual && <img src={visual.image} alt="" />}
+        <div><h3>{item.name}</h3>{visual && <p>{visual.description}</p>}<strong>{money(item.price, result.hold.currency)}</strong></div>
+        {quantity ? <div className="live-concession-quantity">
+         <button type="button" aria-label={`Remove one ${item.name}`} disabled={locked} onClick={() => changeConcession(item.id, quantity - 1)}>−</button>
+         <output aria-label={`${item.name} quantity`}>{quantity}</output>
+         <button type="button" aria-label={`Add one ${item.name}`} disabled={locked || quantity >= 10} onClick={() => changeConcession(item.id, quantity + 1)}>+</button>
+        </div> : <button type="button" aria-label={`Add ${item.name}`} disabled={locked} onClick={() => changeConcession(item.id, 1)}>Add</button>}
+       </article>;
+      })}
+     </div>
+    </section> : null}
     <h1>Secure Payment</h1>
     {error && <p role="alert">{error}</p>}
     {unauthorized && <a href={`/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`}>Sign in to recover Booking</a>}
     {!result && !error && <p role="status">Loading Booking…</p>}
-    {result?.hold.status === "CONFIRMED" && <p role="status">Purchase confirmed. <a href="/account?tab=tickets">View Ticket and QR in My Tickets</a></p>}
+    {result?.hold.status === "CONFIRMED" && <p role="status">Purchase confirmed. <Link to="/account?tab=tickets">View Ticket and QR in My Tickets</Link></p>}
     {result?.hold.status === "REVERSAL_PENDING" && <p role="status">Payment received. Your seats could not be fulfilled and the reversal is being reconciled. Keep your Booking reference.</p>}
     {result?.hold.status === "REVERSED" && <p role="status">Payment reversal verified. No Ticket was issued.</p>}
     {result?.hold.status === "EXPIRED" && <p role="status">Your seat hold expired.</p>}
@@ -191,16 +234,16 @@ export default function LiveCheckout({ id }: { id: string }) {
     {held && paymentInProgress && <p role="status">This Booking stays protected while payment is being reconciled.</p>}
    </div>
    {result && <CheckoutSummaryCard result={result} total={total}>
-    {canChoose && <button type="button" className="booking-primary" disabled={busy || unauthorized || !method || !paymentReady} onClick={pay}>
+    {canChoose && <button type="button" className="booking-primary" disabled={busy || unauthorized || !method || !paymentReady || quoteUncertain} onClick={pay}>
      {pendingRequest ? "Retry payment request" : attempt?.status === "FAILED" ? "Retry payment" : `Purchase Tickets · ${total}`}
     </button>}
    </CheckoutSummaryCard>}
   </div>
   <div className="live-checkout-actions">
-   {seatSelectionHref && <a href={seatSelectionHref}><ArrowLeft size={16} aria-hidden="true" /> Back to seat selection</a>}
+   {seatSelectionHref && <button type="button" onClick={() => navigate(seatSelectionHref)}><ArrowLeft size={16} aria-hidden="true" /> Back to seat selection</button>}
    <button type="button" disabled={busy} onClick={refresh}>Refresh Booking</button>
    {held && !paymentInProgress && <button type="button" disabled={busy || unauthorized || !paymentReady || pendingRequest} onClick={end}>End Booking</button>}
-   {!seatSelectionHref && <a href="/movie-list">Browse movies</a>}
+   {!seatSelectionHref && <button type="button" onClick={() => navigate("/movie-list")}>Browse movies</button>}
   </div>
  </CustomerBookingPage>;
 }

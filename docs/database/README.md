@@ -1,3 +1,9 @@
+**V18** introduces online concession snapshots, concession refunds, first-admission
+pickup evidence and BM23 concession allocations. **V19** includes concessions in
+the final refund quote in the capture currency. **V20** records Admin-confirmed
+manual Customer transfers. The generated empty target includes V18 through V20.
+The live installation record below remains at V17.
+
 **Live update 2026-12-03:** project `leucrucxpewlycahddvt` has V1–V17 installed.
 V14–V17 were applied atomically as migration **20261203092607**. All 45
 original-table fingerprints matched and all application tables have RLS.
@@ -125,12 +131,15 @@ captured Hall. It keeps cash confirmation and the whole-group admission audit
 consistent at the database boundary. Apply it after V14. See the
 [counter runtime contract](../design/g8-counter-sales.md).
 
-## G9 refund dispatch
+## G9 refund evidence
 
 V16 adds a durable dispatch timestamp and decision idempotency key. New
 Customer Payment Reversals use the original capture's minor units allocated
 over historical seats. Apply it after V15. See the
 [refund runtime contract](../design/g9-customer-refunds.md).
+V20 stops new Customer refund dispatches and validates manual transfer
+evidence. It preserves existing reversal evidence and attributes manual
+completion to the confirming Admin. Apply it after V19.
 
 ## G10 reporting
 

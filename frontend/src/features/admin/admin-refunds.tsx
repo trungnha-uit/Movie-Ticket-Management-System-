@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { adminRefunds, decideRefund, reconcileRefund, refundDate, refundMoney, refundStatus,
+import { adminRefunds, confirmManualRefund, decideRefund, manualRefundQuote, refundDate, refundMoney, refundStatus,
 	type Refund, type RefundPage, type RefundStatus } from "../../api/refunds-api";
 import { BookingError } from "../../api/seat-holds-api";
 
@@ -12,6 +12,8 @@ function Review({ refund, refresh }: { refund: Refund; refresh: (item: Refund) =
 	const [error,setError]=useState("");
 	const [busy,setBusy]=useState(false);
 	const [pending,setPending]=useState<{ key: string; choice: "APPROVE" | "REJECT"; reason: string }>();
+	const [quote, setQuote] = useState<{ amount: number; currency: string }>();
+	const [manualRetry, setManualRetry] = useState<{ key: string; reference: string; occurredAt: string }>();
 	async function save(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (busy || !reason.trim()) return;
@@ -28,11 +30,28 @@ function Review({ refund, refresh }: { refund: Refund; refresh: (item: Refund) =
 			setError(failure instanceof Error?failure.message:"The decision could not be saved.");
 		} finally { setBusy(false); }
 	}
-	async function reconcile() {
+	async function openManualForm() {
 		setBusy(true); setError("");
-		try { refresh(await reconcileRefund(refund)); }
-		catch (failure) { setError(failure instanceof Error?failure.message:"Provider status could not be checked."); }
+		try { setQuote(await manualRefundQuote(refund.id)); }
+		catch (failure) { setError(failure instanceof Error ? failure.message : "Refund amount could not be loaded."); }
 		finally { setBusy(false); }
+	}
+	async function confirm(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		if (busy || !quote) return;
+		const fields = new FormData(event.currentTarget);
+		const operation = manualRetry ?? {
+			key: crypto.randomUUID(), reference: String(fields.get("reference")).trim(),
+			occurredAt: new Date(`${fields.get("occurredAt")}+07:00`).toISOString(),
+		};
+		setManualRetry(operation); setBusy(true); setError("");
+		try {
+			const result = await confirmManualRefund(refund, operation.key, operation.reference, operation.occurredAt);
+			setManualRetry(undefined); setQuote(undefined); refresh(result);
+		} catch (failure) {
+			if (failure instanceof BookingError && [400, 409].includes(failure.status)) setManualRetry(undefined);
+			setError(failure instanceof Error ? failure.message : "Confirmation could not be saved.");
+		} finally { setBusy(false); }
 	}
 	const pendingResult=["APPROVED","PROCESSING","UNCERTAIN"].includes(refund.status);
 	return <article className="rounded-xl border border-solid border-[#dfe5eb] bg-white p-5" aria-label="Customer refund request">
@@ -60,7 +79,22 @@ function Review({ refund, refresh }: { refund: Refund; refresh: (item: Refund) =
 					disabled={busy||!reason.trim()||(!!pending&&pending.choice!=="REJECT")}>Reject request</button>
 			</div>
 		</form>}
-		{pendingResult && <button type="button" className={neutral} disabled={busy} onClick={reconcile}>Check provider status</button>}
+		{pendingResult && <>
+			{!quote && <button type="button" className={neutral} disabled={busy} onClick={openManualForm}>Record manual refund</button>}
+			{quote && <form onSubmit={confirm} className="mt-3 space-y-3 rounded-lg border border-solid border-[#dfe5eb] p-4">
+				<p className="m-0 text-sm">Transfer amount <strong>{refundMoney(quote.amount, quote.currency)}</strong></p>
+				<p className="m-0 text-sm text-[#4c576a]">Transfer the refund outside the application, then record the completed transfer.</p>
+				<fieldset disabled={busy || !!manualRetry} className="m-0 grid gap-3 border-0 p-0 sm:grid-cols-2">
+					<label className="grid gap-1 text-sm font-semibold">Transfer reference
+						<input name="reference" className={field} maxLength={200} required />
+					</label>
+					<label className="grid gap-1 text-sm font-semibold">Transfer time (Vietnam time)
+						<input name="occurredAt" type="datetime-local" step={1} className={field} required />
+					</label>
+				</fieldset>
+				<button className={action} disabled={busy} type="submit">{manualRetry ? "Retry confirmation" : "Confirm manual refund"}</button>
+			</form>}
+		</>}
 		{busy && <p role="status" className="text-sm">Updating request...</p>}
 	</article>;
 }

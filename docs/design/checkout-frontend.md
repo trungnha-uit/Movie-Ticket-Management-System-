@@ -7,18 +7,23 @@ The owned Customer checkout follows [Figma ticket-checkout, node 2:565](https://
 Secure Payment uses selectable cards for server-enabled methods, with the white
 Booking Summary card and gold purchase action on the right on desktop. The summary
 stacks below payment on small screens and displays captured Showtime details,
-physical seat labels and the Booking's original VND total. The concession
-upgrades, service fee and card-detail fields in the visual prototype are excluded
-from the real checkout under G6 and ADR 0014. PayPal collects card details on its
-hosted page. Booking recovery, provider checkout, and attempt-status actions are
-available on the same screen.
+physical seat labels, concessions and the server's VND total. Concession
+Upgrades lets Customer add or remove items until the first Payment Attempt.
+Each change returns the new server total and revision. There is no service fee.
+PayPal collects card details on its hosted page. Booking recovery, provider
+checkout and attempt-status actions are available on the same screen.
 
 Layout correction 2026-11-30: the real Movie Showtime, seat-selection and Booking
 checkout routes share `CustomerBookingPage`. Since the application root has a fixed
 viewport height and hides overflow, this shell owns vertical scrolling and clears
 the fixed SiteHeader. Scoped styles cover filters, seat legends, actions and
 hold/payment cards; a wide Hall scrolls horizontally inside its seat map on mobile.
-Hold/Attempt state transitions, captured prices and request recovery are unchanged.
+The Customer and Staff pickers align the physical seat rows with the Screen in
+the same scroll container. In Customer seat selection, **Hold seats and continue
+to payment** appears before existing holds and opens checkout after the server
+returns `HELD`. An anonymous visitor sees a sign-in prompt that returns to the
+same Showtime. The header's Showtimes & Tickets action restores the Showtime's
+movie, date, Location and Cinema when those details are available.
 Browser acceptance: BKG-UI-01–03 in
 [page recovery cases](../../tests/test-cases/page-recovery.md).
 
@@ -39,8 +44,9 @@ checkout; FAKE QR is visibly test-only. Refresh/polling query authoritative stat
 FAILED permits a new Attempt on the same hold, UNKNOWN offers reconciliation,
 SUCCESS links to the original Ticket/QR, and reversal states explain resolution.
 An uncertain submission persists its request UUID and method before dispatch,
-freezes the method and recovers the server Attempt after reload. Price is the
-captured seat-only total, with no fee/concession inputs. PayPal hosted-checkout
+freezes the method and recovers the server Attempt after reload. The payment
+request includes the quoted concessions revision. Price comes from the server's
+captured VND seat and concession amounts. PayPal hosted-checkout
 code is configuration-gated; the owner deferred its acceptance. See
 [G6 runtime](g6-payments.md) and [verification](../reports/g6-implementation.md).
 
@@ -52,16 +58,10 @@ real Showtime URL without a Booking cannot become a demo checkout. See
 The descriptions below retain their demo-only scope; real payment follows the G6
 update above and cannot be initiated from a demo selection.
 
-Price target accepted 2026-11-17, D07:
-[ADR 0014](../adr/0014-reporting-scope-and-price-sources.md) limits actual
-online/counter Booking totals to selected seats at captured Showtime prices.
-The concessions and 10,000 VND service fee described below remain current demo
-behavior, not approved live charges. G6 integration must remove them from the live
-selection/summary/payment amount, with the server enforcing the same seat-only
-total. External concession revenue is an Admin reporting input from outside
-documents, not a charge collected by this checkout. Seat refunds use historical
-seat prices; there is no live fee to refund or in-app concession-refund workflow.
-This documentation change leaves the demo code untouched.
+Live checkout uses the online price, pickup and refund rules in ADR 0024.
+The demo below illustrates its own prices and sample fee. Real payments use the
+server menu and captured seats with a service fee of zero.
+[Online concession decision](../adr/0024-online-concession-purchases.md)
 
 The fixed 1–10 selection below describes the current demo. The approved target is [ADR 0008](../adr/0008-versioned-booking-scheduling-settings.md): system-wide Admin settings, with the limit/duration captured at successful Booking hold creation and preserved through checkout/retry. G1 must replace the fixed demo limit with the server-supplied applicable policy; this documentation update does not implement that integration.
 

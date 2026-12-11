@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Check, ChevronDown, MapPin } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import AccountMenu from "./features/identity/account-menu";
 import { getLocations,type VenueLocation } from "./api/venue-api";
 import { readLocation,selectLocation } from "./api/venue-selection";
@@ -12,6 +13,7 @@ type SiteHeaderProps = {
 };
 
 export default function SiteHeader({ currentStep, scrolled, showtimeHref, seatSelectionHref }: SiteHeaderProps) {
+	const navigate = useNavigate();
 	const [locations,setLocations]=useState<VenueLocation[]>([]);
 	const [location, setLocation] = useState(()=>new URLSearchParams(window.location.search).get("locationId")??readLocation());
 	const [locationError,setLocationError]=useState(false);
@@ -47,7 +49,9 @@ export default function SiteHeader({ currentStep, scrolled, showtimeHref, seatSe
 					<a href="/">{currentStep >= 3 ? <Check size={13} color="#29a350" aria-hidden="true" /> : <b>01</b>} Now Showing <ArrowRight size={12} aria-hidden="true" /></a>
 				)}
 				{currentStep >= 3 && showtimeHref ? (
-					<a href={showtimeHref}><Check size={13} color="#29a350" aria-hidden="true" /> Showtimes &amp; Tickets <ArrowRight size={12} aria-hidden="true" /></a>
+					<button type="button" className="flex min-h-11 items-center gap-2 whitespace-nowrap border-0 bg-transparent p-0 text-inherit hover:text-[#111] hover:underline" onClick={() => navigate(showtimeHref)}>
+						<Check size={13} color="#29a350" aria-hidden="true" /> Showtimes &amp; Tickets <ArrowRight size={12} aria-hidden="true" />
+					</button>
 				) : (
 					<span className={currentStep === 2 ? "current" : ""} aria-current={currentStep === 2 ? "step" : undefined}><b>02</b> Showtimes &amp; Tickets <ArrowRight size={12} aria-hidden="true" /></span>
 				)}

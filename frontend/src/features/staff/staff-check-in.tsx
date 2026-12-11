@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ScanLine } from "lucide-react";
+import { readQrImage } from "./read-qr-image";
 import {
 	confirmCheckIn, getStaffDashboard, previewTicket,
-	type Preview, type Scan, type StaffDashboard, type StaffShowtime,
+	type PickupItem, type Preview, type Scan, type StaffDashboard, type StaffShowtime,
 } from "../../api/staff-check-in";
 
 const time = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
@@ -34,20 +35,25 @@ function AdmissionForm({ selected, lockShowtime }: { selected: StaffShowtime; lo
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const [notice, setNotice] = useState("");
+	const [pickup, setPickup] = useState<PickupItem[]>([]);
 	const rights = scan?.preview.rights;
 	const canConfirm = scan?.preview.result === "VALID" || scan?.preview.result === "PARTIALLY_USED";
 
-	async function preview(event: FormEvent) {
-		event.preventDefault();
+	async function preview(readCode: () => string | Promise<string>) {
 		if (busy || pending) return;
-		const payload = { showtimeId: selected.id, qrToken: token.trim() };
-		if (!payload.qrToken) return;
 		setBusy(true);
 		setError("");
 		setNotice("");
+		setPickup([]);
 		setScan(null);
 		setCount("");
-		try { setScan({ input: payload, preview: await previewTicket(payload) }); }
+		try {
+			const qrToken = (await readCode()).trim();
+			if (!qrToken) throw new Error("Enter a ticket code or choose an image.");
+			setToken(qrToken);
+			const payload = { showtimeId: selected.id, qrToken };
+			setScan({ input: payload, preview: await previewTicket(payload) });
+		}
 		catch (failure) { setError(failure instanceof Error ? failure.message : "Preview failed. Try again."); }
 		finally { setBusy(false); }
 	}
@@ -72,6 +78,7 @@ function AdmissionForm({ selected, lockShowtime }: { selected: StaffShowtime; lo
 			setScan(null);
 			setCount("");
 			if (receipt.result === "ACCEPTED") {
+				setPickup(receipt.pickupItems ?? []);
 				const remaining = receipt.remainingAdmissions === null ? "" : " " + receipt.remainingAdmissions + " remaining.";
 				setNotice(receipt.admittedCount + " checked in." + remaining);
 			} else setError(messages[receipt.result] ?? "Check-in was declined. Preview the ticket again.");
@@ -81,12 +88,23 @@ function AdmissionForm({ selected, lockShowtime }: { selected: StaffShowtime; lo
 	}
 
 	return <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-		<form onSubmit={preview} className={card}>
+		<form onSubmit={event => { event.preventDefault(); void preview(() => token); }} className={card}>
 			<h2 className="m-0 flex items-center gap-2 text-lg"><ScanLine size={20} aria-hidden="true" />Ticket QR</h2>
-			<label className="my-3 block text-sm font-semibold" htmlFor="staff-qr">QR code</label>
+			<label className="my-3 block text-sm font-semibold" htmlFor="staff-qr-image">Upload QR image</label>
+			<input id="staff-qr-image" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || !!pending}
+				className={input + " file:mr-3 file:cursor-pointer file:rounded file:border-0 file:bg-[#e6f4ef] file:px-2 file:py-1 file:text-[#125f55]"}
+				onChange={event => {
+					const file = event.currentTarget.files?.[0];
+					event.currentTarget.value = "";
+					if (file) {
+						setToken("");
+						void preview(() => readQrImage(file));
+					}
+				}} />
+			<label className="my-3 block text-sm font-semibold" htmlFor="staff-qr">Enter QR code manually</label>
 			<input id="staff-qr" className={input} value={token} required maxLength={512}
 				autoComplete="off" autoCapitalize="off" spellCheck={false} disabled={busy || !!pending}
-				onChange={event => { setToken(event.target.value); setScan(null); setNotice(""); setError(""); }} />
+				onChange={event => { setToken(event.target.value); setScan(null); setNotice(""); setPickup([]); setError(""); }} />
 			<p className="mt-2 text-sm text-[#4c576a]">Scan with a keyboard-mode reader or paste the code.</p>
 			<button className={action} disabled={busy || !!pending} type="submit">Preview ticket</button>
 		</form>
@@ -94,6 +112,10 @@ function AdmissionForm({ selected, lockShowtime }: { selected: StaffShowtime; lo
 			<h2 className="m-0 text-lg">Admissions</h2>
 			{error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 			{notice && <p role="status" className="rounded-lg bg-[#e6f4ef] p-3 text-sm text-[#125f55]">{notice}</p>}
+			{pickup.length > 0 && <div className="rounded-lg bg-[#e6f4ef] p-3 text-sm text-[#125f55]">
+				<h3 className="m-0 text-sm">Concessions for pickup</h3>
+				<ul className="mb-0">{pickup.map(item => <li key={item.name}>{item.quantity} × {item.name}</li>)}</ul>
+			</div>}
 			{busy && <p role="status" className="text-sm">Working...</p>}
 			{!scan && !error && !notice && !busy && <p className="text-sm text-[#4c576a]">Preview a QR code to see the available admissions.</p>}
 			{scan && <p role="status" className="font-semibold">{messages[scan.preview.result] ?? scan.preview.result}</p>}

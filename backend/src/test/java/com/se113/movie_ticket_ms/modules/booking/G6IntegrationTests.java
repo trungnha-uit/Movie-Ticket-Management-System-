@@ -118,6 +118,12 @@ class G6IntegrationTests {
 
         if (jdbc.queryForObject("select to_regclass('movie_app.actual_financial_sources') is null", Boolean.class))
             jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V17__report_closing_and_captured_basis.sql")));
+        if (jdbc.queryForObject("select to_regprocedure('movie_app.concessions_total(jsonb)') is null", Boolean.class))
+            jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V18__online_checkout_concessions.sql")));
+        if (!jdbc.queryForObject("select pg_get_functiondef('movie_app.customer_refund_quote(uuid,uuid)'::regprocedure)",String.class).contains("concessions_amount"))
+            jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V19__concession_refund_provider_quote.sql")));
+        if (jdbc.queryForObject("select to_regprocedure('movie_app.guard_manual_customer_refund()') is null", Boolean.class))
+            jdbc.execute(Files.readString(Path.of("src/main/resources/db/migration/V20__manual_customer_refunds.sql")));
 
     }
     @BeforeEach void fixture(){
@@ -700,7 +706,7 @@ class G6IntegrationTests {
         catch (java.io.UnsupportedEncodingException failure) { throw new IllegalStateException(failure); }
     }
 
-    @Test void customerRefundRecoversLostProviderResponseAndFailedLocalCommit() throws Exception {
+    @Test void manualRefundRetriesFailedLocalCommitWithoutCallingProvider() throws Exception {
         UUID booking = paidOnline();
         UUID admin = actor("refund-admin","ADMIN");
         UUID staff = actor("refund-staff","CINEMA_STAFF");
@@ -728,9 +734,9 @@ class G6IntegrationTests {
         assertEquals(approved,review(admin,request,"APPROVE",reviewKey));
         assertEquals(0,refunds.get());
 
-        loseRefundResponse=true;
-        assertEquals("UNCERTAIN",reconcileRefund(admin,request).path("status").asText());
-        assertEquals(1,refunds.get());
+        UUID transferKey = UUID.randomUUID();
+        var transferTime = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        confirmManual(actor,"CUSTOMER",approved, transferKey, transferTime).andExpect(status().isForbidden());
         String code=body(mvc.perform(get("/api/v1/tickets/mine").with(principal(actor))).andExpect(status().isOk()).andReturn())
             .path("tickets").get(0).path("qrToken").asText();
         assertEquals("ACCEPTED",enter(staff,code,UUID.randomUUID(),1).path("result").asText());
@@ -744,22 +750,25 @@ class G6IntegrationTests {
             when (new.kind='REFUND') execute function movie_app.g9_fault();
             """);
         try {
-            mvc.perform(post("/api/v1/admin/refund-requests/"+request.path("id").asText()+"/reconcile")
-                .with(principal(admin,"ADMIN")).with(csrf())).andExpect(status().isServiceUnavailable());
+            confirmManual(admin,"ADMIN",approved,transferKey,transferTime).andExpect(status().isServiceUnavailable());
             assertEquals("BOOKED",jdbc.queryForObject("select state from movie_app.showtime_seats where showtime_id=? and seat_id=?",String.class,showtime,seats.getFirst()));
         } finally {
             jdbc.execute("drop trigger g9_fault on movie_app.financial_events; drop function movie_app.g9_fault()");
         }
-        assertEquals("COMPLETED",reconcileRefund(admin,request).path("status").asText());
-        assertEquals("COMPLETED",reconcileRefund(admin,request).path("status").asText());
-        assertEquals(1,refunds.get());
+        var completed = body(confirmManual(admin,"ADMIN",approved,transferKey,transferTime).andExpect(status().isOk()).andReturn());
+        assertEquals("COMPLETED",completed.path("status").asText());
+        assertEquals(completed,body(confirmManual(admin,"ADMIN",approved,transferKey,transferTime).andExpect(status().isOk()).andReturn()));
+        assertEquals(0,refunds.get());
         assertEquals("AVAILABLE",jdbc.queryForObject("select state from movie_app.showtime_seats where showtime_id=? and seat_id=?",String.class,showtime,seats.getFirst()));
         assertEquals("BOOKED",jdbc.queryForObject("select state from movie_app.showtime_seats where showtime_id=? and seat_id=?",String.class,showtime,seats.getLast()));
         assertEquals("USED",jdbc.queryForObject("select rights_status from movie_app.ticket_admission_rights where booking_id=?",String.class,booking));
         assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.financial_events where booking_id=? and kind='REFUND'",Integer.class,booking));
+        assertEquals(admin,jdbc.queryForObject("""
+            select actor_id from movie_app.refund_decision_audit where refund_request_id=? and new_status='COMPLETED'
+            """,UUID.class,UUID.fromString(completed.path("id").asText())));
     }
 
-    @Test void customerRefundSafeFailureRestoresOnlyItsBlockThenCompletesTwoPartials() throws Exception {
+    @Test void manualRefundCompletesTwoDisjointPartialsAfterConcurrentReview() throws Exception {
         UUID booking=paidOnline();
         UUID admin=actor("partial-admin","ADMIN");
         var failed=refund(booking,UUID.randomUUID(),List.of(seats.getFirst()));
@@ -772,15 +781,16 @@ class G6IntegrationTests {
         }
         assertEquals(1,jdbc.queryForObject("select count(*) from movie_app.refund_decision_audit where refund_request_id=? and actor_kind='ADMIN'",
             Integer.class,UUID.fromString(failed.path("id").asText())));
-        safeRefundFailure=true;
-        assertEquals("CLOSED_FAILED",reconcileRefund(admin,failed).path("status").asText());
-        assertEquals(2,jdbc.queryForObject("select remaining_admissions from movie_app.ticket_admission_rights where booking_id=?",Integer.class,booking));
-        safeRefundFailure=false;
-        for (UUID seat:seats) {
-            var request=refund(booking,UUID.randomUUID(),List.of(seat));
-            review(admin,request,"APPROVE",UUID.randomUUID());
-            assertEquals("COMPLETED",reconcileRefund(admin,request).path("status").asText());
+        var active = body(mvc.perform(get("/api/v1/admin/refund-requests").with(principal(admin,"ADMIN")))
+            .andExpect(status().isOk()).andReturn()).path("items").get(0);
+        var second = refund(booking,UUID.randomUUID(),List.of(seats.getLast()));
+        var approvedSecond = review(admin,second,"APPROVE",UUID.randomUUID());
+        for (var request : List.of(active, approvedSecond)) {
+            var receipt = confirmManual(admin,"ADMIN",request, UUID.randomUUID(),
+                java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS)).andExpect(status().isOk()).andReturn();
+            assertEquals("COMPLETED",body(receipt).path("status").asText());
         }
+        assertEquals(0,refunds.get());
         assertEquals("REFUNDED",jdbc.queryForObject("select rights_status from movie_app.ticket_admission_rights where booking_id=?",String.class,booking));
         assertEquals(0,jdbc.queryForObject("select admitted_count from movie_app.tickets where booking_id=?",Integer.class,booking));
         assertEquals(250000,jdbc.queryForObject("select sum(amount_vnd)::int from movie_app.financial_events where booking_id=? and kind='REFUND'",Integer.class,booking));
@@ -845,9 +855,12 @@ class G6IntegrationTests {
             .andExpect(status().isOk()).andReturn());
     }
 
-    private tools.jackson.databind.JsonNode reconcileRefund(UUID admin, tools.jackson.databind.JsonNode request) throws Exception {
-        return body(mvc.perform(post("/api/v1/admin/refund-requests/"+request.path("id").asText()+"/reconcile")
-            .with(principal(admin,"ADMIN")).with(csrf())).andExpect(status().isOk()).andReturn());
+    private org.springframework.test.web.servlet.ResultActions confirmManual(UUID user, String role,
+            tools.jackson.databind.JsonNode request, UUID key, java.time.Instant transferTime) throws Exception {
+        return mvc.perform(post("/api/v1/admin/refund-requests/"+request.path("id").asText()+"/confirm-manual")
+            .with(principal(user,role)).with(csrf()).header("Idempotency-Key",key).contentType("application/json")
+            .content(JSON.writeValueAsString(Map.of("reference","manual-" + request.path("id").asText(),
+                "occurredAt",transferTime.toString(),"expectedVersion",request.path("version").asLong()))));
     }
 
     private UUID actor(String name, String role) {
@@ -872,7 +885,8 @@ class G6IntegrationTests {
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path).with(principal(actor))
             .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
-            .header("Idempotency-Key",UUID.randomUUID()).contentType("application/json").content("{\"method\":\"FAKE\",\"amount\":1,\"environment\":\"LIVE\"}"))
+            .header("Idempotency-Key",UUID.randomUUID()).contentType("application/json")
+            .content("{\"method\":\"FAKE\",\"concessionsRevision\":0,\"amount\":1,\"environment\":\"LIVE\"}"))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.amount").value(250000))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.environment").value("TEST"));

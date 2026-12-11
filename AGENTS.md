@@ -35,7 +35,7 @@ conflicts must be reported, not silently resolved.
 |---|---|
 | Accounts, Google/email verification, profiles, recovery, roles | Business rules section 2; ADR 0006 and 0011 |
 | Movies, venues, layouts, schedules | Sections 5-7; ADR 0005, 0008 and 0016 |
-| Holds, concurrency, payment attempts/results | Sections 8-14; ADR 0008 and 0016 |
+| Holds, concurrency, payment attempts/results, online concessions | Sections 2 and 8-14; ADR 0008, 0016 and 0024 |
 | Counter sales, cash, Staff assignment, printing | Section 2; ADR 0010 |
 | Refunds, admissions, QR, ticket history | Sections 15-17; ADR 0003, 0009, 0012, 0013 and 0016 |
 | Revenue/profit, report closing and adjustments | Section 2; ADR 0014 and 0015 |
@@ -59,9 +59,9 @@ ADRs are in [docs/adr/](docs/adr/). Read linked feature designs and runbooks whe
   attempt. Verify electronic results, references, immutable quoted amounts and currencies.
   FAILED retains the original hold; UNKNOWN requires reconciliation. Handle every result,
   timeout and late SUCCESS using sections 12-14; browser success is never proof of payment.
-- One Ticket/QR per confirmed Booking. Admin reviews Customer refund requests; approval is
-  not completed payment. Release BOOKED seats only after approved, verified successful refund
-  and consistent rights revocation. Uncertain refunds retain blocks and refund-budget claims.
+- One Ticket/QR per confirmed Booking. Admin reviews Customer refund requests. Release BOOKED
+  seats only after approval, Admin confirmation of the actual manual transfer and consistent
+  rights revocation. Unresolved legacy provider refunds retain blocks and refund-budget claims.
   Counter refunds are not authorized by the Customer refund decision.
 - Immediately usable admissions E = purchased - admitted - refunded - blocked. Check-in is
   atomic/idempotent, counts actual people, and uses each Cinema's inclusive server-time window.
@@ -72,7 +72,7 @@ ADRs are in [docs/adr/](docs/adr/). Read linked feature designs and runbooks whe
 - Hall layouts become immutable after any Showtime use. Reject schedule overlap using the
   preceding Showtime's captured buffer. Never remove a Showtime with confirmed bookings,
   archive a Movie with future Showtimes, or create Showtimes for archived Movies.
-- Charge captured seat prices only: no demo extras or service fee. Reports use original VND
+- Charge captured seat and eligible online concession prices. The service fee is zero. Reports use original VND
   and exclude test data. Closed reports are immutable; late evidence follows ADR 0015,
   with closed-period adjustments on the first day of the next open period.
 

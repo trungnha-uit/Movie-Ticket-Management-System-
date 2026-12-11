@@ -11,7 +11,10 @@ The staff dashboard at `/staff` lists published Showtimes at the assigned Cinema
 with an open window or a start within the next 24 hours. It also lists Showtimes
 whose configured opening offset makes check-in possible further in advance.
 The selected Showtime opens `/staff/checkin?showtime=<id>`. A keyboard-mode QR
-reader can enter the code with Enter. The form also accepts pasted codes.
+reader can enter the code with Enter. Staff can also type or paste the code, or
+upload a PNG, JPEG or WebP image of up to 10 MB. The browser decodes the image
+locally and sends the decoded code to the existing preview endpoint. Staff
+confirms the group count separately.
 
 The SE113 file has no dedicated Staff check-in or My Tickets screen. Staff reuses
 the dark sidebar, light workspace and teal actions of the Framewise design.

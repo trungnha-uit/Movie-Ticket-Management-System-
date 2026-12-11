@@ -14,7 +14,7 @@ const fixtureApi=RequestMock()
  .onRequestTo(/\/api\/v1\/cinemas$/).respond([{id:'cinema',locationId:'location',name:'Cinema'}],200,headers)
  .onRequestTo(new RegExp('/api/v1/movies/'+movieId+'$')).respond({id:movieId,title:screening.movieTitle,slug:'layout-fixture',description:'A synthetic screening used to inspect the actual booking layout.',posterUrl:'/images/chronicles-of-dust.png',durationMinutes:120,genres:['Drama'],ageRating:'P'},200,headers)
  .onRequestTo(/\/api\/v1\/showtimes\?/).respond({items:Array.from({length:6},(_,n)=>({...screening,id:showtimeId.slice(0,-1)+n})),total:6,page:0,size:20,serverTime},200,headers)
- .onRequestTo(new RegExp('/api/v1/showtimes/'+showtimeId+'/seats$')).respond({customerId:'customer',screening,seats:Array.from({length:36},(_,n)=>({id:'seat-'+n,code:String.fromCharCode(65+Math.floor(n/6))+(n%6+1),row:String.fromCharCode(65+Math.floor(n/6)),column:n%6+1,state:'AVAILABLE'})),holds:[],maxSeats:10,serverTime},200,headers)
+ .onRequestTo(new RegExp('/api/v1/showtimes/'+showtimeId+'/seats$')).respond({customerId:'customer',screening,seats:Array.from({length:72},(_,n)=>({id:'seat-'+n,code:String.fromCharCode(65+Math.floor(n/12))+(n%12+1),row:String.fromCharCode(65+Math.floor(n/12)),column:n%12+1,state:'AVAILABLE'})),holds:[hold],maxSeats:10,serverTime},200,headers)
  .onRequestTo(new RegExp('/api/v1/bookings/'+bookingId+'$')).respond({hold,serverTime,summary},200,headers)
  .onRequestTo(/\/api\/v1\/payment-methods$/).respond({methods:['BANK_TRANSFER','CARD']},200,headers)
  .onRequestTo(new RegExp('/api/v1/bookings/'+bookingId+'/payment-attempts/latest$')).respond({attempt:null},200,headers);
@@ -61,6 +61,20 @@ for(const [name,path] of [['showtimes',`/movie-showtime?movie=${movieId}&on=2037
   await t.takeScreenshot('booking-layout-'+name+'-desktop.png');
   const desktop=await layout();await t.expect(desktop.headerPosition).eql('fixed').expect(desktop.contentTop>=desktop.headerBottom+16).ok('Content is covered by the fixed site header')
    .expect(desktop.scrollHost).ok('Booking content has no scrollable page container');
+  if(name==='seats'){
+   await t.expect(ClientFunction(()=>{
+    const screen=document.querySelector('.cinema-seat-screen').getBoundingClientRect();
+    const row=document.querySelector('.cinema-seat-row').getBoundingClientRect();
+    const continueButton=document.querySelector('.live-seat-summary .booking-primary');
+    const hold=document.querySelector('[aria-label="Booking hold"]');
+    const midpoint=(screen.left+screen.right)/2;
+    return Math.abs(midpoint-(row.left+row.right)/2)<1&&Math.abs(midpoint-innerWidth/2)>20
+      &&Boolean(continueButton.compareDocumentPosition(hold)&Node.DOCUMENT_POSITION_FOLLOWING);
+   })()).ok('Seats align to Screen, and the payment action precedes the hold');
+   await t.click(Selector('.steps button').withText('Showtimes & Tickets'))
+    .expect(ClientFunction(()=>new URLSearchParams(location.search).get('movie'))()).eql(movieId)
+    .navigateTo(base+path);
+  }
   if(name==='showtimes'){
    const columns=await ClientFunction(()=>{
     const hero=document.querySelector('.showtime-hero').getBoundingClientRect(),poster=document.querySelector('.showtime-movie').getBoundingClientRect(),details=document.querySelector('.showtime-details').getBoundingClientRect();
@@ -89,7 +103,7 @@ for(const [name,path] of [['showtimes',`/movie-showtime?movie=${movieId}&on=2037
   await t.expect(parseFloat(await action.getStyleProperty('min-height'))).gte(44);
   await t.takeScreenshot('booking-layout-'+name+'-mobile.png');
   if(name==='seats'){
-   const seat=Selector('[data-seat-id="seat-5"]');
+   const seat=Selector('[data-seat-id="seat-11"]');
    await t.click(seat).expect(seat.getAttribute('aria-pressed')).eql('true').click(seat).expect(seat.getAttribute('aria-pressed')).eql('false');
   }
   await scrollToEnd();await t.expect(bottomVisible()).ok('Actions at the end of the page remain inaccessible');

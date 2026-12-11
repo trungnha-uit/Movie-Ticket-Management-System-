@@ -56,6 +56,8 @@ public class StaffCheckIn {
     public record Dashboard(String cinema, Instant serverTime, List<Showtime> showtimes) {}
     public record Preview(UUID ticketId, UUID showtimeId, String result, Rights rights,
         Instant opensAt, Instant closesAt, Instant observedAt) {}
+    public record OnlineReceipt(UUID requestId, UUID ticketId, String result, int admittedCount,
+        Integer remainingAdmissions, Instant processedAt, List<TicketAdmissions.PickupItem> pickupItems) {}
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Dashboard dashboard(UUID staff) {
@@ -92,19 +94,21 @@ public class StaffCheckIn {
             default -> now.isBefore(opensAt) ? "CHECK_IN_TOO_EARLY"
                 : now.isAfter(closesAt) ? "CHECK_IN_TOO_LATE" : rights.status();
         };
-        return new Preview(ticket.ticketId(), showtime, selection.published() ? result : "INVALID_SHOWTIME",
-            rights, opensAt, closesAt, now);
+        return new Preview(ticket.ticketId(), showtime, selection.published() ? result : "INVALID_SHOWTIME", rights, opensAt, closesAt, now);
     }
 
     @Transactional
-    public CheckIn confirm(UUID staff, UUID showtime, String token, UUID request, int count) {
+    public OnlineReceipt confirm(UUID staff, UUID showtime, String token, UUID request, int count) {
         scopedShowtime(staff, showtime, true);
         var hash = hash(token);
         // G7 accepts online purchases. Booking confirmation is backed by deferred payment evidence constraints.
         var ticket = tickets.forCode(hash).orElse(null);
         if (ticket != null && bookings.confirmedOnlineShowtime(ticket.bookingId()).isEmpty())
             throw new ResponseStatusException(NOT_FOUND, "No paid online Ticket matches this QR.");
-        return confirmAudited(staff, showtime, hash, request, count);
+        var receipt = confirmAudited(staff, showtime, hash, request, count);
+        var pickup = receipt.firstAdmission() && ticket != null ? ticket.pickupItems() : List.<TicketAdmissions.PickupItem>of();
+        return new OnlineReceipt(receipt.requestId(), receipt.ticketId(), receipt.result(), receipt.admittedCount(),
+            receipt.remainingAdmissions(), receipt.processedAt(), pickup);
     }
 
     private CheckIn confirmAudited(UUID staff, UUID showtime, String hash, UUID request, int count) {

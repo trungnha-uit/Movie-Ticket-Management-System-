@@ -38,6 +38,24 @@ try {
   if (!command('g5_browser_tests', "select 1 from pg_constraint where conname='settings_finite_effective_at'")) throw new Error('Browser database requires reviewed V6; do not replay installed schemas.');
   command('g5_browser_tests', 'create extension if not exists pgcrypto with schema extensions');
   if (!command('g5_browser_tests', "select to_regclass('movie_app.booking_screening_revisions')")) throw new Error('G5 browser DB requires reviewed V11; never replay migrations.');
+  const column = (table, name) => `select 1 from information_schema.columns where table_schema='movie_app' and table_name='${table}' and column_name='${name}'`;
+  const remainingMigrations = [
+    [column('payment_attempts', 'dispatch_started_at'), 'V12__payment_dispatch_evidence.sql'],
+    ["select 1 where pg_get_functiondef('movie_app.guard_financial_source()'::regprocedure) like '%v.amount=p.provider_amount%'", 'V13__original_vnd_system_reversal.sql'],
+    [column('ticket_validation_logs', 'remaining_after'), 'V14__check_in_receipt_remaining_admissions.sql'],
+    [column('bookings', 'counter_cinema_id'), 'V15__counter_cinema_and_whole_group.sql'],
+    [column('refund_requests', 'decision_request_id'), 'V16__customer_refund_dispatch_and_quotes.sql'],
+    ["select to_regclass('movie_app.report_booking_context')", 'V17__report_closing_and_captured_basis.sql'],
+    [column('bookings', 'concessions'), 'V18__online_checkout_concessions.sql'],
+    ["select 1 where pg_get_functiondef('movie_app.customer_refund_quote(uuid,uuid)'::regprocedure) like '%concessions_amount%'", 'V19__concession_refund_provider_quote.sql'],
+    ["select to_regprocedure('movie_app.guard_manual_customer_refund()')", 'V20__manual_customer_refunds.sql'],
+  ];
+  for (const [installed, migration] of remainingMigrations) {
+    if (command('g5_browser_tests', installed)) continue;
+    execFileSync('docker', ['exec', '-i', 'movie-ticket-g1-tests', 'psql', '-U', 'g1_tests', '-d', 'g5_browser_tests', '-v', 'ON_ERROR_STOP=1'], {
+      input: await readFile(join(root, 'backend/src/main/resources/db/migration', migration)), windowsHide:true, stdio:['pipe','ignore','pipe'],
+    });
+  }
   const run=(await import('node:crypto')).randomUUID();
   command('g5_browser_tests',(await readFile(join(root,'tests/test-data/g5-browser-seed.sql'),'utf8')).replaceAll('__RUN__',run));
   process.env.G5_CUSTOMER_EMAIL='g5-customer-'+run+'@example.test';

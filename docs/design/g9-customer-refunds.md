@@ -13,34 +13,22 @@ refund history in the account page.
 Admin reviews Customer requests on `/admin/refunds`. A reason, request key
 and observed audit version accompany a decision. A request valid before first
 entry remains reviewable after entry and after the captured cutoff. Rejection
-restores only its rights and keeps booked seats. Approval starts the durable
-provider workflow. See the [G9 OpenAPI contract](../api/g0-openapi.json).
+restores only its rights and keeps booked seats. Approval enables manual
+confirmation. See the [G9 OpenAPI contract](../api/g0-openapi.json).
 
-## Provider reconciliation
+## Manual confirmation
 
-V16 stores the initial dispatch claim on the Payment Reversal. The worker
-and Admin reconciliation use the same lock order and operation key. A refetch,
-timeout or failed local commit does not authorize another provider command.
-The final local transaction applies the existing V4 triggers for rights,
-seat release and Ticket status together with the Payment evidence and financial
-event. Repeated outcomes cannot alter a later owner's allocation.
+Select **Record manual refund** to see the amount and currency to transfer.
+After transferring the money outside the app, enter the actual transfer
+reference and time in Vietnam and select **Confirm manual refund**. The server
+checks the approval, capture, refund quote and receipt. V20 records the
+confirming Admin and transfer details. The same transaction posts the VND
+financial event, revokes the matching Ticket rights, and releases the selected
+seats. An identical retry records the transfer once.
 
-The fake provider supports querying by the original operation key and explicit
-trusted final-failure evidence. PayPal Sandbox validates the refund ID, the
-invoice ID tied to the operation, original capture link and quoted amount and
-currency. When returned, the final update timestamp is used for provider
-occurrence. A lost response without a PayPal refund ID remains awaiting
-verification because the configured adapter can query only by refund ID.
-[PayPal refund contract](https://developer.paypal.com/api/payments/v2/captures-refund).
-
-The available SePay adapter verifies incoming payments. Approved SePay refund
-requests retain their reservation for manual provider investigation. The UI
-does not accept declarations of paid or final failure from a browser. PayPal
-Sandbox and SePay actual refund movement were not exercised. No counter cash
-or transfer refund authority is added. Refund email remains deferred.
-
-Apply V14, V15 and V16 in order after V13 before deploying this release. V16
-preserves prior Payment Reversal snapshots. The foreign currency allocation
-and durable dispatch rule are described in [ADR 0021](../adr/0021-customer-refund-quote-and-dispatch.md).
+Existing open requests with a previously recorded Payment Reversal require
+reconciliation of the original operation before further external action. The
+manual confirmation UI blocks these records. Apply V20 after V19.
+[ADR 0025](../adr/0025-manual-customer-refunds.md).
 
 See [G9 verification](../../tests/traceability/g9-customer-refunds.md).

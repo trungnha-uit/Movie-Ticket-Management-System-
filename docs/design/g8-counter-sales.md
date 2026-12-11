@@ -10,20 +10,23 @@ online check-in continue through their existing scoped endpoints.
 
 Admin selects a Cinema for a Staff member in Users. The assignment version is
 the latest assignment audit ID. A concurrent change returns HTTP 409 and the
-dialog can reload the current assignment. Counter actions use the authenticated
+dialog can reload the current assignment. The Assigned Cinema column displays
+the current Cinema for each Staff account. Counter actions use the authenticated
 Staff member's current Cinema. Historical purchases keep their original Cinema
 and Staff independently of later assignments.
 
-The Staff workspace shares the Admin sidebar and header layout. Its sidebar
-links to Overview, Sales, Create Booking and Check-in and keeps Sign out in
-the account footer. The header shows the current section and opens the sidebar
-on narrow screens.
+The Staff workspace shares the Admin sidebar and header layout, including Back
+to cinema and an access notice with the current workspace's role. The account
+footer puts Change password above Sign out. The Staff sidebar links to Overview,
+Sales, Create Booking and Check-in. The header shows the current section and
+opens the sidebar on narrow screens.
 
 ## Counter purchase
 
 Staff opens `/staff/create-booking` and selects an eligible published Showtime,
 available seats, buyer name and contact, and cash or bank transfer. The buyer
-has no application account. Booking uses the same ordered seat locks, captured
+has no application account. The seat picker uses the same Screen alignment,
+seat states and legend as Customer seat selection. Booking uses the same ordered seat locks, captured
 settings, deadline and server prices as online acquisition. Counter creation
 uses the inclusive Cinema check-in window, including the interval after start.
 The request ID replays the original hold for the same creator and buyer details.

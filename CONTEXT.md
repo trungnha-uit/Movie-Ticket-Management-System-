@@ -73,8 +73,12 @@ A restriction preventing the requested portion of a Ticket from being used for a
 _Avoid_: Seat Hold, released seat
 
 **Refund dispatch claim**:
-The persisted record that an approved Customer refund operation may already have been sent to its payment provider. Recovery uses that original operation identity and evidence.
+Historical evidence that an approved Customer refund may already have been sent to its payment provider. Reconciliation uses that original operation identity and evidence.
 _Avoid_: refund completion, authority to send another refund
+
+**Manual refund confirmation**:
+The recorded Admin confirmation of an actual completed transfer for an approved Customer refund request. It records the transfer reference, occurrence time, and original capture quote.
+_Avoid_: refund approval, provider callback
 
 **Payment reconciliation reversal**:
 A refund or cancellation required to resolve a payment outcome, such as a late successful payment whose seats cannot be fulfilled.
@@ -112,8 +116,10 @@ A documented cost amount recorded for a Cinema and reporting period as an input 
 _Avoid_: payroll calculation, inventory management
 
 **External concession revenue input**:
-A concession-revenue total recorded by Admin for a Cinema and reporting period from external source documents, separate from application Ticket purchases.
-_Avoid_: demo extra subtotal, in-app concession order
+A concession-revenue total recorded by Admin for a Cinema and reporting period from external source documents.
+
+**Online concession purchase**:
+The food or drink items paid with an online Booking and collected at check-in. Each item has a purchased quantity and original unit price.
 
 **Transaction occurrence time**:
 The trusted time a collection or refund actually occurred at its provider, or the server-recorded cash collection time for a counter receipt, distinct from when the application later receives or verifies evidence.

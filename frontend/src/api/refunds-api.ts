@@ -1,13 +1,14 @@
 import { bookingMutation, bookingRequest } from "./seat-holds-api";
 
 export const refundStatus = {
-	PENDING_REVIEW: "Pending review", APPROVED: "Approved", PROCESSING: "Processing",
+	PENDING_REVIEW: "Pending review", APPROVED: "Approved · awaiting transfer confirmation", PROCESSING: "Processing",
 	UNCERTAIN: "Awaiting verification", COMPLETED: "Refund completed", REJECTED: "Rejected", CLOSED_FAILED: "Closed without refund",
 } as const;
 export type RefundStatus = keyof typeof refundStatus;
 export type Refund = { id: string; bookingId: string; requestedAt: string; amount: number; currency: string;
 	seatIds: string[]; reason: string; status: RefundStatus; decisionReason: string | null; version: number };
-export type RefundOptions = { cutoff: string; serverTime: string; eligible: boolean; seats: { id: string; label: string; amount: number }[] };
+export type RefundOptions = { cutoff: string; serverTime: string; eligible: boolean; seats: { id: string; label: string; amount: number }[];
+	concessionRefund?: number; unrefundedSeats?: number };
 export type RefundPage = { items: Refund[]; hasMore: boolean };
 
 export const refundMoney = (amount: number, currency = "VND") =>
@@ -29,5 +30,8 @@ export function adminRefunds(page: number, status: RefundStatus | "", signal: Ab
 export const decideRefund = (refund: Refund, key: string, decision: "APPROVE" | "REJECT", reason: string) =>
 	bookingMutation<Refund>("admin/refund-requests/" + encodeURIComponent(refund.id) + "/decision",
 		{ decision, reason, expectedVersion: refund.version }, key);
-export const reconcileRefund = (refund: Refund) =>
-	bookingMutation<Refund>("admin/refund-requests/" + encodeURIComponent(refund.id) + "/reconcile", {});
+export const manualRefundQuote = (id: string) =>
+	bookingRequest<{ amount: number; currency: string }>("admin/refund-requests/" + encodeURIComponent(id) + "/manual-quote");
+export const confirmManualRefund = (refund: Refund, key: string, reference: string, occurredAt: string) =>
+	bookingMutation<Refund>("admin/refund-requests/" + encodeURIComponent(refund.id) + "/confirm-manual",
+		{ reference, occurredAt, expectedVersion: refund.version }, key);

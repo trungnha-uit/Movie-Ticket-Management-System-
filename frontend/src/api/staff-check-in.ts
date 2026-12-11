@@ -1,10 +1,11 @@
 export type StaffShowtime = { id: string; movie: string; hall: string; startsAt: string; opensAt: string; closesAt: string };
 export type StaffDashboard = { cinema: string | null; serverTime: string; showtimes: StaffShowtime[] };
 export type Scan = { showtimeId: string; qrToken: string };
+export type PickupItem = { name: string; quantity: number };
 export type Preview = { result: string; rights: {
 	purchasedCount: number; admittedCount: number; refundedCount: number; blockedCount: number; remainingAdmissions: number;
 } | null };
-export type CheckIn = { result: string; admittedCount: number; remainingAdmissions: number | null; processedAt: string };
+export type CheckIn = { result: string; admittedCount: number; remainingAdmissions: number | null; processedAt: string; pickupItems?: PickupItem[] };
 
 async function read<T>(response: Response): Promise<T> {
 	if (response.status === 401) throw new Error("Your session expired. Sign in again.");

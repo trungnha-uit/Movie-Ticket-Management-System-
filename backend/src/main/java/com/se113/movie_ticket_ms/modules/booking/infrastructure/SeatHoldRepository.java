@@ -2,6 +2,9 @@ package com.se113.movie_ticket_ms.modules.booking.infrastructure;
 
 import java.time.Instant;
 import java.util.*;
+import java.math.BigDecimal;
+import com.se113.movie_ticket_ms.modules.booking.application.CheckoutConcessions;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -12,7 +15,9 @@ public class SeatHoldRepository {
     public record CounterDetails(UUID cinemaId, UUID staffId, CounterBuyer buyer) {}
     public record Allocation(UUID seatId,String state,UUID bookingId) {}
     public record Hold(UUID id,UUID showtimeId,String status,Instant deadline,String total,String currency,
-        long settingsVersion,int maxSeats,int holdMinutes,int refundMinutes,List<UUID> seatIds) {}
+        long settingsVersion,int maxSeats,int holdMinutes,int refundMinutes,List<UUID> seatIds,
+        List<CheckoutConcessions.Line> concessions,int concessionsRevision) {}
+    private final JsonMapper json = JsonMapper.builder().build();
     private final NamedParameterJdbcTemplate jdbc;
     public SeatHoldRepository(NamedParameterJdbcTemplate jdbc){this.jdbc=jdbc;}
     public Instant now(){return jdbc.getJdbcTemplate().queryForObject("select clock_timestamp()",java.sql.Timestamp.class).toInstant();}
@@ -54,6 +59,14 @@ public class SeatHoldRepository {
         jdbc.update("update movie_app.showtime_seats set state='AVAILABLE',booking_id=null,hold_expires_at=null where booking_id=:id and state='HELD'",Map.of("id",hold.id()));
     }
     public boolean owns(UUID actor,UUID id){return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from movie_app.bookings where id=:id and customer_id=:actor and channel='ONLINE')",Map.of("id",id,"actor",actor),Boolean.class));}
+    public void updateConcessions(Hold hold, List<CheckoutConcessions.Line> lines) {
+        var added = lines.stream().map(line -> line.price().multiply(BigDecimal.valueOf(line.quantity())))
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        jdbc.update("""
+            update movie_app.bookings set total_amount = total_amount - movie_app.concessions_total(concessions) + :added,
+                concessions = cast(:lines as jsonb), concessions_revision = concessions_revision + 1 where id = :id
+            """, Map.of("added", added, "lines", json.writeValueAsString(lines), "id", hold.id()));
+    }
     public List<Allocation> lockSeats(UUID showtime,List<UUID> seats){
         return jdbc.query("select seat_id,state,booking_id from movie_app.showtime_seats where showtime_id=:id and seat_id in (:seats) order by seat_id for update",
             Map.of("id",showtime,"seats",seats),(r,n)->new Allocation(r.getObject(1,UUID.class),r.getString(2),r.getObject(3,UUID.class)));
@@ -113,7 +126,9 @@ public class SeatHoldRepository {
             var seats=jdbc.query("select seat_id from movie_app.booking_seats where booking_id=:id order by seat_id",Map.of("id",id),(s,i)->s.getObject(1,UUID.class));
             return new Hold(id,r.getObject("showtime_id",UUID.class),r.getString("status"),r.getTimestamp("hold_expires_at").toInstant(),
                 r.getBigDecimal("total_amount").toPlainString(),r.getString("currency"),r.getLong("settings_version_id"),r.getInt("captured_max_seats"),
-                r.getInt("captured_hold_minutes"),r.getInt("captured_refund_minutes"),seats);
+                r.getInt("captured_hold_minutes"),r.getInt("captured_refund_minutes"),seats,
+                json.readValue(r.getString("concessions"), new tools.jackson.core.type.TypeReference<List<CheckoutConcessions.Line>>() {}),
+                r.getInt("concessions_revision"));
         });
     }
 }

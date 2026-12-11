@@ -26,7 +26,7 @@ public class SeatHolds {
     public record Selection(UUID showtimeId,List<UUID> seatIds) {}
     public record Result(Hold hold,Instant serverTime) {}
     public record CheckoutSummary(UUID movieId, String movieTitle, String cinema, String hall, Instant startsAt,
-                                  List<String> seatLabels) {}
+                                  List<String> seatLabels, List<CheckoutConcessions.Item> concessionMenu) {}
     public record CheckoutResult(Hold hold, Instant serverTime, CheckoutSummary summary) {}
     public record Seat(UUID id,String code,String row,int column,String state) {}
     public record MapResult(UUID customerId,PublicShowtimes.Screening screening,List<Seat> seats,List<Hold> holds,int maxSeats,Instant serverTime) {}
@@ -39,6 +39,7 @@ public class SeatHolds {
     private final TicketVenues ticketVenues;
     private final AdminCatalog catalog;
     private final TransactionAccess access;
+    private final com.se113.movie_ticket_ms.modules.payment.application.PaymentOperations payment;
     private final JsonMapper json = JsonMapper.builder().build();
     public Instant serverTime(){return repository.now();}
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
@@ -66,16 +67,33 @@ public class SeatHolds {
             .map(ScreeningVenues.SeatLabel::code).toList();
         var startsAt = OffsetDateTime.parse(screening.path("starts_at").asText()).toInstant();
         return new CheckoutResult(hold, repository.now(),
-            new CheckoutSummary(movieId, movie.title(), place.cinema(), place.hall(), startsAt, seats));
+            new CheckoutSummary(movieId, movie.title(), place.cinema(), place.hall(), startsAt, seats, CheckoutConcessions.MENU));
     }
-    public SeatHolds(SeatHoldRepository repository,PublicShowtimes showtimes,ScreeningVenues venues,BookingSettings settings,PurchaseScreenings purchases,StaffCinema assignments,TicketVenues ticketVenues,AdminCatalog catalog,TransactionAccess access){
+    public SeatHolds(SeatHoldRepository repository,PublicShowtimes showtimes,ScreeningVenues venues,BookingSettings settings,PurchaseScreenings purchases,StaffCinema assignments,TicketVenues ticketVenues,AdminCatalog catalog,TransactionAccess access,com.se113.movie_ticket_ms.modules.payment.application.PaymentOperations payment){
         this.repository=repository;this.showtimes=showtimes;this.venues=venues;this.settings=settings;this.purchases=purchases;this.assignments=assignments;this.ticketVenues=ticketVenues;
         this.catalog = catalog;
         this.access = access;
+        this.payment = payment;
     }
     @Transactional
     public Hold confirm(UUID actor,UUID key,Selection input){
         return acquire(actor, key, input, null, true);
+    }
+
+    @Transactional
+    public CheckoutResult updateConcessions(UUID actor, UUID id, CheckoutConcessions.Update update) {
+        var lines = CheckoutConcessions.quote(update);
+        var hold = repository.owned(actor, id);
+        purchases.gate(hold.showtimeId());
+        hold = repository.lock(id);
+        if (hold.concessions().stream().map(line -> new CheckoutConcessions.Choice(line.id(), line.quantity())).toList()
+                .equals(lines.stream().map(line -> new CheckoutConcessions.Choice(line.id(), line.quantity())).toList())) return checkout(actor, id);
+        if (update.revision() != hold.concessionsRevision() || !"HELD".equals(hold.status()) || !hold.deadline().isAfter(repository.now())) {
+            throw new Conflict("This Booking changed. Refresh before updating concessions.");
+        }
+        if (payment.latest(id).isPresent()) throw new Conflict("Concessions are locked after payment starts.");
+        repository.updateConcessions(hold, lines);
+        return checkout(actor, id);
     }
 
     @Transactional

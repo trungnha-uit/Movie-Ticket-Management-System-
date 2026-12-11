@@ -83,20 +83,6 @@ public class CustomerRefundRepository {
         jdbc.update("update movie_app.refund_requests set status=? where id=? and status<>?",state,request,state);
     }
 
-    public void safelyClose(UUID request, String evidence) {
-        jdbc.update("""
-            update movie_app.refund_requests set status='CLOSED_FAILED',closure_reason='Provider confirmed final failure',
-                safe_closure_evidence=cast(? as jsonb) where id=?
-            """,evidence,request);
-    }
-
-    public List<UUID> pending(UUID after) {
-        return jdbc.query("""
-            select id from movie_app.refund_requests where status in ('APPROVED','PROCESSING','UNCERTAIN')
-            and (cast(? as uuid) is null or id>?) order by id limit 25
-            """,(rs,row)->rs.getObject(1,UUID.class),after,after);
-    }
-
     private Request map(ResultSet rs, int row) throws SQLException {
         return new Request(rs.getObject("id",UUID.class),rs.getObject("booking_id",UUID.class),
             rs.getObject("customer_id",UUID.class),rs.getString("reason"),rs.getBigDecimal("amount"),

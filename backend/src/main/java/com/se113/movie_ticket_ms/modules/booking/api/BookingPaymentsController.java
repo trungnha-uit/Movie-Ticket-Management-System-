@@ -18,12 +18,12 @@ public class BookingPaymentsController {
     private final BookingPayments payments;
     private final PaymentProviders providers;
     public BookingPaymentsController(BookingPayments payments,PaymentProviders providers){this.payments=payments;this.providers=providers;}
-    public record Start(String method) {}
+    public record Start(String method, int concessionsRevision) {}
     public record Latest(com.se113.movie_ticket_ms.modules.payment.application.PaymentOperations.Attempt attempt) {}
     @GetMapping("/api/v1/payment-methods") public ResponseEntity<?> methods(){return ok(Map.of("methods",providers.methods()));}
     @PostMapping("/api/v1/bookings/{id}/payment-attempts")
     public ResponseEntity<?> start(@PathVariable UUID id,@RequestHeader("Idempotency-Key") UUID key,@RequestBody Start input,Authentication auth){
-        return ok(payments.start(((AccountIdentity)auth.getPrincipal()).accountId(),id,key,input.method()));
+        return ok(payments.start(((AccountIdentity)auth.getPrincipal()).accountId(),id,key,input.method(),input.concessionsRevision()));
     }
     @GetMapping("/api/v1/bookings/{id}/payment-attempts/latest")
     public ResponseEntity<?> read(@PathVariable UUID id,Authentication auth){return ok(new Latest(payments.read(((AccountIdentity)auth.getPrincipal()).accountId(),id)));}

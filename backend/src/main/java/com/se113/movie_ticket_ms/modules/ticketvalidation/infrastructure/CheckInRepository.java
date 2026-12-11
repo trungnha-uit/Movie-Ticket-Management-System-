@@ -14,7 +14,7 @@ public class CheckInRepository {
     }
 
     public record CheckIn(UUID requestId, UUID ticketId, String result, int admittedCount,
-        Integer remainingAdmissions, Instant processedAt) {}
+        Integer remainingAdmissions, Instant processedAt, boolean firstAdmission) {}
 
     public Instant now() {
         return jdbc.queryForObject("select clock_timestamp()", java.sql.Timestamp.class).toInstant();
@@ -26,7 +26,7 @@ public class CheckInRepository {
             boolean accepted = "ACCEPTED".equals(result);
             return new CheckIn(rs.getObject("request_id", UUID.class),
                 accepted ? rs.getObject("ticket_id", UUID.class) : null, result, rs.getInt("admitted_count"),
-                rs.getObject("remaining_after", Integer.class), rs.getTimestamp("scanned_at").toInstant());
+                rs.getObject("remaining_after", Integer.class), rs.getTimestamp("scanned_at").toInstant(), rs.getBoolean("first_admission"));
         }, request, hash, staff, showtime, count);
     }
 }

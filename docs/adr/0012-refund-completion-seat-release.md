@@ -1,5 +1,7 @@
 # Release refunded seats only after verified refund completion
 
+[ADR 0025](0025-manual-customer-refunds.md) supersedes the provider confirmation requirement for Customer-requested refunds. The atomic seat-release and rights rules below continue to apply.
+
 Status: accepted by the project owner on 2026-11-17, resolving D05 in the [SRS alignment plan](../planning/srs-alignment-plan.md). This clarifies SRS ID-21/BM20/QD55–57 and UC-18: “after Admin approval” is a prerequisite, not permission to release seats immediately on approval. Release also requires authoritative provider confirmation that the approved refund succeeded. Scope is documentation; implementation remains G9.
 
 For Customer-requested refunds under ADR 0009, requested seats remain BOOKED and blocked from check-in while awaiting review and while an approved refund is processing or uncertain. They are not AVAILABLE for resale. Admin approval, creation of a reversal row, a browser flag, a provider acknowledgement or a timeout does not establish completion.

@@ -116,6 +116,10 @@ function TicketCard({ ticket, now, requestRefund }: { ticket: CustomerTicket; no
 						<div>
 							<dt>Seats</dt>
 							<dd>{ticket.details.seats.join(", ")}</dd>
+							{!!ticket.details.concessions?.length && <>
+								<dt>Concessions ordered</dt>
+								<dd>{ticket.details.concessions.map(item => `${item.quantity} × ${item.name}`).join(", ")}</dd>
+							</>}
 						</div>
 						<div>
 							<dt>Total paid</dt>

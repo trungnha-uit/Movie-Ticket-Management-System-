@@ -243,6 +243,9 @@ op('/api/v1/staff/check-ins','post','confirmCheckIn','TicketValidation','CINEMA_
 for(const path of ['/api/v1/tickets/mine','/api/v1/staff/showtimes','/api/v1/staff/check-ins/preview','/api/v1/staff/check-ins'])
  for(const entry of Object.values(paths[path])) entry['x-implementation-status']='implemented-g7';
 schemas.RefundPage=object({items:{type:'array',items:ref('Refund')},hasMore:{type:'boolean'}});
+schemas.ManualRefundQuote=object({amount:{type:'number'},currency:str});
+schemas.ManualRefundConfirmation=object({expectedVersion:{type:'integer',format:'int64',minimum:1},
+ reference:{...text,maxLength:200},occurredAt:instant});
 op('/api/v1/bookings/{bookingId}/refund-options','get','refundOptions','CustomerRefunds','CUSTOMER',null,
  'RefundOptions','Owned Booking with authoritative cutoff, observed time and eligible original-price seats.');
 op('/api/v1/bookings/{bookingId}/refund-requests','post','requestRefund','CustomerRefunds','CUSTOMER','RefundInput','Refund',
@@ -252,9 +255,11 @@ op('/api/v1/refund-requests','get','myRefundRequests','CustomerRefunds','CUSTOME
 op('/api/v1/admin/refund-requests','get','reviewRefundRequests','CustomerRefunds','ADMIN',null,'RefundPage',
  'Review Customer-originated requests.',{queryParams:[query('page',integer),query('status',str)]});
 op('/api/v1/admin/refund-requests/{refundId}/decision','post','decideRefund','CustomerRefunds','ADMIN','DecisionInput','Refund',
- 'Approve or reject an existing Customer request. Approval precedes verified provider completion.',{key:true});
-op('/api/v1/admin/refund-requests/{refundId}/reconcile','post','reconcileRefund','CustomerRefunds','ADMIN',null,'Refund',
- 'Process or observe the original approved provider operation. Amount, reference and outcome are server-owned.');
+ 'Approve or reject an existing Customer request. Approval precedes manual transfer confirmation.',{key:true});
+op('/api/v1/admin/refund-requests/{refundId}/manual-quote','get','manualRefundQuote','CustomerRefunds','ADMIN',null,'ManualRefundQuote',
+ 'Return the exact amount and currency for an approved refund that can be completed manually.');
+op('/api/v1/admin/refund-requests/{refundId}/confirm-manual','post','confirmManualRefund','CustomerRefunds','ADMIN','ManualRefundConfirmation','Refund',
+ 'Record the completed transfer, release the affected seats and recognize the refund atomically.',{key:true});
 for(const [path,entries] of Object.entries(paths))
  if(path.includes('refund-requests')||path.endsWith('/refund-options'))
   for(const entry of Object.values(entries)) entry['x-implementation-status']='implemented-g9';
@@ -275,7 +280,7 @@ paths['/api/v1/admin/bookings/{bookingId}/archive-retrieval'].post['x-implementa
 const spec={openapi:'3.0.3',info:{title:'Movie Ticket G0 target contracts',version:'0.1.0-design',description:'DESIGN ONLY. New operations are not implemented. x-policy-gate marks blocked detail. Existing endpoints are not redefined except explicitly marked target revisions. See docs/design/g0-http-contracts.md and tests/traceability/g0-contract-mapping.md.'},servers:[{url:'/'}],paths,components:{securitySchemes:{sessionCookie:{type:'apiKey',in:'cookie',name:'JSESSIONID',description:'Spring HTTP-only secure session. Active role/verification/ownership and Staff assignment enforced server-side.'},csrfToken:{type:'apiKey',in:'header',name:'X-CSRF-TOKEN',description:'Obtain via existing GET /api/v1/identity/csrf; required for browser session mutations.'},providerAuthentication:{type:'apiKey',in:'header',name:'Authorization',description:'Placeholder transport only; each provider adapter must define and verify actual headers/signatures/raw bytes. Not a shared browser API key.'}},parameters,schemas,responses:sharedResponses},'x-mapping':'../../tests/traceability/g0-contract-mapping.md'};
 // Detect invalid internal references/duplicate operations and incomplete authorization.
 spec.info.version='0.9.0-g9';
-spec.info.description='Target contracts with G1-G9 runtime schemas, including Customer refund requests and reconciliation. Other operations retain their declared implementation status. PayPal Sandbox acceptance is deferred by the owner; implementation markers do not claim provider smoke success or deployment. See docs/design/g0-http-contracts.md and docs/reports/g6-implementation.md.';
+spec.info.description='Target contracts with G1-G9 runtime schemas, including Customer refund requests and manual confirmation. Other operations retain their declared implementation status. PayPal Sandbox acceptance is deferred by the owner; implementation markers do not claim provider smoke success or deployment. See docs/design/g0-http-contracts.md and docs/reports/g6-implementation.md.';
 const operationIds=new Set();
 function visit(value){if(!value||typeof value!=='object')return;if(value.$ref){assert(value.$ref.startsWith('#/'));let target=spec;for(const part of value.$ref.slice(2).split('/'))target=target?.[part];assert(target,`Missing ${value.$ref}`);}for(const child of Object.values(value))visit(child);}
 visit(spec);

@@ -35,6 +35,11 @@ public class SeatHoldsController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
             .body(holds.readIntentionally(((AccountIdentity) auth.getPrincipal()).accountId(), id));
     }
+    @PostMapping("/api/v1/bookings/{id}/concessions")
+    public ResponseEntity<?> updateConcessions(@PathVariable UUID id, @RequestBody com.se113.movie_ticket_ms.modules.booking.application.CheckoutConcessions.Update input,
+                                               Authentication auth) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(holds.updateConcessions(((AccountIdentity) auth.getPrincipal()).accountId(), id, input));
+    }
     @ExceptionHandler(SeatHolds.Invalid.class) ResponseEntity<?> invalid(SeatHolds.Invalid ex,HttpServletRequest request){return ApiErrors.response(400,"INVALID_SELECTION",ex.getMessage(),request);}
     @ExceptionHandler(SeatHolds.Conflict.class) ResponseEntity<?> conflict(SeatHolds.Conflict ex,HttpServletRequest request){return ApiErrors.response(409,"BOOKING_CONFLICT",ex.getMessage(),request);}
     @ExceptionHandler(SeatHolds.Missing.class) ResponseEntity<?> missingBooking(HttpServletRequest request){return ApiErrors.response(404,"BOOKING_NOT_FOUND","Booking not found.",request);}

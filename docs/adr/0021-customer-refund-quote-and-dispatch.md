@@ -1,5 +1,7 @@
 # Allocate captured provider minor units and persist refund dispatch
 
+[ADR 0025](0025-manual-customer-refunds.md) supersedes dispatch for Customer refunds. The captured currency allocation still applies, and existing dispatch evidence remains available for reconciliation.
+
 Implementation decision under ADR 0009, 0012, 0013 and 0016.
 
 Customer refund accounting retains each selected seat's original VND price.

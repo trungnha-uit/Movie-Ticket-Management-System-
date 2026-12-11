@@ -1,0 +1,32 @@
+.cinema-seat-map { min-width: 0; }
+.cinema-seat-scroll { overflow-x: auto; padding: 6px 4px 12px; overscroll-behavior-inline: contain; }
+.cinema-seat-hall { width: max-content; margin-inline: auto; }
+.cinema-seat-screen {
+ color: #6c6255;
+ margin: 12px 0 24px;
+ font-size: 12px;
+ letter-spacing: .2em;
+ text-align: center;
+ text-transform: uppercase;
+}
+.cinema-seat-screen::before {
+ content: "";
+ display: block;
+ height: 7px;
+ margin-bottom: 12px;
+ border-radius: 55% 55% 3px 3px;
+ background: linear-gradient(90deg, #a99e8e, #25211b 30%, #25211b 70%, #a99e8e);
+}
+.cinema-seat-row { display: grid; grid-template-columns: repeat(var(--seat-columns), 48px); gap: 8px; margin-bottom: 8px; }
+.cinema-seat-map .seat-selection-seat,
+.cinema-seat-legend li > span { background: #fff; border: 1px solid #a9a092; color: #322c23; }
+.cinema-seat-map .seat-selection-seat { min-height: 48px; padding: 2px; border-radius: 6px; font-size: 12px; }
+.cinema-seat-map .seat-selection-seat:hover:not(:disabled) { outline: 2px solid #805b23; outline-offset: 1px; }
+.cinema-seat-map .seat-selection-seat:disabled { cursor: not-allowed; opacity: 1; }
+.cinema-seat-map .seat-selection-seat.available:disabled { opacity: .55; }
+.cinema-seat-map .selected { background: #25211b; border-color: #25211b; color: white; }
+.cinema-seat-map .held { background: #ffe4aa; border-color: #bb9040; color: #49360c; }
+.cinema-seat-map .booked { background: #e3e7ed; border-color: #9aa4b4; color: #4a5566; }
+.cinema-seat-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; padding: 0; margin: 8px 0 0; }
+.cinema-seat-legend li { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; list-style: none; }
+.cinema-seat-legend li > span { display: inline-block; width: 14px; height: 14px; border-radius: 3px; }

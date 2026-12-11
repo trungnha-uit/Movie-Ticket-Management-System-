@@ -14,18 +14,21 @@ async function checkout(t,index,firstSeat="E1",secondSeat="E2"){
  await t.navigateTo(`${base}/login?returnTo=${encodeURIComponent('/seat-selection?showtime='+ids[index])}`)
   .typeText(Selector('input[type="email"]'),process.env.G6_CUSTOMER_EMAIL).typeText(Selector('input[type="password"]'),'G5BrowserTests2026!')
   .click(Selector('button[type="submit"]')).expect(Selector('h1').innerText).eql('G5 film');
- await t.click(Selector('.seat-selection-seat').withExactText(firstSeat)).click(Selector('.seat-selection-seat').withExactText(secondSeat)).click(button('Confirm seats'))
-  .click(Selector('a').withExactText('Resume Booking')).expect(purchase.exists).ok().expect(purchase.hasAttribute('disabled')).notOk();
+ await t.click(Selector('.seat-selection-seat').withExactText(firstSeat)).click(Selector('.seat-selection-seat').withExactText(secondSeat))
+  .click(button('Hold seats and continue to payment')).expect(purchase.exists).ok().expect(purchase.hasAttribute('disabled')).notOk();
  const id=await ClientFunction(()=>new URLSearchParams(location.search).get('booking'))();
  return {id,hold:(await read(id)).hold};
 }
 fixture('G6 real backend, PostgreSQL, external fake provider').page(base);
-test('Seat-only payment QR and success survive reload with one Ticket',async t=>{
+test('Payment with concessions survives reload and the first check-in displays pickup',async t=>{
  const {id,hold}=await checkout(t,0);
  await t.expect(hold.total).eql('200000.00').expect(Selector('input[autocomplete="cc-number"]').exists).notOk()
   .expect(button('End Booking').hasAttribute('disabled')).notOk()
+  .click(Selector('button[aria-label="Add Truffle Popcorn"]'))
+  .expect(purchase.innerText).contains('260.000')
   .expect(Selector('input[type="radio"][value="FAKE"]').checked).ok().click(purchase)
   .expect(Selector('svg title').withText('Fake Payment Attempt QR').exists).ok()
+  .expect(Selector('button[aria-label="Remove one Truffle Popcorn"]').hasAttribute('disabled')).ok()
   .expect(button('End Booking').exists).notOk()
   .expect(Selector('[role="status"]').withText('Booking stays protected').exists).ok();
  const attempt=await Selector('[data-testid="attempt-id"]').innerText;
@@ -46,7 +49,8 @@ test('Seat-only payment QR and success survive reload with one Ticket',async t=>
  await fixtureCall(`/orders/${attempt}/outcome`,{status:'SUCCESS'});
  await t.click(button('Check payment status')).expect(Selector('a').withText('View Ticket and QR').exists).ok();
  await t.expect((await read(id)).hold.deadline).eql(hold.deadline).click(Selector('a').withText('View Ticket and QR'))
-  .expect(Selector('.account-ticket').count).eql(1).expect(Selector('.ticket-qr svg').exists).ok();
+  .expect(Selector('.account-ticket').count).eql(1).expect(Selector('.ticket-qr svg').exists).ok()
+  .expect(Selector('.account-ticket').innerText).contains('1 × Truffle Popcorn');
  await t.takeScreenshot('g6-confirmed-ticket.png');
  const token=await getTicketQr(id);
  await t.click(button('Sign out')).navigateTo(base+'/login')
@@ -59,6 +63,7 @@ test('Seat-only payment QR and success survive reload with one Ticket',async t=>
   .expect(Selector('[role="status"]').withExactText('Ticket valid').exists).ok()
   .typeText('#staff-count','1').click(button('Confirm admission'))
   .expect(Selector('[role="status"]').withExactText('1 checked in. 1 remaining.').exists).ok()
+  .expect(Selector('section[aria-label="Admission result"]').innerText).contains('1 × Truffle Popcorn')
   .click(button('Preview ticket'))
   .expect(Selector('[role="status"]').withExactText('Ticket partially checked in').exists).ok()
   .typeText('#staff-count','1').click(button('Confirm admission'))
@@ -133,7 +138,7 @@ test('Staff cash sale prints the same paid Ticket and separately admits the whol
   .expect(Selector('[role="status"]').withText('Verified collection recorded').innerText).contains('Ticket issued');
 });
 
-test('Customer submits a refund and Admin verifies completion through the original provider operation',async t=>{
+test('Admin records a manual refund only after approving the Customer request',async t=>{
  const {id}=await checkout(t,3,"E3","E4");
  await t.click(purchase);
  const attempt=await Selector('[data-testid="attempt-id"]').innerText;
@@ -155,7 +160,13 @@ test('Customer submits a refund and Admin verifies completion through the origin
   .typeText(review.find('textarea'),'Approved for browser fixture')
   .click(review.find('button').withExactText('Approve request'))
   .expect(review.innerText).contains('Approved')
-  .click(review.find('button').withExactText('Check provider status'))
+  .click(review.find('button').withExactText('Record manual refund'))
+  .typeText(review.find('input[name="reference"]'), 'MANUAL-' + id);
+ await ClientFunction(() => {
+  const vietnam = new Date(Date.now()+7*60*60*1000).toISOString().slice(0,19);
+  document.querySelector('input[name="occurredAt"]').value=vietnam;
+ })();
+ await t.click(review.find('button').withExactText('Confirm manual refund'))
   .expect(review.innerText).contains('Refund completed')
   .takeScreenshot('g9-admin-refund.png');
 });

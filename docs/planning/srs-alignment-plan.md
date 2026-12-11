@@ -1,5 +1,9 @@
 # Kế hoạch đối chiếu và sửa ứng dụng theo SRS
 
+ADR 0024 cập nhật D07 và G6 cho đồ ăn mua cùng vé online, nhận ở lần check-in
+thành công đầu tiên và hoàn tiền cùng các ghế cuối cùng của Booking.
+[Quyết định nghiệp vụ](../adr/0024-online-concession-purchases.md)
+
 Cập nhật live 17/11/2026: đã áp V3–V5 thành migration Supabase `20261117152331`, một transaction có điểm khôi phục riêng, kiểm chứng 42 bảng bật RLS và toàn bộ dữ liệu cột cũ của 22 bảng khớp fingerprint. [Biên bản](../database/supabase-deployment-2026-11-17.md) thay thế các ghi chú “chưa áp live” ở các lần bàn giao trước. G1–G11 vẫn chưa hoàn tất toàn luồng API/UI/provider/backup/archive; không đánh dấu các gói xong chỉ vì DB đã nâng cấp.
 
 Ngày đối chiếu: 16/11/2026. Trạng thái: kế hoạch, chưa triển khai thay đổi ứng dụng.
@@ -252,6 +256,8 @@ boundary. See the [runtime contract](../design/g8-counter-sales.md) and
 Nghiệm thu: khách không account mua tiền mặt hoặc chuyển khoản, nhận cùng mô hình Ticket; tranh ghế với online chỉ một thắng; lặp cash-confirm/print/check-in không tăng hiệu ứng; Staff ngoài phạm vi rạp bị chặn; in lỗi có thể in lại, không mua lại.
 
 ### G9 — Refund toàn phần/một phần và Admin duyệt — P0 về tính nhất quán
+
+Cập nhật 11/12/2026 theo quyết định chủ dự án: sau khi duyệt, Admin chuyển tiền bên ngoài ứng dụng và xác nhận bằng mã giao dịch và thời điểm thực tế. V20 ghi nhận hoàn tiền, thu hồi quyền vào rạp và trả ghế trong cùng giao dịch. Các yêu cầu từng ghi nhận thao tác provider cần đối chiếu giao dịch gốc. [ADR 0025](../adr/0025-manual-customer-refunds.md).
 
 G9 application delivery uses the V4 rights and seat-transition rules and V16
 for decision keys, dispatch evidence and quote allocation. Provider capability

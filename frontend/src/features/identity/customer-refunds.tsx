@@ -47,7 +47,12 @@ export function RefundDialog({ booking, done, close }: { booking: string; done: 
 			setError(failure instanceof Error ? failure.message : "The refund request could not be saved.");
 		} finally { setBusy(false); }
 	}
-	const total = options?.seats.filter(seat=>seats.includes(seat.id)).reduce((sum,seat)=>sum+seat.amount,0) ?? 0;
+	const concessionRefund = options?.concessionRefund ?? 0;
+	const includesConcessions = concessionRefund > 0 && seats.length === options?.unrefundedSeats;
+	const waitsForRefunds = concessionRefund > 0 && !!options && seats.length === options.seats.length
+		&& options.seats.length < (options.unrefundedSeats ?? 0);
+	const seatTotal = options?.seats.filter(seat=>seats.includes(seat.id)).reduce((sum,seat)=>sum+seat.amount,0) ?? 0;
+	const total = seatTotal + (includesConcessions ? concessionRefund : 0);
 	return <dialog ref={dialog} aria-labelledby="refund-dialog-title"
 		onCancel={event=>{ event.preventDefault(); if (!busy) close(); }}
 		className="max-h-[85dvh] w-[min(30rem,calc(100%-2rem))] overflow-auto rounded-xl border-0 bg-[#fffdf9] p-6 text-[#28221d] shadow-xl backdrop:bg-black/50">
@@ -73,12 +78,15 @@ export function RefundDialog({ booking, done, close }: { booking: string; done: 
 				<textarea id="refund-reason" disabled={!!request} value={reason} required onChange={event=>setReason(event.target.value)}
 					className="mt-2 box-border min-h-24 w-full rounded-md border border-solid border-[#d8c9b3] p-3 text-base" />
 				<p role="status" className="text-sm">Requested amount {refundMoney(total)}</p>
+				{concessionRefund > 0 && <p className="text-sm">{waitsForRefunds
+					? "Wait for ongoing refunds before requesting the last seats and concessions."
+					: includesConcessions ? `Includes ${refundMoney(concessionRefund)} for concessions.` : "Concessions are refunded with the last unrefunded seats."}</p>}
 				<p className="text-sm text-[#5d5142]">Selected seats become unavailable for check-in while the request is reviewed.</p>
 			</>}
 			<div className="mt-5 flex flex-wrap justify-end gap-2">
 				<button type="button" className={button} disabled={busy} onClick={close}>Close</button>
 				{options?.eligible && <button type="submit" className={primary} aria-busy={busy}
-					disabled={busy||!seats.length||!reason.trim()}>{busy?"Submitting...":request?"Retry request":"Submit request"}</button>}
+					disabled={busy||!seats.length||!reason.trim()||(!request&&waitsForRefunds)}>{busy?"Submitting...":request?"Retry request":"Submit request"}</button>}
 			</div>
 		</form>
 	</dialog>;
