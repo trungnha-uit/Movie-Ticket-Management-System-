@@ -8,7 +8,7 @@ export default function WorkspacePasswordAction() {
 	return (
 		<>
 			<button type="button" onClick={() => setOpen(true)}
-				className="flex min-h-11 items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-left text-[11px] text-[#aeb8c7] hover:bg-[#1a2431] hover:text-white">
+				className="flex min-h-11 w-full items-center gap-2 rounded-md border-0 bg-[#a6dec9] px-3 text-left text-xs font-semibold text-[#163b31] hover:bg-[#ccf1e3]">
 				<KeyRound size={14} aria-hidden="true" />
 				Change password
 			</button>

@@ -6,10 +6,12 @@ import { useOutletContext } from "react-router-dom";
 import { Search } from "lucide-react";
 import {
 	AdminAccessError,
+	getStaffAssignment,
 	resetStaffPassword,
 	updateAdminUser,
 	type AdminUser,
 } from "../../api/admin-api";
+import { getVenues } from "../../api/venue-api";
 import { type SessionUser } from "../../api/identity-api";
 import { useAdminDataStore, useAdminResource } from "./admin-data";
 import WorkspacePasswordDialog from "../identity/workspace-password-dialog";
@@ -236,6 +238,29 @@ function UsersTable({
 	const [assignmentUser, setAssignmentUser] = useState<AdminUser | null>(null);
 	const [passwordUser, setPasswordUser] = useState<AdminUser | null>(null);
 	const [notice, setNotice] = useState("");
+	const [cinemaLabels, setCinemaLabels] = useState<Record<string, string>>({});
+	const [assignmentRevision, refreshAssignments] = useState(0);
+	useEffect(() => {
+		const staff = data?.items.filter(user => user.role === "CINEMA_STAFF") ?? [];
+		if (!staff.length) return;
+		const controller = new AbortController();
+		const signal = controller.signal;
+		Promise.all([
+			getVenues(signal),
+			Promise.allSettled(staff.map(user => getStaffAssignment(user.id, signal))),
+		]).then(([venues, assignments]) => {
+			if (signal.aborted) return;
+			const names = new Map(venues.cinemas.map(cinema => [cinema.id, cinema.name]));
+			setCinemaLabels(Object.fromEntries(assignments.map((result, index) => [
+				staff[index].id,
+				result.status === "rejected" ? "Assignment unavailable"
+					: result.value.cinemaId ? names.get(result.value.cinemaId) ?? "Cinema unavailable" : "Unassigned",
+			])));
+		}).catch(() => {
+			if (!signal.aborted) setCinemaLabels(Object.fromEntries(staff.map(user => [user.id, "Assignment unavailable"])));
+		});
+		return () => controller.abort();
+	}, [data?.items, assignmentRevision]);
 	if (!data) return <LoadState error={error} retry={refresh} />;
 	return (
 		<section
@@ -259,6 +284,7 @@ function UsersTable({
 							{[
 								"User",
 								"Role",
+								"Assigned Cinema",
 								"Status",
 								"Registered (Vietnam time)",
 								"Actions",
@@ -281,6 +307,7 @@ function UsersTable({
 									</span>
 								</td>
 								<td className={`${cell} whitespace-nowrap`}>{user.role}</td>
+								<td className={cell}>{user.role === "CINEMA_STAFF" ? cinemaLabels[user.id] ?? "Loading…" : "—"}</td>
 								<td className={cell}>
 									<Status value={user.status} />
 								</td>
@@ -326,7 +353,7 @@ function UsersTable({
 							<tr>
 								<td
 									className={`${cell} py-12 text-center text-[#7c8799]`}
-									colSpan={5}
+									colSpan={6}
 								>
 									No users found.
 								</td>
@@ -347,6 +374,7 @@ function UsersTable({
 			{assignmentUser && <AdminStaffAssignment key={assignmentUser.id} user={assignmentUser} denied={store.deny}
 				close={() => setAssignmentUser(null)} saved={() => {
 					setAssignmentUser(null);
+					refreshAssignments(revision => revision + 1);
 					setNotice("Cinema assignment saved.");
 				}} />}
 			{selected && (

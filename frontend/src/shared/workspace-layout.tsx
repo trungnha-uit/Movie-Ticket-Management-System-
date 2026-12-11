@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Clapperboard, LogOut, Menu, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Clapperboard, LogOut, Menu, ShieldCheck, X, type LucideIcon } from "lucide-react";
 
 type WorkspaceSection = {
 	id: string;
@@ -21,7 +21,6 @@ type WorkspaceLayoutProps = {
 	signingOut: boolean;
 	signOutError: string;
 	accountActions: ReactNode;
-	sidebarExtra?: ReactNode;
 	headerActions?: ReactNode;
 	className: string;
 	children: ReactNode;
@@ -29,7 +28,7 @@ type WorkspaceLayoutProps = {
 
 export default function WorkspaceLayout({
 	workspace, home, fullName, roleLabel, sections, active, onSectionIntent,
-	onSignOut, signingOut, signOutError, accountActions, sidebarExtra, headerActions, className, children,
+	onSignOut, signingOut, signOutError, accountActions, headerActions, className, children,
 }: WorkspaceLayoutProps) {
 	const [mobileMenu, setMobileMenu] = useState(false);
 	const menuButton = useRef<HTMLButtonElement>(null);
@@ -92,10 +91,7 @@ export default function WorkspaceLayout({
 					</button>
 				</div>
 				<div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [color-scheme:dark] [&>*]:shrink-0">
-					<div className="flex items-center justify-between gap-1 px-3 pb-2 pt-3">
-						<p className="m-0 pl-3 text-[9px] tracking-[.12em] text-[#8a94a5]">WORKSPACE</p>
-						{accountActions}
-					</div>
+					<p className="m-0 px-6 pb-2 pt-3 text-[9px] tracking-[.12em] text-[#8a94a5]">WORKSPACE</p>
 					<nav aria-label="Workspace sections" className="space-y-1 px-3">
 						{sections.map(item => (
 							<Link
@@ -112,9 +108,23 @@ export default function WorkspaceLayout({
 							</Link>
 						))}
 					</nav>
-					{sidebarExtra}
+					<p className="m-0 px-6 pb-3 pt-9 text-[9px] tracking-[.12em]">PLATFORM</p>
+					<Link to="/" onClick={closeMenu}
+						className="mx-3 flex min-h-11 items-center gap-3 rounded-md px-3 text-xs text-[#aeb8c7] no-underline hover:bg-[#1a2431] hover:text-white">
+						<ArrowLeft size={17} aria-hidden="true" /> Back to cinema
+					</Link>
+					<div className="mt-auto p-3">
+						<div className="rounded-lg border border-solid border-[#263241] bg-[#1b2430] p-3">
+							<div className="flex items-center gap-2 text-[10px] text-[#dce7e4]">
+								<ShieldCheck size={14} className="text-[#8cd1bb]" aria-hidden="true" />
+								{workspace} access
+							</div>
+							<p className="m-0 pt-2 text-[10px] leading-4 text-[#aeb8c7]">Your workspace is protected by your account permissions.</p>
+						</div>
+					</div>
 				</div>
 				<div className="shrink-0 border-0 border-t border-solid border-[#25303e] pb-[env(safe-area-inset-bottom)]">
+					<div className="px-3 pt-3">{accountActions}</div>
 					<div className="flex items-center gap-2.5 px-4 py-2">
 						<span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-[#d9cbb7] text-[11px] text-[#413a31]">
 							{initials}
@@ -128,7 +138,7 @@ export default function WorkspaceLayout({
 							aria-label="Sign out"
 							disabled={signingOut}
 							onClick={onSignOut}
-							className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border-0 bg-transparent text-[#8a94a5] hover:text-white disabled:cursor-wait disabled:opacity-40"
+							className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border-0 bg-[#8e2933] text-white hover:bg-[#b33240] disabled:cursor-wait disabled:opacity-40"
 						>
 							<LogOut size={15} aria-hidden="true" />
 							<span className="sr-only">Sign out</span>
